@@ -33,7 +33,7 @@ How a line becomes an action item (each step is one function below):
 import re
 from dataclasses import dataclass, field, replace
 
-from due import find_due, resolve
+from common.due import find_due, resolve
 
 # ================= 1. clean =================
 
@@ -533,7 +533,7 @@ class RuleBaseline:
     def __init__(self, cfg=None):
         import settings
         self.cfg = dict(cfg or settings.RULES)
-        self.version = "rules: 3_action_items/rules.py (no model)"
+        self.version = "rules: 3_action_items/baselines/rules.py (no model)"
 
     def predict(self, meeting):
         return extract(meeting.lines, meeting.people, None, self.cfg)

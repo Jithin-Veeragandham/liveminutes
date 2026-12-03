@@ -22,7 +22,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "3_action_items"))
-from due import due_key  # noqa: E402
+from common.due import due_key  # noqa: E402
 
 UNASSIGNED = {"", "none", "nobody", "no one", "unassigned", "unknown", "n/a", "na", "-", "tbd", "team", "the team",
               "everyone", "everybody", "all", "all of us", "we", "us", "group", "the group", "someone", "somebody"}

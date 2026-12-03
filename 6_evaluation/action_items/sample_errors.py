@@ -19,7 +19,7 @@ for folder in ["3_action_items", "6_evaluation/action_items", "5_data/ami"]:
 import data  # noqa: E402
 import metrics  # noqa: E402
 import settings  # noqa: E402
-from device import pick_device  # noqa: E402
+from common.device import pick_device  # noqa: E402
 
 
 def main():
@@ -29,9 +29,9 @@ def main():
     p.add_argument("--n", type=int, default=20)
     a = p.parse_args()
     if a.baseline == "rules":
-        from rules import RuleBaseline as B
+        from baselines.rules import RuleBaseline as B
     else:
-        from zeroshot import ZeroShotBaseline as B
+        from baselines.zeroshot import ZeroShotBaseline as B
     baseline = B()
     embed = metrics.Embedder(settings.MATCHING, settings.CACHE_DIR, pick_device(settings.ZEROSHOT["device"]))
     rows = []

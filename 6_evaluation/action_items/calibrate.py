@@ -21,9 +21,9 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "3_action_items"))
 import data  # noqa: E402
 import metrics  # noqa: E402
-import rules  # noqa: E402
 import settings  # noqa: E402
-from device import pick_device  # noqa: E402
+from baselines import rules  # noqa: E402
+from common.device import pick_device  # noqa: E402
 
 GRID = [round(0.5 + 0.025 * i, 3) for i in range(17)]
 

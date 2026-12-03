@@ -20,9 +20,9 @@ import json
 import os
 import time
 
-import rules
 import settings
-from device import pick_device
+from baselines import rules
+from common.device import pick_device
 
 
 def premise(lines, i, context):

@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from due import due_key, find_due, resolve
+from common.due import due_key, find_due, resolve
 
 WED = date(2026, 11, 18)   # a Wednesday
 

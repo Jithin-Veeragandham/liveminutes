@@ -41,7 +41,7 @@ sys.path.insert(0, os.path.join(REPO, "5_data", "ami"))
 sys.path.insert(0, os.path.join(REPO, "3_action_items"))
 import ami  # noqa: E402
 import ami_settings  # noqa: E402
-from due import due_key  # noqa: E402
+from common.due import due_key  # noqa: E402
 
 # The synthetic data lives on the synthetic-data branch (not on main yet). Read it from this exact commit.
 SYNTHETIC_COMMIT = "d0cbb4b3670d12611553648b2b571cc0f4efc914"

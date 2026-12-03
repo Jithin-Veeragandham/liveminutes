@@ -1,7 +1,7 @@
 """Choose the baselines' settings on the DEV splits only (AMI dev + synthetic dev). Never on AMI eval / synthetic test.
 
-    python 3_action_items/tune.py rules       # merge_jaccard x lookahead_lines            (about 10 s)
-    python 3_action_items/tune.py zeroshot    # hypothesis wording x context x threshold   (about 15 min the first
+    python 3_action_items/tuning/tune.py rules       # merge_jaccard x lookahead_lines            (about 10 s)
+    python 3_action_items/tuning/tune.py zeroshot    # hypothesis wording x context x threshold   (about 15 min the first
                                               # time on Apple MPS, seconds later: scores are cached)
 
 Objective: the mean of item F1 on AMI dev and on synthetic dev, so each dataset counts equally (synthetic dev has
@@ -17,14 +17,14 @@ import time
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)
+REPO = os.path.dirname(os.path.dirname(HERE))   # 3_action_items/tuning/ -> repo
 for folder in ["3_action_items", "6_evaluation/action_items", "5_data/ami"]:
     sys.path.insert(0, os.path.join(REPO, folder))
 import data  # noqa: E402
 import metrics  # noqa: E402
-import rules  # noqa: E402
 import settings  # noqa: E402
-from device import pick_device  # noqa: E402
+from baselines import rules  # noqa: E402
+from common.device import pick_device  # noqa: E402
 
 RULES_GRID = {"merge_jaccard": [0.3, 0.4, 0.5, 0.6, 0.7], "lookahead_lines": [2, 3, 4], "text_until": ["line", "sentence"]}
 
@@ -65,7 +65,7 @@ def tune_rules(sets, embed):
 
 
 def tune_zeroshot(sets, embed):
-    import zeroshot
+    from baselines import zeroshot
     grid = settings.ZEROSHOT_GRID
     scorer = zeroshot.Scorer(settings.ZEROSHOT)
     rows, start = [], time.perf_counter()
@@ -113,7 +113,7 @@ def tune_zeroshot(sets, embed):
 def main():
     which = sys.argv[1] if len(sys.argv) > 1 else ""
     if which not in ("rules", "zeroshot"):
-        sys.exit("usage: python 3_action_items/tune.py rules|zeroshot")
+        sys.exit("usage: python 3_action_items/tuning/tune.py rules|zeroshot")
     embed = metrics.Embedder(settings.MATCHING, settings.CACHE_DIR, pick_device(settings.ZEROSHOT["device"]))
     sets = dev_sets()
     (tune_rules if which == "rules" else tune_zeroshot)(sets, embed)

@@ -256,8 +256,8 @@ From a transcript, find each action item: **task, owner, due date**, and the lin
 
 | | What | Why |
 |---|---|---|
-| **Rules** ([`rules.py`](3_action_items/rules.py), no model) | Finds commitment and request phrases ("I'll", "can you", "Priya, could you", "let's", "we need to", "someone should") followed by a verb of work. Owner: the speaker for "I"; the person named or who answers for a request; nobody for "we". Due dates: today, tomorrow, end of day, next week, the next meeting, weekdays, real dates, "by 3 pm". Merges repeats, drops "forget that". | Readable, fast, no training. The floor any model must beat. |
-| **Zero-shot** ([`zeroshot.py`](3_action_items/zeroshot.py), `facebook/bart-large-mnli`, pinned revision) | Asks an NLI model, line by line, whether "someone commits to doing a task or is asked to do one". Wording, context and threshold chosen on dev. Owner and due date from the rules. MPS or CPU; scores cached. | A learned model with no training data of ours. |
+| **Rules** ([`baselines/rules.py`](3_action_items/baselines/rules.py), no model) | Finds commitment and request phrases ("I'll", "can you", "Priya, could you", "let's", "we need to", "someone should") followed by a verb of work. Owner: the speaker for "I"; the person named or who answers for a request; nobody for "we". Due dates: today, tomorrow, end of day, next week, the next meeting, weekdays, real dates, "by 3 pm". Merges repeats, drops "forget that". | Readable, fast, no training. The floor any model must beat. |
+| **Zero-shot** ([`baselines/zeroshot.py`](3_action_items/baselines/zeroshot.py), `facebook/bart-large-mnli`, pinned revision) | Asks an NLI model, line by line, whether "someone commits to doing a task or is asked to do one". Wording, context and threshold chosen on dev. Owner and due date from the rules. MPS or CPU; scores cached. | A learned model with no training data of ours. |
 | **Ground truth** | AMI: the actions section of the human summaries (role owners mapped to speakers). Synthetic: its gold action items (`synthetic-data` branch at `d0cbb4b`, read only), its own split. | AMI is the public benchmark; the synthetic meetings test edge cases (offered and taken by someone else, reassigned, absent owner, vague). |
 | **Metric** | Predicted and gold items matched one to one by meaning (`bge-small-en-v1.5` embeddings, pinned; threshold 0.70 chosen on dev). Item precision / recall / F1, owner accuracy and due accuracy on matched items. 95% bootstrap intervals over meetings. | Predicted tasks are worded differently from the gold ones, so exact text matching would score almost nothing. |
 
@@ -287,7 +287,7 @@ Rules are clearly better on synthetic. On AMI both are near zero: AMI's actions 
 | Final numbers: both baselines, AMI eval + synthetic test | `.venv/bin/python 3_action_items/run.py --split final` | 4.5 min / 12 s |
 | One baseline, one split | `.venv/bin/python 3_action_items/run.py --baseline rules --data ami --split eval` | rules about 1 s; zero-shot 205 s (AMI eval), 49 s (synthetic test) |
 | Dev runs | `.venv/bin/python 3_action_items/run.py --split dev` | about 4 min / 11 s |
-| Tuning (dev only) | `.venv/bin/python 3_action_items/tune.py rules` and `... tune.py zeroshot` | 45 s; zero-shot 85 min / 51 s |
+| Tuning (dev only) | `.venv/bin/python 3_action_items/tuning/tune.py rules` and `... tuning/tune.py zeroshot` | 45 s; zero-shot 85 min / 51 s |
 | Match threshold (dev only) | `.venv/bin/python 6_evaluation/action_items/calibrate.py` | about 5 s |
 | Tables from the log | `.venv/bin/python 6_evaluation/action_items/report.py` | instant |
 | Tests | `.venv/bin/python -m pytest 3_action_items 6_evaluation/action_items` (run apart from `1_ingestion/tests`: both folders have a `settings.py`) | about 11 s with caches (includes the timed smoke test) |

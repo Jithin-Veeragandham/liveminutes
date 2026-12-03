@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-import rules
+from baselines import rules
 
 PEOPLE = ["Helen Park", "Tom", "Priya", "Marcus"]
 

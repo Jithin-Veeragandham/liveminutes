@@ -29,7 +29,7 @@ for folder in ["3_action_items", "6_evaluation/action_items", "5_data/ami"]:
 import data  # noqa: E402
 import score  # noqa: E402
 import settings  # noqa: E402
-from device import pick_device  # noqa: E402
+from common.device import pick_device  # noqa: E402
 
 
 def fix_hash_seed(seed):
@@ -51,10 +51,10 @@ def set_seeds(seed):
 
 def make_baseline(name):
     if name == "rules":
-        from rules import RuleBaseline
+        from baselines.rules import RuleBaseline
         b = RuleBaseline()
         return b, {"baseline": "rules", "rules": b.cfg}, {}
-    from zeroshot import ZeroShotBaseline
+    from baselines.zeroshot import ZeroShotBaseline
     b = ZeroShotBaseline()
     return b, {"baseline": "zeroshot", "zeroshot": b.cfg, "rules": b.rule_cfg}, {"classifier": b.version}
 

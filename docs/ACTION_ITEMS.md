@@ -93,7 +93,7 @@ On CPU the zero-shot scoring is about twice as slow (26 vs 54 lines per second m
 | Source | `5_data/ami` (read only): transcripts as `ami.py` builds them, one line per dialogue act | `5_data/synthetic` on the `synthetic-data` branch, read from git at commit `d0cbb4b` (read only, never checked out or changed) |
 | Gold | the **actions** section of each human summary (`abstractive/<meeting>.abssumm.xml`); `*NA*` = none | `action_items` with status `active` or `reassigned`. A **dropped** task is not an action item at the end of the meeting, so it is left out (predicting it is an error). |
 | Owner | AMI actions name roles: "The Industrial Designer will ...". The roles in the subject become the owners, mapped to the meeting's speakers (AMI speakers are their roles). Also: "X instructed Y to ..." → Y; "... and the Industrial Designer will ..." adds ID; "He will also ..." → the owner of the sentence before. No role ("The team", "All participants"): unassigned. | the final owner's label; `null` / `owner_unclear` → unassigned |
-| Due | not labelled. Taken from the gold sentence with the same date parser (`due.py`): "at the next meeting" → `next_meeting`. | not labelled; taken from the description the same way ("for the next meeting", "tonight", "Thursday") |
+| Due | not labelled. Taken from the gold sentence with the same date parser (`common/due.py`): "at the next meeting" → `next_meeting`. | not labelled; taken from the description the same way ("for the next meeting", "tonight", "Thursday") |
 | Lines each item came from | the extractive summary links (`extractive/<meeting>.summlink.xml`, read from the downloaded zip, whose SHA-256 is checked against MANIFEST.json) | `evidence_segments` + `history` segments |
 | Splits | dev 20 meetings (tuning), **eval 20 meetings (reported)** | its own split: dev 20 (tuning), **test 20 (reported)**; train is not used |
 | Gold items | dev 41, eval 30 | dev 117, test 112 |
@@ -104,7 +104,7 @@ Line ids follow the UI contract: `"t" + start in ms` (+1 ms if two lines start i
 
 ## 2. The baselines
 
-### Rules ([`rules.py`](../3_action_items/rules.py), no model)
+### Rules ([`baselines/rules.py`](../3_action_items/baselines/rules.py), no model)
 
 1. **Clean** the line: lower case, no "um"/"uh", "gonna" → "going to", "I I'll" → "I'll".
 2. **Trigger** + **task verb**. A trigger is a commitment or a request phrase; it counts only if a verb of work follows it (after at most 3 small words like "just", "also"):
@@ -116,13 +116,13 @@ Line ids follow the UI contract: `"t" + start in ms` (+1 ms if two lines start i
    - Verbs also done in the meeting itself (present, show, discuss, look at) count only with a later time ("next time", "tomorrow"), or when someone is named for them ("Rafael, you'll look at the working design").
    - Explicit non-tasks: "I'll be honest", "can you hear me", "let's move on", "you'll get an email", "do you want to go first", ...
 3. **Owner**: the person named in a request; else whoever answers "Sure" / "I can do that" in the next 3 lines; else the next person to speak. "I'll take that" after an offer, a request or "we need to" moves the task to whoever said it. "Put that on Tom", "ask Priya to", "add it to his list" (the person named just before, or the one absent participant) name the owner.
-4. **Due**: the first due phrase in the line or the answer (`due.py`): today, tonight, end of day, tomorrow, this week, next week, the next meeting, weekdays, real dates ("November 21", "21st of November", "11/21", ISO), "by 3 pm", "by noon". With the meeting date, it becomes `YYYY-MM-DD`; without one (AMI, synthetic), `due` stays empty and the phrase is in `due_text`.
+4. **Due**: the first due phrase in the line or the answer (`common/due.py`): today, tonight, end of day, tomorrow, this week, next week, the next meeting, weekdays, real dates ("November 21", "21st of November", "11/21", ISO), "by 3 pm", "by noon". With the meeting date, it becomes `YYYY-MM-DD`; without one (AMI, synthetic), `due` stays empty and the phrase is in `due_text`.
 5. **Merge** near duplicates: the owner answering a request in the next line ("Tom, you'll do the interface?" / "Yeah, I'll write out the commands"), or two items anywhere whose content words overlap by Jaccard ≥ 0.4.
 6. **Drop**: "forget that", "no need to ...", "scratch that" about an earlier task removes it.
 
 Item text: from the task verb to the end of its sentence, as said.
 
-### Zero-shot classifier ([`zeroshot.py`](../3_action_items/zeroshot.py))
+### Zero-shot classifier ([`baselines/zeroshot.py`](../3_action_items/baselines/zeroshot.py))
 
 `facebook/bart-large-mnli` at revision `d7645e12…`, through the transformers zero-shot pipeline. For each line of 3+ words and 2+ content words (with the line before it as context, if chosen), the pipeline gives the probability that the text entails a hypothesis such as "In this text, someone commits to doing a task or is asked to do one." (`multi_label=True`: entailment vs contradiction for that one hypothesis). Lines at or above the threshold are tasks. Owner, due date and merging are the rules' (`rules.item_for_line`, `rules.merge`); a chosen line with no rule trigger keeps the whole line as its text, and its owner comes from "I" (speaker), a name, "you" (who answers) or nobody.
 
@@ -154,7 +154,7 @@ Batched (32), on Apple's MPS if available, else CPU. Scores are cached on disk b
 
 ## 4. Tuning (dev only)
 
-[`3_action_items/tune.py`](../3_action_items/tune.py), objective: the mean of item F1 on AMI dev and synthetic dev (each dataset counts the same). Results in [`results/tuning/`](../6_evaluation/action_items/results/tuning/).
+[`3_action_items/tuning/tune.py`](../3_action_items/tuning/tune.py), objective: the mean of item F1 on AMI dev and synthetic dev (each dataset counts the same). Results in [`results/tuning/`](../6_evaluation/action_items/results/tuning/).
 
 | Baseline | Grid (dev) | Chosen | Dev mean F1 |
 |---|---|---|---|

@@ -4,7 +4,7 @@ import json
 import pytest
 
 import settings
-import zeroshot
+from baselines import zeroshot
 
 
 def lines(*rows):
@@ -87,7 +87,7 @@ def test_threshold():
 def test_pinned_model_and_device_choice():
     assert settings.ZEROSHOT["model"] == "facebook/bart-large-mnli"
     assert len(settings.ZEROSHOT["revision"]) == 40
-    from device import pick_device
+    from common.device import pick_device
     assert pick_device("cpu") == "cpu" and pick_device("auto") in ("mps", "cuda", "cpu")
 
 

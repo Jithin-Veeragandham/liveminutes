@@ -30,7 +30,7 @@ import breakdowns  # noqa: E402
 import data  # noqa: E402
 import metrics  # noqa: E402
 import settings  # noqa: E402
-from device import pick_device  # noqa: E402
+from common.device import pick_device  # noqa: E402
 
 
 # ================= predictions =================
