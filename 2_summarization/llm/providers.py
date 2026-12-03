@@ -8,7 +8,7 @@ settings.LLM (or LIVEMINUTES_LLM_PROVIDER in .env). Nothing else changes.
 import json
 import os
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # 2_summarization/llm/ -> repo
 
 
 class LLMError(RuntimeError):

@@ -4,7 +4,7 @@ The number of seeds is NOT here: it is at the top of run.py (N_SEEDS), and can b
 """
 import os
 
-from llm_providers import load_env
+from llm.providers import load_env
 
 load_env()   # the repo's .env, so LIVEMINUTES_LLM_PROVIDER / LIVEMINUTES_LLM_MODEL set there apply below
 
@@ -26,12 +26,12 @@ BART = {
     "model": "philschmid/bart-large-cnn-samsum",
     "revision": "e49b3d60d923f12db22bdd363356f1a4c68532ad",
     "window_seconds": 60,     # summarize about 60 s of meeting at a time (experiment card)
-    "num_beams": 4,           # recursive mode: one rolling summary update per window (see bart_summarizer.py)
+    "num_beams": 4,           # recursive mode: one rolling summary update per window (see baselines/bart.py)
     "device": os.environ.get("LIVEMINUTES_DEVICE", "cpu"),
 }
 
-# LLM row: rolling notes (summary + action items) from a hosted LLM (llm_summarizer.py). Provider-agnostic:
-# llm_providers.py has the providers; change "provider" / "model" here or in .env (LIVEMINUTES_LLM_PROVIDER /
+# LLM row: rolling notes (summary + action items) from a hosted LLM (llm/summarizer.py). Provider-agnostic:
+# llm/providers.py has the providers; change "provider" / "model" here or in .env (LIVEMINUTES_LLM_PROVIDER /
 # LIVEMINUTES_LLM_MODEL). The Anthropic provider needs ANTHROPIC_API_KEY in .env.
 LLM = {
     "provider": os.environ.get("LIVEMINUTES_LLM_PROVIDER", "anthropic"),

@@ -98,7 +98,7 @@ A request counts as "through a tunnel" when it carries proxy headers (`Cf-Connec
 
 ### 3.1 Live notes from the LLM
 
-The summary and action items of a real meeting come from Jithin's live notes: `1_ingestion/notes.py` runs `2_summarization/llm_summarizer.py` with Gemini. Setup: `GEMINI_API_KEY`, `LIVEMINUTES_LLM_PROVIDER=gemini` and `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite` in the repo's `.env` (see `.env.example`), then `dc up -d`.
+The summary and action items of a real meeting come from Jithin's live notes: `1_ingestion/notes.py` runs `2_summarization/llm/summarizer.py` with Gemini. Setup: `GEMINI_API_KEY`, `LIVEMINUTES_LLM_PROVIDER=gemini` and `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite` in the repo's `.env` (see `.env.example`), then `dc up -d`.
 
 **How often** (settings in `1_ingestion/settings.py`):
 - **Every 30 s** (`NOTES_INTERVAL_S`), one call: the lines said since the last update, the last 6 lines before them for context, and the notes so far. The reply is the updated notes for the whole meeting.
@@ -127,7 +127,7 @@ The summary and action items of a real meeting come from Jithin's live notes: `1
 - **Stable ids:** each new point or item is matched to the last update's (best first, by text similarity). A match keeps its id (`llm-s3`, `llm-a2`) and its version goes up if the wording changed; anything else gets a new id. So an item someone edited, approved or deleted stays frozen by the edit log (section 4) whatever the LLM writes next, and approved minutes stay as approved.
 - **Source lines:** the LLM gives none. A new action item points to the 1–2 lines of the update it first appeared in that share the most words with it; a summary point to the 1–3 best-matching lines of the meeting so far. They follow the transcript when lines merge.
 
-**Failures:** a slow or failing call never blocks the page. Gemini rate limits and server errors are retried inside the call (`llm_providers.py`); after that the call counts as failed, the last notes stay, and the next update resends the same lines. A missing or rejected key turns the notes off (the page falls back to sample data and says why); the rest of the bridge keeps running.
+**Failures:** a slow or failing call never blocks the page. Gemini rate limits and server errors are retried inside the call (`llm/providers.py`); after that the call counts as failed, the last notes stay, and the next update resends the same lines. A missing or rejected key turns the notes off (the page falls back to sample data and says why); the rest of the bridge keeps running.
 
 ## 4. Editing and the edit log
 

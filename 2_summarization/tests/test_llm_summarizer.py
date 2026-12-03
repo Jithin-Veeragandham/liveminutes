@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from llm_summarizer import SCHEMA, Line, LLMSummarizer, Notes, make_chunks, read_transcript  # noqa: E402
+from llm.summarizer import SCHEMA, Line, LLMSummarizer, Notes, make_chunks, read_transcript  # noqa: E402
 
 CFG = {"provider": "fake", "model": "fake-1", "chunk_seconds": 300, "summary_words_lo": 132, "summary_words_hi": 191, "max_tokens": 1000}
 
@@ -142,15 +142,22 @@ class TestSchemaAndParsing(unittest.TestCase):
 
 
 class TestProviderFactory(unittest.TestCase):
+    def test_env_file_is_the_repo_root(self):
+        # .env (provider, model, keys) is read from the repo root, whatever folder providers.py is in.
+        import llm.providers
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.assertEqual(llm.providers.REPO, repo)
+        self.assertTrue(os.path.isfile(os.path.join(repo, "README.md")))
+
     def test_unknown_provider_is_a_clear_error(self):
-        from llm_providers import make_provider
+        from llm.providers import make_provider
         with self.assertRaises(SystemExit):
             make_provider({"provider": "nope", "model": "x"})
 
     def test_anthropic_request_shape(self):
         """The Anthropic provider sends the schema as structured output and parses the JSON text block."""
         from types import SimpleNamespace
-        from llm_providers import AnthropicProvider
+        from llm.providers import AnthropicProvider
         p = AnthropicProvider.__new__(AnthropicProvider)   # skip __init__: no client, no key
         import anthropic
         p.anthropic, p.model, p.effort, p.fallbacks = anthropic, "claude-sonnet-5-5", "medium", "default"

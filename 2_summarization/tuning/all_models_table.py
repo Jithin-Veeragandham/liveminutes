@@ -1,6 +1,6 @@
 """All models, test split: metrics for every model, full (whole meeting) vs live (recursive, 120 s), with subsets:
 synthetic B slice (Time / People / Intent) and feature tier, AMI gender mix and non-native groups.
-Reads only logged runs (2_summarization/hpo/results/eval and eval_band). Seeds are averaged per meeting first.
+Reads only logged runs (2_summarization/tuning/results/eval and eval_band). Seeds are averaged per meeting first.
 """
 import glob
 import json
@@ -8,7 +8,7 @@ import os
 import statistics as st
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-H = os.path.join(REPO, "2_summarization/hpo/results")
+H = os.path.join(REPO, "2_summarization/tuning/results")
 GROUPS = {"Time": {"PLAN_CHANGE", "SELF_CORRECTION", "INTERLEAVED_TOPICS", "REASSIGNED_OR_DROPPED", "ACTION_REMOVED"},
           "People": {"ABSENT_DISCUSSED", "TASK_TO_ABSENT", "OFFERED_TAKEN_BY_OTHER", "VAGUE_NO_OWNER"},
           "Intent": {"SARCASM_AS_FACT", "UNAGREED_DECISION", "OFF_TOPIC_TANGENT"}}

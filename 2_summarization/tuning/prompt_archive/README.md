@@ -1,6 +1,6 @@
 # Prompt archive (Gemini prompt tuning, 2026-12-02/03)
 
-The pipeline has **one** prompt: `SYSTEM` in [`2_summarization/llm_summarizer.py`](../../llm_summarizer.py). It is
+The pipeline has **one** prompt: `SYSTEM` in [`2_summarization/llm/summarizer.py`](../../llm/summarizer.py). It is
 the `band` variant below, chosen on dev and scored once on test. This folder keeps the prompts that lost, so the
 experiment can be read and rerun. Nothing here is imported by the pipeline.
 
@@ -13,13 +13,13 @@ Results and reasoning: [`../README.md`, "Prompt tuning"](../README.md#prompt-tun
 | `prompt_dev_eval.py` | Small paired dev eval: the pipeline's summarizer with an archived prompt swapped in, on fixed dev meetings, each variant with its own call cache |
 | `prompt_dev_table.py` | The comparison table from those results (meeting-by-meeting wins against `v0`, B slice) |
 
-Results are in `2_summarization/hpo/results/prompt_dev/<variant>/small_{ami,synthetic}.json`.
+Results are in `2_summarization/tuning/results/prompt_dev/<variant>/small_{ami,synthetic}.json`.
 
 ```
-.venv/bin/python 2_summarization/hpo/prompt_archive/prompt_dev_eval.py ami 4 v0 cap band       # first 4 AMI dev meetings
-.venv/bin/python 2_summarization/hpo/prompt_archive/prompt_dev_eval.py ami pick v0 band cap_p75 # 8 more AMI dev meetings
-.venv/bin/python 2_summarization/hpo/prompt_archive/prompt_dev_eval.py synthetic pick v0 band   # 10 synthetic dev meetings
-.venv/bin/python 2_summarization/hpo/prompt_archive/prompt_dev_table.py v0 cap band caplight cap_p75 capkeep detail ledger
+.venv/bin/python 2_summarization/tuning/prompt_archive/prompt_dev_eval.py ami 4 v0 cap band       # first 4 AMI dev meetings
+.venv/bin/python 2_summarization/tuning/prompt_archive/prompt_dev_eval.py ami pick v0 band cap_p75 # 8 more AMI dev meetings
+.venv/bin/python 2_summarization/tuning/prompt_archive/prompt_dev_eval.py synthetic pick v0 band   # 10 synthetic dev meetings
+.venv/bin/python 2_summarization/tuning/prompt_archive/prompt_dev_table.py v0 cap band caplight cap_p75 capkeep detail ledger
 ```
 
 - The call caches (`llm_cache.jsonl`) are gitignored, so a rerun on a fresh clone calls Gemini: about 64 calls per
@@ -27,4 +27,4 @@ Results are in `2_summarization/hpo/results/prompt_dev/<variant>/small_{ami,synt
 - Checked after archiving: every variant rebuilt here gives exactly the prompt text that was scored (its cached
   calls are all reused, 0 new calls).
 - `ledger` also needs a `key_facts` field in the notes and the reply schema, which were removed from the pipeline.
-  Rerun it at commit `967345d`, where all variants are still in `llm_summarizer.py`.
+  Rerun it at commit `967345d`, where all variants are still in `2_summarization/llm_summarizer.py` (its path then).

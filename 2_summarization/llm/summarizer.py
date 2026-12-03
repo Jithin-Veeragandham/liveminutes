@@ -1,4 +1,4 @@
-"""LLM row: rolling meeting notes (a summary + action items) from any provider in llm_providers.py.
+"""LLM row: rolling meeting notes (a summary + action items) from any provider in llm/providers.py.
 
 The meeting is cut into chunks of about LLM["chunk_seconds"]. For each chunk the LLM gets the notes so far plus
 the new part of the transcript, and returns the updated notes for the whole meeting so far ("recursive"
@@ -7,21 +7,25 @@ plus a compact memory of everything before it, so the cost per call stays flat h
 
 The reply is structured (JSON schema below): a summary, and action items with the owner's name when one is said.
 
-    python 2_summarization/llm_summarizer.py 1_ingestion/sessions/<bot_id>/transcript.txt   # notes for a live meeting
+    python 2_summarization/llm/summarizer.py 1_ingestion/sessions/<bot_id>/transcript.txt   # notes for a live meeting
     python 2_summarization/run.py --model llm --split smoke                                # scored on AMI (ROUGE)
 
 Needs ANTHROPIC_API_KEY in the repo's .env (for the default provider).
 """
 import argparse
 import json
+import os
 import re
 import sys
 import time
 from collections import namedtuple
 from dataclasses import asdict, dataclass, field
 
-from chunks import make_chunks
-from llm_providers import LLMError, make_provider
+if __package__ in (None, ""):   # run as a script (python 2_summarization/llm/summarizer.py): import from 2_summarization/
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from chunks import make_chunks  # noqa: E402
+from llm.providers import LLMError, make_provider  # noqa: E402
 
 # The structured reply. Every field is required, so "nobody named" / "no deadline" are empty strings.
 SCHEMA = {
@@ -48,7 +52,7 @@ SCHEMA = {
 
 # The one prompt. Summary length is a range, {lo} to {hi} words (the train split's 25th-75th percentile of human
 # summary length): a plain maximum gave summaries half the human length. Chosen on dev among 8 variants, scored on
-# test (2_summarization/hpo/README.md, "Prompt tuning"); the others are in 2_summarization/hpo/prompt_archive/.
+# test (2_summarization/tuning/README.md, "Prompt tuning"); the others are in 2_summarization/tuning/prompt_archive/.
 SYSTEM = """You keep the minutes of a meeting while it is happening. Each time, you get the minutes so far and the \
 next part of the transcript, and you return updated minutes for the whole meeting so far.
 

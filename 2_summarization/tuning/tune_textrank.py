@@ -1,8 +1,8 @@
 """Hyperparameter search for TextRank, on the dev splits of both datasets (see common.py for the objective).
 
-    python 2_summarization/hpo/tune_textrank.py              # full grid (full mode) + 160 random recursive trials
-    python 2_summarization/hpo/tune_textrank.py --trials 40  # fewer recursive trials
-    python 2_summarization/hpo/tune_textrank.py --scale 1.0  # summaries as long as the human ones:
+    python 2_summarization/tuning/tune_textrank.py              # full grid (full mode) + 160 random recursive trials
+    python 2_summarization/tuning/tune_textrank.py --trials 40  # fewer recursive trials
+    python 2_summarization/tuning/tune_textrank.py --scale 1.0  # summaries as long as the human ones:
         full grid in both modes with words_scale fixed at 1.0, best settings to results/textrank_best_capped.json
 
 Search space:
@@ -44,7 +44,7 @@ def init():
 
 
 def trial(params):
-    from textrank_baseline import TextRankSummarizer
+    from baselines.textrank import TextRankSummarizer
     p = dict(params)
     mode = p.pop("mode")
     models = {name: TextRankSummarizer(round(p["words_scale"] * words), p["min_line_words"], mode,

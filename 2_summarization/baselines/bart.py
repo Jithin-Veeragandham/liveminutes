@@ -8,7 +8,7 @@ Two modes (settings.BART["mode"], or run.py --mode):
              line of the chat, and the minimum length grows with it, so earlier content is not squeezed out.
 Needs torch + transformers (section 3 of requirements.txt). Downloads the pinned model (~1.6 GB) on first use.
 
-Tunable settings (cfg keys; the defaults below are the original behaviour; 2_summarization/hpo/ searches them):
+Tunable settings (cfg keys; the defaults below are the original behaviour; 2_summarization/tuning/ searches them):
   window_seconds     length of a window                         min_line_words    drop lines shorter than this
   max_window_tokens  a longer window is split, so BART (1024 input tokens) never cuts off its end
   full:      window_max_tokens (each window's summary), final_max_tokens / final_min_tokens (the meeting summary)

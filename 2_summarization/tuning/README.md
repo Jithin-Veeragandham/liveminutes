@@ -5,7 +5,7 @@ Finds better settings for the two non-LLM summarizers. Everything the search pro
 
 **No test leakage.** The searches only score the **dev** splits of both datasets (AMI and synthetic). The test
 splits are scored once at the end, with the default settings and with the best settings side by side, by
-`run.py --results-dir 2_summarization/hpo/results/eval`.
+`run.py --results-dir 2_summarization/tuning/results/eval`.
 
 **Objective.** For each dataset, the mean over its dev meetings of (ROUGE-1 + ROUGE-2 + ROUGE-L) / 3. Then the
 mean of the two datasets, so each counts equally.
@@ -28,7 +28,7 @@ mean of the two datasets, so each counts equally.
 
 **Renamed on 2026-12-03** (older log entries and run files still show the old paths):
 
-| Old path (in `2_summarization/hpo/`) | New path |
+| Old path (in `2_summarization/tuning/`) | New path |
 |---|---|
 | `llm_120s.json` | `configs/llm_live_120s.json` |
 | `textrank_live_120s.json` | `configs/textrank_default_live_120s.json` |
@@ -57,11 +57,11 @@ mean of the two datasets, so each counts equally.
 ## Commands (from the repo root)
 
 ```
-python 2_summarization/hpo/tune_textrank.py
-bash 2_summarization/hpo/scripts/tune_and_eval_textrank_bart.sh          # Git Bash on Windows
-python 2_summarization/run.py --model textrank --split eval --params 2_summarization/hpo/results/textrank_best.json
-bash 2_summarization/hpo/scripts/eval_llm_live.sh                        # LLM, live 120 s, 5 seeds (~430 calls each)
-python 2_summarization/hpo/all_models_table.py
+python 2_summarization/tuning/tune_textrank.py
+bash 2_summarization/tuning/scripts/tune_and_eval_textrank_bart.sh          # Git Bash on Windows
+python 2_summarization/run.py --model textrank --split eval --params 2_summarization/tuning/results/textrank_best.json
+bash 2_summarization/tuning/scripts/eval_llm_live.sh                        # LLM, live 120 s, 5 seeds (~430 calls each)
+python 2_summarization/tuning/all_models_table.py
 ```
 
 ## Search spaces
@@ -73,7 +73,7 @@ python 2_summarization/hpo/all_models_table.py
 - `speaker_names`: prefix lines with the role.
 - Recursive only: `chunk_seconds` and `buffer`.
 
-**BART** (defaults are today's behaviour; see `bart_summarizer.py`):
+**BART** (defaults are today's behaviour; see `baselines/bart.py`):
 - Full mode:
   1. `window_seconds` × `window_max_tokens`;
   2. `final_max_tokens` × `final_min_tokens`;
@@ -236,8 +236,8 @@ Caveats:
 Reproduce (the call caches are gitignored, so a fresh run calls Gemini: about 430 calls, ~$0.50 per seed). `band`
 is now the pipeline's only prompt, so the standard 120 s params give the same prompt, byte for byte:
 ```
-.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/configs/llm_live_120s.json --tag band --seed N --bertscore --results-dir 2_summarization/hpo/results/eval_band/seedN
-.venv/bin/python 2_summarization/hpo/all_models_table.py
+.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/tuning/configs/llm_live_120s.json --tag band --seed N --bertscore --results-dir 2_summarization/tuning/results/eval_band/seedN
+.venv/bin/python 2_summarization/tuning/all_models_table.py
 ```
 The logged runs used `prompt/band.json` at commit `2f1b6bc` (the variants were still in the pipeline then). They
 were first made from uncommitted code, then replayed from that commit with the saved calls

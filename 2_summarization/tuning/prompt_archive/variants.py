@@ -1,7 +1,7 @@
 """Archived prompt variants for the LLM summarizer (2026-12-02/03 prompt tuning). Not used by the pipeline.
 
 The pipeline has one prompt, llm_summarizer.SYSTEM: the "band" variant below, which won on dev and was scored on
-test (2_summarization/hpo/README.md, "Prompt tuning"). The others are kept so the experiment can be read and rerun:
+test (2_summarization/tuning/README.md, "Prompt tuning"). The others are kept so the experiment can be read and rerun:
 prompt_dev_eval.py builds a summarizer and swaps in system_prompt(name, cfg) from here.
 
   v0       the Week 11 release prompt ("stay under {words} words")
@@ -13,7 +13,7 @@ prompt_dev_eval.py builds a summarizer and swaps in system_prompt(name, cfg) fro
   capkeep  cap + the keep rules, with the word limit stated as the rule that wins
   ledger   detail + a key_facts list in the reply (needs the Notes.key_facts field of commit 967345d to rerun exactly)
 """
-from llm_summarizer import SCHEMA
+from llm.summarizer import SCHEMA
 
 V0_SYSTEM = """You keep the minutes of a meeting while it is happening. Each time, you get the minutes so far and the \
 next part of the transcript, and you return updated minutes for the whole meeting so far.

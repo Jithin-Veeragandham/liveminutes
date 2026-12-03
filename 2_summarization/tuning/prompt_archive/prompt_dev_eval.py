@@ -1,8 +1,8 @@
 """Small paired comparison (dev split only) of LLM prompt variants on a fixed set of dev meetings, reusing each variant's call cache.
 
-    .venv/bin/python 2_summarization/hpo/prompt_archive/prompt_dev_eval.py ami 4 v0 cap band detail ledger        # first 4 AMI dev meetings
-    .venv/bin/python 2_summarization/hpo/prompt_archive/prompt_dev_eval.py synthetic pick v0 band detail ledger   # 10 synthetic dev meetings (a, c of each series)
-    .venv/bin/python 2_summarization/hpo/prompt_archive/prompt_dev_eval.py ami pick v0 band cap_p75               # 8 AMI dev meetings (a, c of the other 4 teams)
+    .venv/bin/python 2_summarization/tuning/prompt_archive/prompt_dev_eval.py ami 4 v0 cap band detail ledger        # first 4 AMI dev meetings
+    .venv/bin/python 2_summarization/tuning/prompt_archive/prompt_dev_eval.py synthetic pick v0 band detail ledger   # 10 synthetic dev meetings (a, c of each series)
+    .venv/bin/python 2_summarization/tuning/prompt_archive/prompt_dev_eval.py ami pick v0 band cap_p75               # 8 AMI dev meetings (a, c of the other 4 teams)
 
 Each variant's prompt comes from variants.py (archived); "ledger" also needs the Notes.key_facts field and its
 schema, which were removed from the pipeline: rerun it at commit 967345d.
@@ -22,10 +22,10 @@ import run  # noqa: E402
 import variants  # noqa: E402
 import settings  # noqa: E402
 from datasets import DATASETS  # noqa: E402
-from llm_providers import LLMError  # noqa: E402
+from llm.providers import LLMError  # noqa: E402
 from metrics import bertscore, rouge_all  # noqa: E402
 
-ROOT = os.path.join(REPO, "2_summarization/hpo/results/prompt_dev")
+ROOT = os.path.join(REPO, "2_summarization/tuning/results/prompt_dev")
 
 
 def pick_meetings(ds, which):
@@ -42,7 +42,7 @@ def pick_meetings(ds, which):
 # The summarizer with an archived prompt: the pipeline's model, then that variant's system prompt swapped in.
 # Length: "length_stat" from the params file (median, p75; v0 used the mean), range = 25th-75th percentile.
 def make_model(ds, v):
-    params = run.load_params(f"2_summarization/hpo/prompt_archive/params/{v}.json", "recursive")
+    params = run.load_params(f"2_summarization/tuning/prompt_archive/params/{v}.json", "recursive")
     model, cfg = run.make_model("llm", ds, "recursive", no_wait=True, params=params)
     stats = ds.train_summary_stats()
     cfg["summary_words"] = stats[params["length_stat"]] if "length_stat" in params else ds.train_summary_words()

@@ -11,7 +11,7 @@ Two modes (settings.TEXTRANK["mode"], or run.py --mode):
              words x buffer. The buffer (e.g. 1.5x the budget) leaves room so a line that only becomes central
              later is not thrown away too early. At the end, one last ranking trims the kept lines to the budget.
 
-Options found by the hyperparameter search (2_summarization/hpo/):
+Options found by the hyperparameter search (2_summarization/tuning/):
   clean          drop fillers ("um", "uh", "mm-hmm") and immediately repeated words ("the the") before ranking
   speaker_names  start each kept line with who said it ("Project Manager: ..."), as a summary would show it
 """

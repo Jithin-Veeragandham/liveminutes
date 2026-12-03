@@ -8,8 +8,8 @@ series (5 AMI + 5 synthetic meetings), not a grid:
 Every BART generation is cached (cache/bart_generations.jsonl, keyed by input text + settings), so trials that
 share windows don't repeat them and an interrupted search resumes where it stopped.
 
-    python 2_summarization/hpo/tune_bart.py                  # both modes (several hours on a CPU)
-    python 2_summarization/hpo/tune_bart.py --mode full      # one mode
+    python 2_summarization/tuning/tune_bart.py                  # both modes (several hours on a CPU)
+    python 2_summarization/tuning/tune_bart.py --mode full      # one mode
 
 Trials go to results/bart_trials.jsonl, the best settings per mode to results/bart_best.json (run.py --params).
 """
@@ -70,7 +70,7 @@ def main():
     args = p.parse_args()
 
     import settings
-    from bart_summarizer import DEFAULTS, BartSummarizer
+    from baselines.bart import DEFAULTS, BartSummarizer
     sets = dev_sets(subset=True)
     print("dev subset: " + ", ".join(f"{n}: {[m.id for m in ms]}" for n, (ms, _) in sets.items()), flush=True)
     model = add_cache(BartSummarizer(dict(settings.BART)))
