@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
 # Even comparison across update intervals: every model in recursive mode on the test split of both datasets, at
 # the SAME intervals, changing only the interval (the other settings stay each model's tuned ones).
-#   bash 2_summarization/hpo/interval_sweep.sh textrank   # seconds
-#   bash 2_summarization/hpo/interval_sweep.sh bart       # ~1.5 h per interval on a CPU
-#   bash 2_summarization/hpo/interval_sweep.sh llm        # Gemini: 1535 / 813 / 428 / 293 / 182 calls at 30..300 s
+#   bash 2_summarization/hpo/scripts/eval_update_intervals.sh textrank   # seconds
+#   bash 2_summarization/hpo/scripts/eval_update_intervals.sh bart       # ~1.5 h per interval on a CPU
+#   bash 2_summarization/hpo/scripts/eval_update_intervals.sh llm        # Gemini: 1535 / 813 / 428 / 293 / 182 calls at 30..300 s
+# (the LLM uses the pipeline's current prompt; the logged 300 s LLM run used the Week 11 release prompt)
 # Runs are tagged every<N>s (e.g. textrank_every60s_ami_eval_recursive_1seeds) in hpo/results/eval. The LLM part
 # reuses saved calls (eval/llm_cache.jsonl) and retries every hour until done, so it survives the free tier's
 # daily quota (500 calls / day: ~6 days for all intervals, a few hours with billing).
 set -u
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../../.."
 PY=.venv/Scripts/python; [ -x "$PY" ] || PY=.venv/bin/python
 export PYTHONHASHSEED=42
 HPO=2_summarization/hpo
 P=$HPO/results/interval_params; mkdir -p $P
-LOG=$HPO/results/interval_sweep_$1${LANE:+_$LANE}.log
+LOG=$HPO/results/eval_update_intervals_$1${LANE:+_$LANE}.log
 INTERVALS="${INTERVALS:-300 180 120 60 30}"   # cheapest first; INTERVALS="60 30" LANE=a to run a subset in parallel
 
 params() {   # $1 model, $2 seconds -> params file: the model's tuned settings with only the interval changed

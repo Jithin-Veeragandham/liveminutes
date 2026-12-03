@@ -17,10 +17,27 @@ mean of the two datasets, so each counts equally.
 | `common.py` | Dev meetings of both datasets, scoring, and the trial log (resumable: done trials are skipped) |
 | `tune_textrank.py` | Full grid in full mode, plus random recursive-mode trials. Parallel, a few minutes |
 | `tune_bart.py` | Staged search on 5 + 5 dev meetings, with every BART generation cached in `cache/` (gitignored). Takes hours on a CPU |
-| `overnight.sh` | TextRank test evals (default vs tuned, both modes), then the BART search, then BART test evals |
-| `llm_120s.json`, `llm_recursive.sh` | Gemini recursive eval with a 120 s update interval, for comparison (not tuned). The script retries until done; every call is saved, so a stopped run resumes |
-| `prompt_archive/` | The Gemini prompt variants that lost, their params and the small paired dev comparison (`prompt_dev_eval.py`, `prompt_dev_table.py`). See "Prompt tuning (Gemini, live mode)" below |
-| `final_table.py` | Test-split table of every model, full vs live, with the B slice, feature tiers and AMI gender groups, read from the logs |
+| `all_models_table.py` | Test-split table of every model, full vs live, with the B slice, feature tiers and AMI gender groups, read from the logs |
+| `configs/llm_live_120s.json` | LLM in live mode, notes updated every 120 s (the release setup) |
+| `configs/textrank_default_live_120s.json` | Default TextRank in live mode, 120 s: the baseline |
+| `scripts/tune_and_eval_textrank_bart.sh` | TextRank test evals (default vs tuned, both modes), then the BART search, then BART test evals |
+| `scripts/eval_llm_live.sh` | LLM live-mode test eval, 5 seeds, one results folder per seed. Retries after a quota stop; every call is saved, so it resumes |
+| `scripts/eval_update_intervals.sh` | Every model at the same update intervals (30–300 s), test split |
+| `scripts/eval_textrank_capped.sh` | TextRank with summaries capped at the human length, both modes and every interval |
+| `prompt_archive/` | The LLM prompt variants that lost, their params and the small paired dev comparison. See "Prompt tuning (Gemini, live mode)" below |
+
+**Renamed on 2026-12-03** (older log entries and run files still show the old paths):
+
+| Old path (in `2_summarization/hpo/`) | New path |
+|---|---|
+| `llm_120s.json` | `configs/llm_live_120s.json` |
+| `textrank_live_120s.json` | `configs/textrank_default_live_120s.json` |
+| `overnight.sh` | `scripts/tune_and_eval_textrank_bart.sh` |
+| `llm_recursive.sh` | `scripts/eval_llm_live.sh` (now: current prompt, 5 seeds, `results/eval_band/seed<N>/`) |
+| `interval_sweep.sh` | `scripts/eval_update_intervals.sh` |
+| `textrank_capped_eval.sh` | `scripts/eval_textrank_capped.sh` |
+| `final_table.py` | `all_models_table.py` |
+| `prompt/*.json`, `prompt_dev_eval.py`, `prompt_dev_table.py` | `prompt_archive/` |
 
 ## What is logged (`results/`)
 
@@ -28,17 +45,23 @@ mean of the two datasets, so each counts equally.
 |---|---|
 | `textrank_trials.jsonl`, `bart_trials.jsonl` | One line per trial: params, objective, and per dataset the ROUGE-1/2/L/SU4 means, summary length, **every meeting's scores**, **scores per group** (AMI gender / non-native mix; synthetic feature tier / scenario) and the gap between groups. BART trials also keep every summary |
 | `textrank_best.json`, `bart_best.json` | Best settings per mode, read by `run.py --params` |
-| `textrank_report.json` | Default vs best trial per mode |
-| `textrank_search.log`, `overnight.log`, `llm_eval.log` | Console output of the runs |
-| `eval/llm_cache.jsonl` | Every Gemini call of the evals (prompt and reply), for resuming. Gitignored |
-| `eval/results_log.jsonl`, `eval/runs/` | Test-split runs of `run.py` (default and tuned): the same record as the main results log, with seeds, hashes and groups |
+| `textrank_best_capped.json`, `textrank_report*.json` | Capped variant of the best TextRank settings; default vs best trial per mode |
+| `interval_params/` | Params written by `scripts/eval_update_intervals.sh` (each model's tuned settings, interval changed) |
+| `*.log` | Console output of the scripts. Gitignored |
+| `eval/results_log.jsonl`, `eval/runs/` | Test-split runs of `run.py` (default and tuned TextRank and BART, the Week 11 LLM runs): the same record as the main results log, with seeds, hashes and groups |
+| `eval_band/seed<N>/` | The LLM's live-mode test runs with the current prompt, one folder per seed |
+| `prompt_dev/<variant>/` | Dev results of the prompt comparison (`small_ami.json`, `small_synthetic.json`) |
+| `gemini_seed_spread.md` | Spread of the Week 11 LLM runs across seeds 42–46 |
+| `**/llm_cache.jsonl` | Every LLM call (prompt and reply), for resuming and replaying. Gitignored |
 
 ## Commands (from the repo root)
 
 ```
 python 2_summarization/hpo/tune_textrank.py
-bash 2_summarization/hpo/overnight.sh          # Git Bash on Windows
+bash 2_summarization/hpo/scripts/tune_and_eval_textrank_bart.sh          # Git Bash on Windows
 python 2_summarization/run.py --model textrank --split eval --params 2_summarization/hpo/results/textrank_best.json
+bash 2_summarization/hpo/scripts/eval_llm_live.sh                        # LLM, live 120 s, 5 seeds (~430 calls each)
+python 2_summarization/hpo/all_models_table.py
 ```
 
 ## Search spaces
@@ -203,7 +226,7 @@ from the other 4 dev teams for the finalists; 10 synthetic meetings, 2 from each
 
 B slice (synthetic, ROUGE-1 / BERTScore): Time 0.363 / 0.8645 → **0.497 / 0.874**, People 0.391 / 0.8675 →
 **0.502 / 0.877**, Intent 0.352 / 0.8644 → **0.497 / 0.875**. Every seed beats v0's mean. Live `band` also beats
-v0's *full*-meeting ROUGE-1 (0.383 / 0.434), which needs the meeting to be over. All models: `final_table.py`.
+v0's *full*-meeting ROUGE-1 (0.383 / 0.434), which needs the meeting to be over. All models: `all_models_table.py`.
 
 Caveats:
 - Part of the ROUGE gain is length: ROUGE rewards matching the reference length. BERTScore rose too, by less.
@@ -213,8 +236,8 @@ Caveats:
 Reproduce (the call caches are gitignored, so a fresh run calls Gemini: about 430 calls, ~$0.50 per seed). `band`
 is now the pipeline's only prompt, so the standard 120 s params give the same prompt, byte for byte:
 ```
-.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/llm_120s.json --tag band --seed N --bertscore --results-dir 2_summarization/hpo/results/eval_band/seedN
-.venv/bin/python 2_summarization/hpo/final_table.py
+.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/configs/llm_live_120s.json --tag band --seed N --bertscore --results-dir 2_summarization/hpo/results/eval_band/seedN
+.venv/bin/python 2_summarization/hpo/all_models_table.py
 ```
 The logged runs used `prompt/band.json` at commit `2f1b6bc` (the variants were still in the pipeline then). They
 were first made from uncommitted code, then replayed from that commit with the saved calls

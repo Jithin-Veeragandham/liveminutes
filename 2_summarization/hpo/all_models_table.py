@@ -1,4 +1,4 @@
-"""Final test-split metrics for every model, full (whole meeting) vs live (recursive, 120 s), with subsets:
+"""All models, test split: metrics for every model, full (whole meeting) vs live (recursive, 120 s), with subsets:
 synthetic B slice (Time / People / Intent) and feature tier, AMI gender mix and non-native groups.
 Reads only logged runs (2_summarization/hpo/results/eval and eval_band). Seeds are averaged per meeting first.
 """

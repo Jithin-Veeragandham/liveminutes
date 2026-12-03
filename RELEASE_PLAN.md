@@ -8,12 +8,12 @@ All numbers are live mode (`recursive`) on the test split: 20 AMI meetings and 2
 - **Prompt and pipeline:** `2_summarization/llm_summarizer.py`. The calls are in `2_summarization/llm_providers.py`.
 - **Config:**
   - `LLM` in `2_summarization/settings.py`: 6 context lines, effort `medium`, `max_tokens` 16000. Summary length is the train split's average: 160 words for AMI, 199 for synthetic.
-  - Overridden by `2_summarization/hpo/llm_120s.json`: `chunk_seconds` 120, `min_seconds_between_calls` 5.
+  - Overridden by `2_summarization/hpo/configs/llm_live_120s.json`: `chunk_seconds` 120, `min_seconds_between_calls` 5.
   - Provider and model come from `.env`: `LIVEMINUTES_LLM_PROVIDER=gemini`, `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite`, `GEMINI_API_KEY=...`. The code's default is Anthropic.
 - **Commit:** the `week11-release` tag.
 - **Prompt caveat:** the Gemini numbers were measured with the prompt at `ab5eaff`. The tagged prompt has one reworded instruction about `<earlier_lines>` (the split-task fix from #13). The reworded prompt hasn't been scored yet.
 - **Interval caveat:** the meeting bot's live notes update every 30 s (`NOTES_INTERVAL_S` in `1_ingestion/settings.py`). Only 120 s was scored with Gemini.
-- **Fallback:** the default TextRank baseline with `2_summarization/hpo/textrank_live_120s.json` (the slide 3 baseline).
+- **Fallback:** the default TextRank baseline with `2_summarization/hpo/configs/textrank_default_live_120s.json` (the slide 3 baseline).
   - The tuned TextRank row below is shown for comparison only.
 
 ## 2. Why
@@ -57,7 +57,7 @@ The BART and TextRank slice numbers come from their seed-42 synthetic runs (`202
 ## 3. Rollback
 
 - **Meeting bot:** set `LIVE_NOTES=0` in `.env`, then run `dc up -d` from `1_ingestion/` (README section 7). The live notes stop, and new meetings show the labelled sample data instead. The bot has no TextRank path.
-- **Scored summaries:** `.venv/bin/python 2_summarization/run.py --model textrank --params 2_summarization/hpo/textrank_live_120s.json`
+- **Scored summaries:** `.venv/bin/python 2_summarization/run.py --model textrank --params 2_summarization/hpo/configs/textrank_default_live_120s.json`
 
 ## 4. Before the Final Showcase
 
@@ -74,7 +74,7 @@ The BART and TextRank slice numbers come from their seed-42 synthetic runs (`202
 
 **TextRank default, 120 s** (`20261123T013608Z`, `20261123T013638Z`):
 ```
-.venv/bin/python 2_summarization/run.py --model textrank --split eval --mode recursive --params 2_summarization/hpo/textrank_live_120s.json --tag default_every120s --seed 42 --bertscore
+.venv/bin/python 2_summarization/run.py --model textrank --split eval --mode recursive --params 2_summarization/hpo/configs/textrank_default_live_120s.json --tag default_every120s --seed 42 --bertscore
 ```
 
 **TextRank tuned, 120 s** (`20261121T153848Z`, `20261121T153923Z`). The earlier best settings aren't in a params file, so the command writes one first:
@@ -93,7 +93,7 @@ echo '{"recursive": {"words_scale": 1.5, "min_line_words": 16, "clean": true, "s
 - Gemini is sent no seed, so reruns vary by about ±0.01.
 - To score the exact prompt that was measured, first run `git checkout ab5eaff`.
 ```
-.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/llm_120s.json --tag 120s --seed N --bertscore --results-dir /tmp/gemini_seedN
+.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/configs/llm_live_120s.json --tag 120s --seed N --bertscore --results-dir /tmp/gemini_seedN
 ```
 
 **Gemini mean of 5 seeds**, from the log:
@@ -130,7 +130,7 @@ results: [`2_summarization/hpo/README.md`, "Prompt tuning"](2_summarization/hpo/
 - **Release candidate:** Gemini `gemini-3.5-flash-lite`, live 120 s, `band` prompt. The bot uses it after
   `dc up -d --build liveminutes-bridge`. Live meetings have no train split, so they use AMI's range, 132–191 words.
 
-All models, test split, 5 seeds for Gemini (ROUGE-1 / BERTScore; `2_summarization/hpo/final_table.py`):
+All models, test split, 5 seeds for Gemini (ROUGE-1 / BERTScore; `2_summarization/hpo/all_models_table.py`):
 
 | Model | Mode | AMI | Synthetic | B: Time | B: People | B: Intent |
 |---|---|---|---|---|---|---|
@@ -156,6 +156,6 @@ All models, test split, 5 seeds for Gemini (ROUGE-1 / BERTScore; `2_summarizatio
 
 **Reproduce** one seed (N = 42 to 46; a fresh run calls Gemini, about 430 calls):
 ```
-.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/llm_120s.json --tag band --seed N --bertscore --results-dir 2_summarization/hpo/results/eval_band/seedN
+.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/configs/llm_live_120s.json --tag band --seed N --bertscore --results-dir 2_summarization/hpo/results/eval_band/seedN
 ```
 
