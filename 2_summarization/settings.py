@@ -4,7 +4,7 @@ The number of seeds is NOT here: it is at the top of run.py (N_SEEDS), and can b
 """
 import os
 
-from llm_providers import load_env
+from llm.providers import load_env
 
 load_env()   # the repo's .env, so LIVEMINUTES_LLM_PROVIDER / LIVEMINUTES_LLM_MODEL set there apply below
 
@@ -26,12 +26,12 @@ BART = {
     "model": "philschmid/bart-large-cnn-samsum",
     "revision": "e49b3d60d923f12db22bdd363356f1a4c68532ad",
     "window_seconds": 60,     # summarize about 60 s of meeting at a time (experiment card)
-    "num_beams": 4,           # recursive mode: one rolling summary update per window (see bart_summarizer.py)
+    "num_beams": 4,           # recursive mode: one rolling summary update per window (see baselines/bart.py)
     "device": os.environ.get("LIVEMINUTES_DEVICE", "cpu"),
 }
 
-# LLM row: rolling notes (summary + action items) from a hosted LLM (llm_summarizer.py). Provider-agnostic:
-# llm_providers.py has the providers; change "provider" / "model" here or in .env (LIVEMINUTES_LLM_PROVIDER /
+# LLM row: rolling notes (summary + action items) from a hosted LLM (llm/summarizer.py). Provider-agnostic:
+# llm/providers.py has the providers; change "provider" / "model" here or in .env (LIVEMINUTES_LLM_PROVIDER /
 # LIVEMINUTES_LLM_MODEL). The Anthropic provider needs ANTHROPIC_API_KEY in .env.
 LLM = {
     "provider": os.environ.get("LIVEMINUTES_LLM_PROVIDER", "anthropic"),
@@ -40,12 +40,19 @@ LLM = {
     "context_lines": 6,       # last lines of the previous chunk sent again, so an answer is seen with its question
     "min_seconds_between_calls": 30,   # real-time pace: never more than one call per 30 s (stays far under
                                        # free-tier rate limits). A 30 min recording takes ~30 min; run.py --no-wait skips it
-    "summary_words": None,    # None = average length of the TRAINING split's human summaries, like TextRank (AMI runs)
+    "summary_words_lo": None,  # summary length range in words. None = the TRAINING split's human summaries:
+    "summary_words_hi": None,  # 25th / 75th percentile (AMI 132-191, synthetic 173-221). Chosen on dev: hpo/README.md
     "effort": "medium",       # how hard the model thinks: low / medium / high (Sonnet's default) / xhigh / max
     "max_tokens": 16000,      # cap per reply, thinking included; the notes themselves are a few hundred tokens
     "fallbacks": "default",   # if Claude's safety filter declines, the API retries on a fallback model; None = off
 }
-LLM_LIVE_SUMMARY_WORDS = 160  # summary length for live meetings (no training split there): the AMI train average
+LLM_LIVE_SUMMARY_RANGE = (132, 191)   # live meetings (no training split there): the AMI train split's range
+
+
+# Summary length range for a live meeting: the cfg keys LLMSummarizer reads.
+def live_length():
+    lo, hi = LLM_LIVE_SUMMARY_RANGE
+    return {"summary_words_lo": LLM["summary_words_lo"] or lo, "summary_words_hi": LLM["summary_words_hi"] or hi}
 
 # How every model is run (run.py --mode overrides it):
 #   recursive  the meeting arrives in chunks; after each, (summary so far + new chunk) -> new summary.

@@ -1,5 +1,5 @@
 """Real LLM check: the demo meeting's transcript through the REAL live-notes pipeline (notes.py ->
-2_summarization/llm_summarizer.py -> Gemini), into the real meeting page, with real edits and an approval.
+2_summarization/llm/summarizer.py -> Gemini), into the real meeting page, with real edits and an approval.
 Needs GEMINI_API_KEY (and LIVEMINUTES_LLM_PROVIDER=gemini) in the repo's .env. Makes about 10 LLM calls.
 
     .venv/bin/python 1_ingestion/tests/llm_live_check.py [--shots DIR] [--keep]

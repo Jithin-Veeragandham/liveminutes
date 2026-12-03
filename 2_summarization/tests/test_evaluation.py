@@ -18,7 +18,7 @@ from ami import Line  # noqa: E402
 from chunks import make_chunks  # noqa: E402
 from datasets import Synthetic  # noqa: E402
 from disaggregate import by_group, mean_over_seeds  # noqa: E402
-from textrank_baseline import TextRankSummarizer  # noqa: E402
+from baselines.textrank import TextRankSummarizer  # noqa: E402
 
 TOPICS = ["the remote control needs a bigger battery and a rubber case",
           "the budget for the remote control is twelve euros per unit",

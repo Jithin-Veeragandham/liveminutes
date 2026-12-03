@@ -15,7 +15,7 @@ Check your code against the contract:  .venv/bin/python -m pytest 1_ingestion/te
       thread), after "Approve minutes", after undoing an approval, and when a meeting is deleted.
   background(bridge)               optional: async, started once with the bridge (e.g. a summarizer loop)
 
-Summary and action items come from the LLM's live notes (Jithin's notes.py + 2_summarization/llm_summarizer.py,
+Summary and action items come from the LLM's live notes (Jithin's notes.py + 2_summarization/llm/summarizer.py,
 turned into items by ui/live_notes.py) when the bridge has an LLM key. Without one (or for a finished meeting
 that has no notes), they are sample data (ui/fixtures/), labelled "Sample data" in the page. Demo meetings get
 them from their script (labelled Demo). Ask is still sample data until the knowledge base is plugged in. `meeting` is a ui.meeting.Meeting: .sid, .lines(),

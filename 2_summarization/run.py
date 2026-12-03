@@ -7,7 +7,7 @@ Every run scores BOTH datasets by default (AMI, then the synthetic meetings), ea
     python 2_summarization/run.py --model textrank --split eval              # baseline, 20 test meetings of each
     python 2_summarization/run.py --model textrank --dataset ami             # AMI only (or --dataset synthetic)
     python 2_summarization/run.py --model textrank --mode full               # whole transcript at once (default: recursive)
-    python 2_summarization/run.py --model textrank --params 2_summarization/hpo/results/textrank_best.json   # tuned
+    python 2_summarization/run.py --model textrank --params 2_summarization/tuning/results/textrank_best.json   # tuned
     python 2_summarization/run.py --model textrank --split smoke --seeds 5   # 5 seeds
     python 2_summarization/run.py --model textrank --split smoke --seed 7    # one seed: 7
     python 2_summarization/run.py --model bart --split smoke --seeds 3       # deep model (BART packages are in requirements.txt)
@@ -96,7 +96,7 @@ def set_seeds(seed):
 # ---------------------------------------------------------------- model
 
 # Settings that override settings.py for this run (--params FILE): a JSON file from the hyperparameter search
-# (2_summarization/hpo/), {"recursive": {...}, "full": {...}}; the entry for this run's mode is used.
+# (2_summarization/tuning/), {"recursive": {...}, "full": {...}}; the entry for this run's mode is used.
 def load_params(path, mode):
     if not path:
         return {}
@@ -111,22 +111,25 @@ def load_params(path, mode):
 def make_model(model_name, dataset, mode, no_wait=False, params=None):
     params = params or {}
     if model_name == "textrank":
-        from textrank_baseline import TextRankSummarizer
+        from baselines.textrank import TextRankSummarizer
         cfg = dict(settings.TEXTRANK, mode=mode, **params)
         # words_scale (from the search): the budget is that multiple of the train split's average summary length
         cfg["words"] = cfg["words"] or round(cfg.get("words_scale", 1.0) * dataset.train_summary_words())
         return TextRankSummarizer(cfg["words"], cfg["min_line_words"], mode, cfg["chunk_seconds"], cfg["buffer"],
                                   cfg.get("clean", False), cfg.get("speaker_names", False)), cfg
     if model_name == "llm":
-        from llm_summarizer import LLMSummarizer
+        from llm.summarizer import LLMSummarizer
         cfg = dict(settings.LLM, mode=mode, **params)
-        cfg["summary_words"] = cfg["summary_words"] or dataset.train_summary_words()
+        # Summary length range: the train split's 25th-75th percentile of human summary length (no leakage).
+        stats = dataset.train_summary_stats()
+        cfg["summary_words_lo"] = cfg["summary_words_lo"] or stats["p25"]
+        cfg["summary_words_hi"] = cfg["summary_words_hi"] or stats["p75"]
         if mode == "full":
             cfg["chunk_seconds"] = 10 ** 9   # one chunk: the whole transcript in one call
         if no_wait:
             cfg["min_seconds_between_calls"] = 0
         return LLMSummarizer(cfg, speaker_names=ami.ROLE_NAMES), cfg
-    from bart_summarizer import BartSummarizer
+    from baselines.bart import BartSummarizer
     cfg = dict(settings.BART, mode=mode, **params)
     return BartSummarizer(cfg), cfg
 
@@ -278,7 +281,7 @@ def git_state():
     def git(*cmd):
         return subprocess.run(["git", *cmd], cwd=REPO, capture_output=True, text=True).stdout
     changed = [line[3:] for line in git("status", "--porcelain").splitlines()   # line = "XY path"
-               if not line[3:].startswith(("6_evaluation/summarization/results/", "2_summarization/hpo/results/"))]
+               if not line[3:].startswith(("6_evaluation/summarization/results/", "2_summarization/tuning/results/"))]
     return git("rev-parse", "HEAD").strip() or "unknown", changed
 
 
@@ -329,7 +332,7 @@ def main():
     p.add_argument("--results-dir", help="log to this folder (results_log.jsonl + runs/) instead of "
                                          "6_evaluation/summarization/results, e.g. the hyperparameter search's own folder")
     p.add_argument("--params", help="JSON file of tuned settings that override settings.py for this run "
-                                    "(e.g. 2_summarization/hpo/results/textrank_best.json)")
+                                    "(e.g. 2_summarization/tuning/results/textrank_best.json)")
     p.add_argument("--tag", help="word put in the run id after the model name (default: 'tuned' with --params), "
                                  "e.g. --tag 120s for an LLM run with longer chunks")
     p.add_argument("--no-wait", action="store_true",

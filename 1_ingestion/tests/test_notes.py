@@ -159,7 +159,7 @@ class NotesTest(unittest.TestCase):
             def __init__(self):
                 raise SystemExit("No Gemini API key found")
         # A provider that can't start (no key): the bridge must keep running and the page must say why.
-        import llm_providers   # on the path once notes.LiveNotes() has loaded the summarizer (setUp)
+        from llm import providers as llm_providers   # on the path once notes.LiveNotes() has loaded the summarizer (setUp)
         saved = llm_providers.make_provider
         llm_providers.make_provider = lambda cfg: NoKey()
         try:

@@ -1,7 +1,7 @@
 """Live meeting notes: a running summary + action items, updated during the meeting by the LLM summarizer.
 
 Every NOTES_INTERVAL_S (settings.py) the transcript lines that came in since the last update go to the LLM
-together with the notes so far (2_summarization/llm_summarizer.py, the same code as the offline command), and
+together with the notes so far (2_summarization/llm/summarizer.py, the same code as the offline command), and
 the updated notes replace the old ones. One LLM call at a time for the whole bridge, and never more than
 NOTES_RPM_LIMIT calls in a minute.
 
@@ -30,7 +30,7 @@ def load_summarizer():
     folder = settings.SUMMARIZATION_DIR
     if str(folder) not in sys.path:
         sys.path.append(str(folder))   # appended: our own settings.py stays first on the path
-    import llm_summarizer
+    from llm import summarizer as llm_summarizer
     spec = importlib.util.spec_from_file_location("summarization_settings", folder / "settings.py")
     summ = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(summ)
@@ -70,10 +70,10 @@ class LiveNotes:
             return
         try:
             self.mod, summ = load_summarizer()
-            self.cfg = dict(summ.LLM, summary_words=summ.LLM["summary_words"] or summ.LLM_LIVE_SUMMARY_WORDS,
+            self.cfg = dict(summ.LLM, **summ.live_length(),
                             chunk_seconds=settings.NOTES_INTERVAL_S, min_seconds_between_calls=0)
             if provider is None:
-                from llm_providers import make_provider
+                from llm.providers import make_provider
                 provider = make_provider(self.cfg)
             self.provider = provider
             self.model = f"{provider.name}:{self.cfg['model']}"

@@ -25,7 +25,7 @@ Setup and the one smoke-test command are in the [README quick start](../README.m
 | Use exactly one seed (e.g. 7) | add `--seed 7` |
 | BART | `.venv/bin/python 2_summarization/run.py --model bart --split smoke --seeds 3 --bertscore` (~3 GB download once) |
 | LLM rolling notes on AMI (1 seed by default, needs `ANTHROPIC_API_KEY`) | `.venv/bin/python 2_summarization/run.py --model llm --split smoke` |
-| LLM notes for a live meeting | `.venv/bin/python 2_summarization/llm_summarizer.py 1_ingestion/sessions/<bot_id>/transcript.txt` |
+| LLM notes for a live meeting | `.venv/bin/python 2_summarization/llm/summarizer.py 1_ingestion/sessions/<bot_id>/transcript.txt` |
 | LLM offline tests (no key, no cost) | `.venv/bin/python -m unittest discover -s 2_summarization/tests` |
 | Only check the data | `.venv/bin/python 5_data/ami/fetch_data.py --verify` |
 | Only check the split | `.venv/bin/python 5_data/ami/split.py --check` |
@@ -72,10 +72,10 @@ FIRST_SEED = 42   # seeds are 42, 43, ..., 61
 | `2_summarization/datasets.py` | AMI and synthetic meetings in one shape (lines, reference, groups), their splits and data checks. |
 | `2_summarization/chunks.py` | Cuts a meeting into ~30 s chunks: shared by every model's recursive mode. |
 | `2_summarization/settings.py` | Model settings: TextRank, BART and BERTScore versions. |
-| `2_summarization/textrank_baseline.py` | The baseline. Full: one ranking. Recursive: re-ranks kept lines + each new chunk, keeping 1.5x the word budget, trimmed at the end. |
-| `2_summarization/bart_summarizer.py` | The deep model. Full: ~60 s windows, then a summary of summaries. Recursive: summary so far + next window -> new summary. |
-| `2_summarization/llm_summarizer.py` | The LLM row: rolling summary + action items, one call per chunk with the notes so far. Also a command for live transcripts. |
-| `2_summarization/llm_providers.py` | Provider-agnostic LLM access (`generate_json`). Today: Anthropic. Add a class here for another provider. |
+| `2_summarization/baselines/textrank.py` | The baseline. Full: one ranking. Recursive: re-ranks kept lines + each new chunk, keeping 1.5x the word budget, trimmed at the end. |
+| `2_summarization/baselines/bart.py` | The deep model. Full: ~60 s windows, then a summary of summaries. Recursive: summary so far + next window -> new summary. |
+| `2_summarization/llm/summarizer.py` | The LLM row: rolling summary + action items, one call per chunk with the notes so far. Also a command for live transcripts. |
+| `2_summarization/llm/providers.py` | Provider-agnostic LLM access (`generate_json`). Today: Anthropic. Add a class here for another provider. |
 | `2_summarization/tests/` | Offline tests for the LLM code (a fake provider, no API calls). |
 | `5_data/ami/ami_settings.py` | Where the AMI data lives, and the 3 smoke-test meetings. |
 | `5_data/ami/fetch_data.py` | Downloads AMI and checks it matches the expected hash. |
@@ -164,11 +164,11 @@ AMI meetings come in groups of 4 (a, b, c, d) by the same 4 people. We split **b
 |---|---|---|
 | 1 | Environment + seeds | `requirements.txt`, `.python-version`, top of `run.py` |
 | 2 | Data + model version, split, leakage | `5_data/ami/` (all files), `settings.py` |
-| 3 | Baseline run, metric, results log | `run.py`, `textrank_baseline.py`, `metrics.py`, `results_log.jsonl` |
+| 3 | Baseline run, metric, results log | `run.py`, `baselines/textrank.py`, `metrics.py`, `results_log.jsonl` |
 
 ## 2.12 LLM rolling notes (summary + action items)
 
-**What it does.** `llm_summarizer.py` cuts the meeting into chunks of about 30 seconds (`LLM["chunk_seconds"]`). For each chunk it sends the LLM two things: the notes so far (empty for the first chunk) and the new part of the transcript. The LLM returns updated notes for the whole meeting so far, and those go into the next call. That's how notes stay current during a live meeting: every call sees only the new part plus a short memory of the rest, so the cost per call stays the same however long the meeting runs.
+**What it does.** `llm/summarizer.py` cuts the meeting into chunks of about 30 seconds (`LLM["chunk_seconds"]`). For each chunk it sends the LLM two things: the notes so far (empty for the first chunk) and the new part of the transcript. The LLM returns updated notes for the whole meeting so far, and those go into the next call. That's how notes stay current during a live meeting: every call sees only the new part plus a short memory of the rest, so the cost per call stays the same however long the meeting runs.
 
 **Structured reply.** The request carries a JSON schema (`SCHEMA`), and the provider forces the reply to match it (Anthropic: structured outputs):
 
@@ -181,7 +181,7 @@ AMI meetings come in groups of 4 (a, b, c, d) by the same 4 people. We split **b
 - **`owner`:** the name as the transcript gives it: a real name in live meetings, or a role such as "Project Manager" on AMI. It's `""` when nobody is clearly responsible, or when the speaker is "Unknown speaker".
 - **`due`:** the deadline as it was said, or `""`.
 
-**Provider-agnostic.** The summarizer only calls `provider.generate_json(system, user, schema, max_tokens)`. `llm_providers.py` has two providers: `AnthropicProvider` (official `anthropic` SDK, needs `ANTHROPIC_API_KEY` or an `ant auth login`) and `GeminiProvider` (Gemini REST API, standard library only, needs `GEMINI_API_KEY`). To use Gemini, put `LIVEMINUTES_LLM_PROVIDER=gemini` and `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite` in `.env`. To use another LLM, add a class with the same method to `PROVIDERS` and set `LIVEMINUTES_LLM_PROVIDER` / `LIVEMINUTES_LLM_MODEL` in `.env`, or change `settings.LLM`.
+**Provider-agnostic.** The summarizer only calls `provider.generate_json(system, user, schema, max_tokens)`. `llm/providers.py` has two providers: `AnthropicProvider` (official `anthropic` SDK, needs `ANTHROPIC_API_KEY` or an `ant auth login`) and `GeminiProvider` (Gemini REST API, standard library only, needs `GEMINI_API_KEY`). To use Gemini, put `LIVEMINUTES_LLM_PROVIDER=gemini` and `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite` in `.env`. To use another LLM, add a class with the same method to `PROVIDERS` and set `LIVEMINUTES_LLM_PROVIDER` / `LIVEMINUTES_LLM_MODEL` in `.env`, or change `settings.LLM`.
 
 **Settings (`settings.LLM`):**
 
@@ -190,7 +190,7 @@ AMI meetings come in groups of 4 (a, b, c, d) by the same 4 people. We split **b
 | `model` | `claude-sonnet-5-5` | Fast and strong enough for notes. |
 | `chunk_seconds` | 30 | Notes update every ~30 s of meeting. |
 | `min_seconds_between_calls` | 30 | Real-time pace: never more than one call per 30 s, far under free-tier rate limits. A 30-min recording takes ~30 min to process. `--no-wait` (both commands) turns it off. |
-| `summary_words` | train average (160) on AMI; `LLM_LIVE_SUMMARY_WORDS` = 160 for live meetings | Same length budget as TextRank, so ROUGE comparisons are fair. |
+| `summary_words_lo`, `summary_words_hi` | the train split's 25th–75th percentile of human summary length (AMI 132–191, synthetic 173–221); `LLM_LIVE_SUMMARY_RANGE` = AMI's for live meetings | The prompt asks for a length in this range (never over the top). A plain maximum ("stay under 160 words") gave summaries half the human length. Chosen on dev: [hpo/README.md, "Prompt tuning"](../2_summarization/tuning/README.md#prompt-tuning-gemini-live-mode). |
 | `effort` | `medium` | How much the model thinks before answering (Sonnet's default is `high`). |
 | `fallbacks` | `default` | If Claude's safety filter declines a request, the API reruns it on a fallback model. `None` turns this off. |
 

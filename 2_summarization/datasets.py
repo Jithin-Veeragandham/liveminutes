@@ -26,6 +26,13 @@ SYNTHETIC_SPLIT = os.path.join(SYNTHETIC_DIR, "data", "splits", "synthetic_split
 SPLITS = ["smoke", "dev", "eval"]
 
 
+# Length of the train split's human summaries, in words: mean, median, 25th and 75th percentile.
+def length_stats(lengths):
+    p25, median, p75 = np.percentile(lengths, [25, 50, 75])
+    return {"mean": round(float(np.mean(lengths))), "median": round(float(median)),
+            "p25": round(float(p25)), "p75": round(float(p75))}
+
+
 class AMI:
     name = "ami"
     group_names = ["gender_mix", "non_native"]
@@ -47,8 +54,13 @@ class AMI:
 
     # Average length in words of the TRAINING split's human summaries (train only: no leakage).
     def train_summary_words(self):
-        lengths = [len(ami.read_reference(m).split()) for m in self.split["train"]]
-        return round(np.mean([n for n in lengths if n]))
+        return round(np.mean(self.train_lengths()))
+
+    def train_lengths(self):
+        return [n for n in (len(ami.read_reference(m).split()) for m in self.split["train"]) if n]
+
+    def train_summary_stats(self):
+        return length_stats(self.train_lengths())
 
 
 class Synthetic:
@@ -101,7 +113,13 @@ class Synthetic:
         return [self.load(m) for m in self.split[split_name]]
 
     def train_summary_words(self):
-        return round(np.mean([len(" ".join(self.read(m)["summary"]["abstract"]).split()) for m in self.split["train"]]))
+        return round(np.mean(self.train_lengths()))
+
+    def train_lengths(self):
+        return [len(" ".join(self.read(m)["summary"]["abstract"]).split()) for m in self.split["train"]]
+
+    def train_summary_stats(self):
+        return length_stats(self.train_lengths())
 
 
 DATASETS = {"ami": AMI, "synthetic": Synthetic}

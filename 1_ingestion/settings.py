@@ -75,7 +75,7 @@ VIEW_ACCESS_DAYS = float(os.environ.get("VIEW_ACCESS_DAYS", 7))  # the access co
 UI_SECRET = os.environ.get("UI_SECRET", "")  # signs viewer cookies; "" = a random key kept in sessions/.ui_secret
 
 # ---- Live notes: summary + action items from the LLM during the meeting (notes.py) ----
-# Uses 2_summarization/llm_summarizer.py. Provider, model and key come from the repo's .env
+# Uses 2_summarization/llm/summarizer.py. Provider, model and key come from the repo's .env
 # (LIVEMINUTES_LLM_PROVIDER, LIVEMINUTES_LLM_MODEL, GEMINI_API_KEY or ANTHROPIC_API_KEY; see .env.example).
 NOTES_ENABLED = os.environ.get("LIVE_NOTES", "1") != "0"   # LIVE_NOTES=0 in .env turns them off
 NOTES_INTERVAL_S = 30      # one update per 30 s of meeting: the new lines + the notes so far
@@ -84,6 +84,6 @@ NOTES_SETTLE_MS = 5000     # lines from the last 5 s wait for the next update (t
 # and ~120/hour. Set these to your key's real free-tier limits (Google AI Studio > Usage) if they are lower.
 NOTES_RPM_LIMIT = 10       # calls per rolling minute, all meetings together (updates wait if reached)
 NOTES_RPD_LIMIT = 1000     # calls per rolling day, shown on the page only
-# Where llm_summarizer.py is: the repo's 2_summarization/ when run from the repo, ./summarization/ in Docker.
+# Where the summarization code is (llm/summarizer.py): the repo's 2_summarization/ when run from the repo, ./summarization/ in Docker.
 SUMMARIZATION_DIR = (HERE.parent / "2_summarization" if (HERE.parent / "2_summarization").is_dir()
                      else HERE / "summarization")

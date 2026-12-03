@@ -1,7 +1,7 @@
 """The LLM's live notes as the meeting page's summary items and action items (docs/UI_CONTRACT.md).
 
 The notes come from Jithin's code, unchanged: every 30 s notes.py sends the new transcript lines and the notes so
-far to 2_summarization/llm_summarizer.py, which returns {"summary": prose, "action_items": [{task, owner, due}]}.
+far to 2_summarization/llm/summarizer.py, which returns {"summary": prose, "action_items": [{task, owner, due}]}.
 This module turns each new version of those notes into contract items, once per LLM update (not per page build):
 
   ids        stable across updates. Each new summary sentence / action item is matched to the items of the last
