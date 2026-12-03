@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # The full tuning + evaluation run (several hours on a CPU). From the repo root, in Git Bash / bash:
-#   bash 2_summarization/hpo/overnight.sh            (tune_textrank.py must have written textrank_best.json)
+#   bash 2_summarization/hpo/scripts/tune_and_eval_textrank_bart.sh            (tune_textrank.py must have written textrank_best.json)
 # Steps: TextRank test evals (default vs tuned, both modes) -> BART search on dev -> BART test evals.
-# Every eval is logged by run.py (results_log.jsonl + runs/); the log of this script is hpo/results/overnight.log.
+# Every eval is logged by run.py (results_log.jsonl + runs/); the log of this script is hpo/results/tune_and_eval_textrank_bart.log.
 set -u
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../../.."
 PY=.venv/Scripts/python; [ -x "$PY" ] || PY=.venv/bin/python
 export PYTHONHASHSEED=42
 HPO=2_summarization/hpo/results
-LOG=$HPO/overnight.log
+LOG=$HPO/tune_and_eval_textrank_bart.log
 mkdir -p "$HPO"
 step() { echo; echo "=== $(date '+%F %T') $*"; "$@"; echo "=== $(date '+%F %T') exit $?"; }
 {

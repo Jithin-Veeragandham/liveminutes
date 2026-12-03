@@ -46,6 +46,9 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
+# The one prompt. Summary length is a range, {lo} to {hi} words (the train split's 25th-75th percentile of human
+# summary length): a plain maximum gave summaries half the human length. Chosen on dev among 8 variants, scored on
+# test (2_summarization/hpo/README.md, "Prompt tuning"); the others are in 2_summarization/hpo/prompt_archive/.
 SYSTEM = """You keep the minutes of a meeting while it is happening. Each time, you get the minutes so far and the \
 next part of the transcript, and you return updated minutes for the whole meeting so far.
 
@@ -66,7 +69,8 @@ summary: what the meeting has covered from its start until now, and what was dec
 plain prose (third person, past tense), never a list of keywords. Group what was said into a few main themes, in \
 the order they came up, with one or two sentences each. When you add the new part, fold it into an existing \
 theme or add a theme, and shorten older themes rather than dropping them, so the start of the meeting stays in \
-the summary. Drop small talk and minor details, and stay under {words} words. Refer to people by name or role; \
+the summary. Drop small talk and minor details, and aim for {lo} to {hi} words once the meeting has covered enough to fill them (it can be shorter \
+early on). Never go over {hi} words. Refer to people by name or role; \
 use "they" rather than guessing anyone's gender.
 
 action_items: every task someone agreed to do, was asked to do, or that the group said needs doing. Tasks are \
@@ -128,13 +132,13 @@ def mmss(seconds):
 class LLMSummarizer:
     """Rolling notes: one LLM call per chunk, each given the notes so far."""
 
-    # cfg = settings.LLM (+ "summary_words" filled in). speaker_names turns codes into names, e.g. "PM" -> "Project Manager".
+    # cfg = settings.LLM (+ "summary_words_lo" / "summary_words_hi" filled in). speaker_names turns codes into names, e.g. "PM" -> "Project Manager".
     def __init__(self, cfg, speaker_names=None, provider=None, clock=time.monotonic, sleep=time.sleep):
         self.cfg = cfg
         self.speaker_names = speaker_names or {}
         self.provider = provider or make_provider(cfg)
         self.version = f"{self.provider.name}:{cfg['model']}"
-        self.system = SYSTEM.format(words=cfg["summary_words"])
+        self.system = SYSTEM.format(lo=cfg["summary_words_lo"], hi=cfg["summary_words_hi"])
         self.last_notes = None   # notes of the last meeting summarized (run.py logs its action items)
         self.clock, self.sleep, self.last_call = clock, sleep, None
 
@@ -216,7 +220,7 @@ def main():
     lines = read_transcript(args.transcript)
     if not lines:
         sys.exit(f"no '[mm:ss] Name: text' lines in {args.transcript}")
-    cfg = dict(settings.LLM, summary_words=settings.LLM["summary_words"] or settings.LLM_LIVE_SUMMARY_WORDS)
+    cfg = dict(settings.LLM, **settings.live_length())
     if args.no_wait:
         cfg["min_seconds_between_calls"] = 0
     model = LLMSummarizer(cfg)

@@ -8,12 +8,12 @@ All numbers are live mode (`recursive`) on the test split: 20 AMI meetings and 2
 - **Prompt and pipeline:** `2_summarization/llm_summarizer.py`. The calls are in `2_summarization/llm_providers.py`.
 - **Config:**
   - `LLM` in `2_summarization/settings.py`: 6 context lines, effort `medium`, `max_tokens` 16000. Summary length is the train split's average: 160 words for AMI, 199 for synthetic.
-  - Overridden by `2_summarization/hpo/llm_120s.json`: `chunk_seconds` 120, `min_seconds_between_calls` 5.
+  - Overridden by `2_summarization/hpo/configs/llm_live_120s.json`: `chunk_seconds` 120, `min_seconds_between_calls` 5.
   - Provider and model come from `.env`: `LIVEMINUTES_LLM_PROVIDER=gemini`, `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite`, `GEMINI_API_KEY=...`. The code's default is Anthropic.
 - **Commit:** the `week11-release` tag.
 - **Prompt caveat:** the Gemini numbers were measured with the prompt at `ab5eaff`. The tagged prompt has one reworded instruction about `<earlier_lines>` (the split-task fix from #13). The reworded prompt hasn't been scored yet.
 - **Interval caveat:** the meeting bot's live notes update every 30 s (`NOTES_INTERVAL_S` in `1_ingestion/settings.py`). Only 120 s was scored with Gemini.
-- **Fallback:** the default TextRank baseline with `2_summarization/hpo/textrank_live_120s.json` (the slide 3 baseline).
+- **Fallback:** the default TextRank baseline with `2_summarization/hpo/configs/textrank_default_live_120s.json` (the slide 3 baseline).
   - The tuned TextRank row below is shown for comparison only.
 
 ## 2. Why
@@ -57,11 +57,11 @@ The BART and TextRank slice numbers come from their seed-42 synthetic runs (`202
 ## 3. Rollback
 
 - **Meeting bot:** set `LIVE_NOTES=0` in `.env`, then run `dc up -d` from `1_ingestion/` (README section 7). The live notes stop, and new meetings show the labelled sample data instead. The bot has no TextRank path.
-- **Scored summaries:** `.venv/bin/python 2_summarization/run.py --model textrank --params 2_summarization/hpo/textrank_live_120s.json`
+- **Scored summaries:** `.venv/bin/python 2_summarization/run.py --model textrank --params 2_summarization/hpo/configs/textrank_default_live_120s.json`
 
 ## 4. Before the Final Showcase
 
-- **Tune Gemini's prompt** on the dev split, then re-score on test to complete its row.
+- **Tune Gemini's prompt** on the dev split, then re-score on test to complete its row. **Done 2026-12-03: see section 6.**
 - **Carry earlier facts forward between updates in live mode.** Today, later rewrites drop facts like who is absent or which plan was replaced.
 - **Dropped:** more Gemini seeds. The spread over 5 seeds is already about ±0.01 ROUGE-1 (`2_summarization/hpo/results/gemini_seed_spread.md`).
 
@@ -74,7 +74,7 @@ The BART and TextRank slice numbers come from their seed-42 synthetic runs (`202
 
 **TextRank default, 120 s** (`20261123T013608Z`, `20261123T013638Z`):
 ```
-.venv/bin/python 2_summarization/run.py --model textrank --split eval --mode recursive --params 2_summarization/hpo/textrank_live_120s.json --tag default_every120s --seed 42 --bertscore
+.venv/bin/python 2_summarization/run.py --model textrank --split eval --mode recursive --params 2_summarization/hpo/configs/textrank_default_live_120s.json --tag default_every120s --seed 42 --bertscore
 ```
 
 **TextRank tuned, 120 s** (`20261121T153848Z`, `20261121T153923Z`). The earlier best settings aren't in a params file, so the command writes one first:
@@ -93,7 +93,7 @@ echo '{"recursive": {"words_scale": 1.5, "min_line_words": 16, "clean": true, "s
 - Gemini is sent no seed, so reruns vary by about ±0.01.
 - To score the exact prompt that was measured, first run `git checkout ab5eaff`.
 ```
-.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/llm_120s.json --tag 120s --seed N --bertscore --results-dir /tmp/gemini_seedN
+.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/configs/llm_live_120s.json --tag 120s --seed N --bertscore --results-dir /tmp/gemini_seedN
 ```
 
 **Gemini mean of 5 seeds**, from the log:
@@ -115,3 +115,47 @@ for g, tags in G.items():
     print(g, len(ms), *["%.4f" % s.mean(s.mean(p[m][k] for m in ms) for p in pm) for k in ("rouge1", "bertscore_f1")])
 EOF
 ```
+
+## 6. Update after Week 11: Gemini prompt tuned (2026-12-03)
+
+The Week 11 decision above is unchanged; this section adds the tuned prompt. Details, every variant and the dev
+results: [`2_summarization/hpo/README.md`, "Prompt tuning"](2_summarization/hpo/README.md#prompt-tuning-gemini-live-mode).
+
+- **What changed:** the `band` prompt, now the pipeline's only prompt (scored at `2f1b6bc`; the variants that lost
+  are in `2_summarization/hpo/prompt_archive/`). Instead of "stay under 160 words", it asks for the train
+  split's 25th–75th percentile of human summary length (AMI 132–191 words, synthetic 173–221), shorter early in the
+  meeting. Live summaries went from about 77 words to about 165 on AMI.
+- **How it was chosen:** 8 prompt variants on small dev subsets (12 AMI + 10 synthetic meetings, compared meeting by
+  meeting); `band` beat the release prompt on ROUGE-1 in 10 of 12 and 9 of 10 meetings. Then scored on test once.
+- **Release candidate:** Gemini `gemini-3.5-flash-lite`, live 120 s, `band` prompt. The bot uses it after
+  `dc up -d --build liveminutes-bridge`. Live meetings have no train split, so they use AMI's range, 132–191 words.
+
+All models, test split, 5 seeds for Gemini (ROUGE-1 / BERTScore; `2_summarization/hpo/all_models_table.py`):
+
+| Model | Mode | AMI | Synthetic | B: Time | B: People | B: Intent |
+|---|---|---|---|---|---|---|
+| TextRank default (baseline) | live 120 s | 0.229 / 0.806 | 0.334 / 0.829 | 0.333 / 0.828 | 0.334 / 0.829 | 0.321 / 0.826 |
+| TextRank tuned | live 120 s | 0.312 / 0.818 | 0.417 / 0.839 | 0.413 / 0.836 | 0.423 / 0.840 | 0.413 / 0.839 |
+| BART tuned | live 120 s | 0.370 / 0.850 | 0.355 / 0.856 | 0.355 / 0.857 | 0.357 / 0.857 | 0.358 / 0.853 |
+| BART tuned | live 180 s | 0.350 / 0.852 | 0.355 / 0.859 | 0.350 / 0.858 | 0.366 / 0.862 | 0.348 / 0.852 |
+| Gemini, release prompt | live 120 s | 0.305 / 0.859 | 0.375 / 0.866 | 0.363 / 0.864 | 0.391 / 0.868 | 0.352 / 0.864 |
+| **Gemini, band prompt** | **live 120 s** | **0.416 / 0.863** | **0.497 / 0.876** | **0.497 / 0.874** | **0.502 / 0.877** | **0.497 / 0.875** |
+| TextRank tuned | full | 0.321 / 0.820 | 0.419 / 0.840 | 0.415 / 0.837 | 0.424 / 0.841 | 0.411 / 0.839 |
+| BART tuned | full | 0.386 / 0.853 | 0.387 / 0.859 | 0.383 / 0.858 | 0.393 / 0.861 | 0.392 / 0.856 |
+| Gemini, release prompt | full | 0.383 / 0.868 | 0.434 / 0.874 | 0.426 / 0.873 | 0.448 / 0.876 | 0.442 / 0.874 |
+
+- **The decision rule now holds with either metric.** Section 2's caveat was that with ROUGE-1 deciding, tuned
+  TextRank would win. With `band`, Gemini is best on ROUGE-1 too: 0.416 vs 0.312 (AMI), 0.497 vs 0.417 (synthetic),
+  and 0.497–0.502 vs 0.413–0.423 on the B slice.
+- **Live now matches or beats the full-meeting run on ROUGE-1** (0.416 vs 0.383, 0.497 vs 0.434). On AMI BERTScore,
+  full mode is still higher (0.868 vs 0.863).
+- **Seeds:** ± 0.011 (AMI) and ± 0.005 (synthetic) ROUGE-1; every seed beats the release prompt's mean.
+- **Caveats:** part of the ROUGE gain is length. Facts can still be lost between updates (a task offered by one
+  person and taken by another, for example); prompt rules that tried to keep them made the model ignore the word
+  limit, so that is the next fix, in code. Gemini wasn't scored with `band` in full mode.
+
+**Reproduce** one seed (N = 42 to 46; a fresh run calls Gemini, about 430 calls):
+```
+.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/configs/llm_live_120s.json --tag band --seed N --bertscore --results-dir 2_summarization/hpo/results/eval_band/seedN
+```
+

@@ -1,0 +1,755 @@
+{
+  "run_id": "20261203T185638Z_llm_band_ami_eval_recursive_1seeds",
+  "commit": "2f1b6bc762b5be5410b70d2b32f9c3efafb435b9",
+  "uncommitted_changes": [],
+  "dataset": "ami",
+  "mode": "recursive",
+  "data_hash": "1ce0450de10c44aa3d794865f7b53f50eab8a94b0027899c51d5dd2e6797c048",
+  "split_file_sha256": "09e6d3ee32281507391f23bb3bda6d6d98bacac9979e68cbd173702d4e1068c0",
+  "config": {
+    "model": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "chunk_seconds": 120,
+      "context_lines": 6,
+      "min_seconds_between_calls": 0,
+      "summary_words": 164,
+      "effort": "medium",
+      "max_tokens": 16000,
+      "fallbacks": "default",
+      "prompt": "band",
+      "mode": "recursive",
+      "length_stat": "median",
+      "summary_words_lo": 132,
+      "summary_words_hi": 191
+    },
+    "mode": "recursive",
+    "seeds": [
+      46
+    ],
+    "pythonhashseed": 46,
+    "bertscore": {
+      "model": "FacebookAI/roberta-large",
+      "revision": "722cf37b1afa9454edce342e7895e588b6ff1d59",
+      "rescale_with_baseline": false
+    },
+    "params_file": "2_summarization/hpo/prompt/band.json"
+  },
+  "config_hash": "b15724b5640b",
+  "model": "llm",
+  "model_version": "gemini:gemini-3.5-flash-lite",
+  "split": "eval",
+  "meetings": [
+    "ES2004a",
+    "ES2004b",
+    "ES2004c",
+    "ES2004d",
+    "ES2014a",
+    "ES2014b",
+    "ES2014c",
+    "ES2014d",
+    "IS1009a",
+    "IS1009b",
+    "IS1009c",
+    "IS1009d",
+    "TS3003a",
+    "TS3003b",
+    "TS3003c",
+    "TS3003d",
+    "TS3007a",
+    "TS3007b",
+    "TS3007c",
+    "TS3007d"
+  ],
+  "meeting_groups": {
+    "ES2004a": {
+      "gender_mix": "mixed",
+      "non_native": "some_non_native",
+      "speakers": 4,
+      "female_speakers": 2,
+      "non_native_speakers": 1
+    },
+    "ES2004b": {
+      "gender_mix": "mixed",
+      "non_native": "some_non_native",
+      "speakers": 4,
+      "female_speakers": 2,
+      "non_native_speakers": 1
+    },
+    "ES2004c": {
+      "gender_mix": "mixed",
+      "non_native": "some_non_native",
+      "speakers": 4,
+      "female_speakers": 2,
+      "non_native_speakers": 1
+    },
+    "ES2004d": {
+      "gender_mix": "mixed",
+      "non_native": "some_non_native",
+      "speakers": 4,
+      "female_speakers": 2,
+      "non_native_speakers": 1
+    },
+    "ES2014a": {
+      "gender_mix": "mixed",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 1,
+      "non_native_speakers": 0
+    },
+    "ES2014b": {
+      "gender_mix": "mixed",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 1,
+      "non_native_speakers": 0
+    },
+    "ES2014c": {
+      "gender_mix": "mixed",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 1,
+      "non_native_speakers": 0
+    },
+    "ES2014d": {
+      "gender_mix": "mixed",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 1,
+      "non_native_speakers": 0
+    },
+    "IS1009a": {
+      "gender_mix": "all_female",
+      "non_native": "mostly_non_native",
+      "speakers": 4,
+      "female_speakers": 4,
+      "non_native_speakers": 3
+    },
+    "IS1009b": {
+      "gender_mix": "all_female",
+      "non_native": "mostly_non_native",
+      "speakers": 4,
+      "female_speakers": 4,
+      "non_native_speakers": 3
+    },
+    "IS1009c": {
+      "gender_mix": "all_female",
+      "non_native": "mostly_non_native",
+      "speakers": 4,
+      "female_speakers": 4,
+      "non_native_speakers": 3
+    },
+    "IS1009d": {
+      "gender_mix": "all_female",
+      "non_native": "mostly_non_native",
+      "speakers": 4,
+      "female_speakers": 4,
+      "non_native_speakers": 3
+    },
+    "TS3003a": {
+      "gender_mix": "all_male",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 0,
+      "non_native_speakers": 0
+    },
+    "TS3003b": {
+      "gender_mix": "all_male",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 0,
+      "non_native_speakers": 0
+    },
+    "TS3003c": {
+      "gender_mix": "all_male",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 0,
+      "non_native_speakers": 0
+    },
+    "TS3003d": {
+      "gender_mix": "all_male",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 0,
+      "non_native_speakers": 0
+    },
+    "TS3007a": {
+      "gender_mix": "all_male",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 0,
+      "non_native_speakers": 0
+    },
+    "TS3007b": {
+      "gender_mix": "all_male",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 0,
+      "non_native_speakers": 0
+    },
+    "TS3007c": {
+      "gender_mix": "all_male",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 0,
+      "non_native_speakers": 0
+    },
+    "TS3007d": {
+      "gender_mix": "all_male",
+      "non_native": "all_native",
+      "speakers": 4,
+      "female_speakers": 0,
+      "non_native_speakers": 0
+    }
+  },
+  "metrics_by_group": {
+    "gender_mix": {
+      "groups": {
+        "all_female": {
+          "n": 4,
+          "n_series": 1,
+          "small": true,
+          "meetings": [
+            "IS1009a",
+            "IS1009b",
+            "IS1009c",
+            "IS1009d"
+          ],
+          "mean": {
+            "rouge1": 0.4329,
+            "rouge2": 0.1233,
+            "rougeL": 0.25,
+            "rougeSU4": 0.14,
+            "bertscore_f1": 0.8692
+          }
+        },
+        "all_male": {
+          "n": 8,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "TS3003a",
+            "TS3003b",
+            "TS3003c",
+            "TS3003d",
+            "TS3007a",
+            "TS3007b",
+            "TS3007c",
+            "TS3007d"
+          ],
+          "mean": {
+            "rouge1": 0.3922,
+            "rouge2": 0.1073,
+            "rougeL": 0.2097,
+            "rougeSU4": 0.1339,
+            "bertscore_f1": 0.8585
+          }
+        },
+        "mixed": {
+          "n": 8,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "ES2004a",
+            "ES2004b",
+            "ES2004c",
+            "ES2004d",
+            "ES2014a",
+            "ES2014b",
+            "ES2014c",
+            "ES2014d"
+          ],
+          "mean": {
+            "rouge1": 0.4113,
+            "rouge2": 0.107,
+            "rougeL": 0.207,
+            "rougeSU4": 0.1341,
+            "bertscore_f1": 0.866
+          }
+        }
+      },
+      "gap": {
+        "rouge1": 0.0407,
+        "rouge2": 0.0163,
+        "rougeL": 0.043,
+        "rougeSU4": 0.0061,
+        "bertscore_f1": 0.0107
+      },
+      "worst": {
+        "rouge1": "all_male",
+        "rouge2": "mixed",
+        "rougeL": "mixed",
+        "rougeSU4": "all_male",
+        "bertscore_f1": "all_male"
+      }
+    },
+    "non_native": {
+      "groups": {
+        "all_native": {
+          "n": 12,
+          "n_series": 3,
+          "small": false,
+          "meetings": [
+            "ES2014a",
+            "ES2014b",
+            "ES2014c",
+            "ES2014d",
+            "TS3003a",
+            "TS3003b",
+            "TS3003c",
+            "TS3003d",
+            "TS3007a",
+            "TS3007b",
+            "TS3007c",
+            "TS3007d"
+          ],
+          "mean": {
+            "rouge1": 0.4069,
+            "rouge2": 0.1131,
+            "rougeL": 0.2104,
+            "rougeSU4": 0.1388,
+            "bertscore_f1": 0.8592
+          }
+        },
+        "mostly_non_native": {
+          "n": 4,
+          "n_series": 1,
+          "small": true,
+          "meetings": [
+            "IS1009a",
+            "IS1009b",
+            "IS1009c",
+            "IS1009d"
+          ],
+          "mean": {
+            "rouge1": 0.4329,
+            "rouge2": 0.1233,
+            "rougeL": 0.25,
+            "rougeSU4": 0.14,
+            "bertscore_f1": 0.8692
+          }
+        },
+        "some_non_native": {
+          "n": 4,
+          "n_series": 1,
+          "small": true,
+          "meetings": [
+            "ES2004a",
+            "ES2004b",
+            "ES2004c",
+            "ES2004d"
+          ],
+          "mean": {
+            "rouge1": 0.3863,
+            "rouge2": 0.0892,
+            "rougeL": 0.2022,
+            "rougeSU4": 0.1196,
+            "bertscore_f1": 0.8714
+          }
+        }
+      },
+      "gap": {
+        "rouge1": 0.0466,
+        "rouge2": 0.0341,
+        "rougeL": 0.0478,
+        "rougeSU4": 0.0204,
+        "bertscore_f1": 0.0122
+      },
+      "worst": {
+        "rouge1": "some_non_native",
+        "rouge2": "some_non_native",
+        "rougeL": "some_non_native",
+        "rougeSU4": "some_non_native",
+        "bertscore_f1": "all_native"
+      }
+    }
+  },
+  "meetings_hash": "cc86e00bd353",
+  "n_seeds": 1,
+  "metrics_mean": {
+    "rouge1": 0.408,
+    "rouge2": 0.1104,
+    "rougeL": 0.2167,
+    "rougeSU4": 0.1352,
+    "bertscore_f1": 0.8636
+  },
+  "metrics_std": {
+    "rouge1": 0.0,
+    "rouge2": 0.0,
+    "rougeL": 0.0,
+    "rougeSU4": 0.0,
+    "bertscore_f1": 0.0
+  },
+  "metrics_per_seed": {
+    "46": {
+      "rouge1": 0.408,
+      "rouge2": 0.1104,
+      "rougeL": 0.2167,
+      "rougeSU4": 0.1352,
+      "bertscore_f1": 0.8636
+    }
+  },
+  "identical_across_seeds": true,
+  "seed_variation": {
+    "verdict": "Only one seed was run, so there is no seed variation to measure.",
+    "why": "A hosted LLM cannot be seeded: our seeds only reach local random generators, and the provider's sampling (temperature etc.) is fixed for this model. So every run can give different text, and the spread across seeds measures the model's own run-to-run variation. Each seed repeats every API call. Each seed sets Python random, NumPy and torch. PYTHONHASHSEED is fixed to the FIRST seed for the whole run.",
+    "seeds": [
+      46
+    ],
+    "metrics": {
+      "rouge1": {
+        "mean": 0.408,
+        "std": 0.0,
+        "min": 0.408,
+        "min_seed": 46,
+        "max": 0.408,
+        "max_seed": 46,
+        "range": 0.0
+      },
+      "rouge2": {
+        "mean": 0.1104,
+        "std": 0.0,
+        "min": 0.1104,
+        "min_seed": 46,
+        "max": 0.1104,
+        "max_seed": 46,
+        "range": 0.0
+      },
+      "rougeL": {
+        "mean": 0.2167,
+        "std": 0.0,
+        "min": 0.2167,
+        "min_seed": 46,
+        "max": 0.2167,
+        "max_seed": 46,
+        "range": 0.0
+      },
+      "rougeSU4": {
+        "mean": 0.1352,
+        "std": 0.0,
+        "min": 0.1352,
+        "min_seed": 46,
+        "max": 0.1352,
+        "max_seed": 46,
+        "range": 0.0
+      },
+      "bertscore_f1": {
+        "mean": 0.8636,
+        "std": 0.0,
+        "min": 0.8636,
+        "min_seed": 46,
+        "max": 0.8636,
+        "max_seed": 46,
+        "range": 0.0
+      }
+    },
+    "meetings_changed": 0,
+    "meetings_total": 20,
+    "per_meeting": {}
+  },
+  "seconds_per_meeting": 0.001,
+  "python": "3.12.4",
+  "packages": {
+    "summa": "1.2.0",
+    "rouge-score": "0.1.2",
+    "numpy": "2.5.4",
+    "torch": "2.14.1",
+    "transformers": "5.20.2",
+    "bert-score": "0.3.13",
+    "anthropic": "1.17.0"
+  },
+  "hardware": {
+    "machine": "arm64",
+    "system": "macOS-26.6.2-arm64-arm-64bit",
+    "cpus": 11
+  },
+  "llm_usage": {
+    "calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "served_by": [],
+    "cache_hits": 334
+  },
+  "per_seed_runs": {
+    "46": {
+      "scores": {
+        "rouge1": 0.408,
+        "rouge2": 0.1104,
+        "rougeL": 0.2167,
+        "rougeSU4": 0.1352,
+        "bertscore_f1": 0.8636
+      },
+      "per_meeting": {
+        "ES2004a": {
+          "rouge1": 0.4470588235294118,
+          "rouge2": 0.07692307692307691,
+          "rougeL": 0.2,
+          "rougeSU4": 0.13333333333333333,
+          "bertscore_f1": 0.873522937297821
+        },
+        "ES2004b": {
+          "rouge1": 0.33670033670033667,
+          "rouge2": 0.08813559322033897,
+          "rougeL": 0.19528619528619529,
+          "rougeSU4": 0.1084474885844749,
+          "bertscore_f1": 0.8701173663139343
+        },
+        "ES2004c": {
+          "rouge1": 0.44266666666666665,
+          "rouge2": 0.13941018766756033,
+          "rougeL": 0.22399999999999998,
+          "rougeSU4": 0.15585585585585587,
+          "bertscore_f1": 0.8649424910545349
+        },
+        "ES2004d": {
+          "rouge1": 0.3189655172413793,
+          "rouge2": 0.05217391304347826,
+          "rougeL": 0.18965517241379312,
+          "rougeSU4": 0.08076358296622614,
+          "bertscore_f1": 0.8769547343254089
+        },
+        "ES2014a": {
+          "rouge1": 0.4835164835164836,
+          "rouge2": 0.15498154981549814,
+          "rougeL": 0.2417582417582418,
+          "rougeSU4": 0.16417910447761194,
+          "bertscore_f1": 0.8704431653022766
+        },
+        "ES2014b": {
+          "rouge1": 0.4591836734693877,
+          "rouge2": 0.09743589743589744,
+          "rougeL": 0.19897959183673466,
+          "rougeSU4": 0.1550387596899225,
+          "bertscore_f1": 0.8624711036682129
+        },
+        "ES2014c": {
+          "rouge1": 0.4693333333333333,
+          "rouge2": 0.1769436997319035,
+          "rougeL": 0.22399999999999998,
+          "rougeSU4": 0.17387387387387387,
+          "bertscore_f1": 0.8666315078735352
+        },
+        "ES2014d": {
+          "rouge1": 0.33333333333333337,
+          "rouge2": 0.06962025316455696,
+          "rougeL": 0.18238993710691825,
+          "rougeSU4": 0.10117145899893504,
+          "bertscore_f1": 0.8431219458580017
+        },
+        "IS1009a": {
+          "rouge1": 0.496124031007752,
+          "rouge2": 0.13506493506493505,
+          "rougeL": 0.25322997416020676,
+          "rougeSU4": 0.1692844677137871,
+          "bertscore_f1": 0.8738338351249695
+        },
+        "IS1009b": {
+          "rouge1": 0.37499999999999994,
+          "rouge2": 0.07284768211920528,
+          "rougeL": 0.20394736842105263,
+          "rougeSU4": 0.1125975473801561,
+          "bertscore_f1": 0.8623341917991638
+        },
+        "IS1009c": {
+          "rouge1": 0.43820224719101125,
+          "rouge2": 0.15254237288135594,
+          "rougeL": 0.29213483146067415,
+          "rougeSU4": 0.1339031339031339,
+          "bertscore_f1": 0.8765089511871338
+        },
+        "IS1009d": {
+          "rouge1": 0.42244224422442245,
+          "rouge2": 0.132890365448505,
+          "rougeL": 0.2508250825082508,
+          "rougeSU4": 0.14429530201342283,
+          "bertscore_f1": 0.8640848398208618
+        },
+        "TS3003a": {
+          "rouge1": 0.3438914027149322,
+          "rouge2": 0.091324200913242,
+          "rougeL": 0.1809954751131222,
+          "rougeSU4": 0.1280864197530864,
+          "bertscore_f1": 0.851108968257904
+        },
+        "TS3003b": {
+          "rouge1": 0.5231607629427792,
+          "rouge2": 0.16986301369863013,
+          "rougeL": 0.26702997275204365,
+          "rougeSU4": 0.1878453038674033,
+          "bertscore_f1": 0.8738077878952026
+        },
+        "TS3003c": {
+          "rouge1": 0.4296875,
+          "rouge2": 0.12598425196850394,
+          "rougeL": 0.23437499999999997,
+          "rougeSU4": 0.15006640106241698,
+          "bertscore_f1": 0.8632410764694214
+        },
+        "TS3003d": {
+          "rouge1": 0.3661971830985915,
+          "rouge2": 0.05188679245283019,
+          "rougeL": 0.15023474178403753,
+          "rougeSU4": 0.0997624703087886,
+          "bertscore_f1": 0.8377257585525513
+        },
+        "TS3007a": {
+          "rouge1": 0.315018315018315,
+          "rouge2": 0.0885608856088561,
+          "rougeL": 0.19047619047619044,
+          "rougeSU4": 0.10323383084577115,
+          "bertscore_f1": 0.8592617511749268
+        },
+        "TS3007b": {
+          "rouge1": 0.3380281690140845,
+          "rouge2": 0.0906515580736544,
+          "rougeL": 0.1915492957746479,
+          "rougeSU4": 0.10380952380952381,
+          "bertscore_f1": 0.8604674339294434
+        },
+        "TS3007c": {
+          "rouge1": 0.4313725490196078,
+          "rouge2": 0.12957746478873242,
+          "rougeL": 0.21288515406162464,
+          "rougeSU4": 0.15151515151515152,
+          "bertscore_f1": 0.8627816438674927
+        },
+        "TS3007d": {
+          "rouge1": 0.3902439024390244,
+          "rouge2": 0.11042944785276074,
+          "rougeL": 0.25,
+          "rougeSU4": 0.14654282765737872,
+          "bertscore_f1": 0.8592355251312256
+        }
+      },
+      "predictions": {
+        "ES2004a": "Project Manager Sarah opened the first team meeting by welcoming everyone, outlining the agenda, and establishing that the remote control project should be original, trendy, and user-friendly. Following a drawing exercise and financial discussions regarding production costs and profit targets, the team confirmed the product targets a broad international market across all age groups. They then shared personal experiences with remote controls, emphasizing the convenience of universal remotes and the importance of keeping basic functions simple and accessible. Continuing this theme, the team criticized cluttered remotes with tiny buttons, suggesting instead a design with essential buttons on the front and secondary functions hidden behind a panel or accessible through an LCD menu. Finally, they considered usability challenges for older generations, discussing potential solutions such as a large-print display mode, a dual-function layout with basic controls and a clear menu, a flip-top design to save space, and lightweight plastic materials for easy production. Toward the end of the session, the Industrial Designer noted that the company website emphasizes putting fashion into electronics, reinforcing the need for a stylish approach while still using cost-effective molded plastic. Project Manager Sarah then concluded the meeting, reminding everyone to reconvene in half an hour after working on their individual tasks.",
+        "ES2004b": "The team continued discussing the physical design of the accessible television remote control, exploring shell-like exteriors and interchangeable fascias to make the device more attractive and harder to lose. The user interface designer suggested developing five or six potential designs to choose the most appealing option. Afterwards, the marketing expert reviewed project requirements, confirming that the device excludes teletext, incorporates the corporate image, and handles Videoplus as an advertising feature rather than a core programming function. Finally, the team discussed the instruction manual, noting that simplicity is key since user guides are often ignored, and concluded the meeting as lunch time approached.",
+        "ES2004c": "The project manager welcomed the team back for the conceptual design meeting and reviewed previous minutes. They recalled plan changes regarding teletext and company image incorporation, confirming the exclusion of voice recognition and the choice of an unconventional shell design. The project manager noted ongoing investigations into rechargeable batteries, ports, and anti-loss alarms, while reaffirming the young business demographic. The marketing expert presented trend watching feedback, highlighting that consumers prioritize appearance over technology. The industrial designer discussed internal components, kinetic charging, and standby modes to conserve battery power. Following discussions on charging methods, factory casing materials, and interface designs, the user interface designer presented competitor research and proposed a graphical user interface with icons. Nearing the end of the meeting, the marketing expert recapped design choices including an LCD display, rubberized buttons, plastic casing, and fruit and vegetable colors for the flexible rubber cover, while the team briefly revisited anti-loss features such as voice recognition costs and keychain whistles. Finally, the project manager wrapped up the session as the time limit was reached, noting the clear direction established by the team.",
+        "ES2004d": "The Project Manager opened the meeting by reviewing previous design decisions and prototype features, including screens and the split-layer design. The Marketing Expert led an evaluation based on user requirements, and the team confirmed component choices and costs while staying under budget. They discussed remote control designs, noting that projected costs leave room for profits within their specific remit. Finally, the team wrapped up their evaluations and prepared to complete the final meeting questionnaires.",
+        "ES2014a": "The project team held their initial meeting to discuss project goals aimed at designing a trendy, user-friendly remote control device with a target selling price of twenty-five Euros and production costs limited to twelve and a half Euros per unit. Following tool training on the whiteboard, the Project Manager noted that overhead costs will determine sales projections. Opening the floor to initial ideas, the Industrial Designer suggested making the remote robust with easy-to-press buttons. The User Interface Designer raised the question of whether the device should control a combined TV and video system or just a television, prompting the Project Manager to confirm it is a television remote control. Toward the end of the session, the Project Manager outlined upcoming assignments for each role, noted that personal coaches will send specific instructions, and prepared the team for a follow-up gathering in thirty minutes.",
+        "ES2014b": "The project manager opened the meeting by discussing new project requirements, noting three presentations, and emphasizing a strict remaining time window. The team discussed adding a clap-back function for lost remotes, confirmed the exclusion of teletext, and agreed on a zero to nine number pad with a delay feature. Continuing their discussion on positioning and functionality, the team noted the remote targets the lower-end replacement market for older televisions. The industrial designer and user interface designer explored how menu functions and settings like brightness and contrast could work without cluttering the device. The marketing expert suggested writing functions next to the buttons to avoid complex instruction booklets, while the user interface designer proposed a sliding hidden panel to keep the design sleek and sexy. Approaching the end of the meeting, the team finalized the button layout, counting sixteen main buttons including numbers, volume, mute, power, and channel controls on the front, while placing settings like brightness, contrast, and tuner controls on the back. Wrapping up, the industrial designer suggested looking into additional audio functions, and the project manager agreed to compile the meeting minutes before the next gathering in forty minutes.",
+        "ES2014c": "The project manager opened the meeting by reviewing previous decisions about the company logo, color scheme, and interface layout, focusing on a finder feature and ruling out scroll buttons. The marketing expert presented trend watching research emphasizing fancy appearance and technological innovation. They discussed fruit and vegetable fashion trends, opting instead for a rubber case texture to avoid quick obsolescence. Next, the user interface designer raised the topic of case curvature, discussing flat, single-curved, and double-curved options. The project manager pointed out that standard cases allow remotes to stack easily in shops, which helps reduce packaging costs. Finally, the team reviewed their decisions as the meeting neared its end, confirming a single curve for the remote design. They also revisited the kinetic power supply and rubber casing, agreeing to use a simple circuit board to keep costs down and including a voice recognition finder feature. Towards the end, they decided that the standby button will be shaped like a large red apple to incorporate a bit of color, while keeping the overall button shapes and labeling simple.",
+        "ES2014d": "The team discussed prototype details, costs, and financial requirements while evaluating the product against criteria, confirming materials like a plastic case and rubber buttons. The project manager guided the team to shift from evaluating the product project to evaluating the course itself, reviewing process topics including leadership, teamwork, and digital tools. The marketing expert raised concerns about arbitrary divisions between meetings and how the remote control product fit the company's broader catalog. Continuing the course evaluation, the team considered digital equipment functionality and reviewed product innovation achievements such as the kinetic powered remote control and voice recognition. Finally, the project manager confirmed that costs were within budget and the project was evaluated, reminding everyone to complete the final questionnaires and meeting summary.",
+        "IS1009a": "The team began the meeting with introductions and established their core task to design an original, trendy, and user-friendly television remote control across three stages. Betty outlined project finances, noting a selling price of twenty-five Euros, a fifty million Euro profit aim, an unlimited international market, and production costs under twelve-fifty Euros. Afterwards, the team discussed everyday experiences with remote controls and brainstormed features. Francina suggested making the remote compact and multi-functional to control televisions, air conditioners, heating systems, and audio players. Eileen and Betty agreed that a successful design needs to offer something new and different. The team then discussed design aspects such as trendy colors, different materials, and ergonomic shapes. Finally, Eileen proposed adding a feature where the remote beeps or emits a signal when lost, and the team discussed using a light sensor to trigger it. Nearing the end of the session, the project manager reviewed individual responsibilities, noting that the industrial designer would focus on the working and technical-functional design, while the marketing expert would develop user requirement specifications and justify the price with sufficient features. The team agreed to reconvene in thirty minutes to review their progress.",
+        "IS1009b": "The project manager opened the meeting and confirmed instructions. The marketing expert presented an impulse Christmas present strategy priced at twenty-five euros, while the industrial designer detailed components including buttons, casing, and a remote holder. The user interface designer suggested a program timer, child lock, and fluorescent buttons. The team discussed target groups, noting the purchasing power of children, and debated whether to use shared electronics with removable covers or distinct shapes and button configurations. The project manager proposed having a single remote with functional cosmetics, allowing customers to buy alternate colour packages. Finally, the project manager summarized that the target group is everyone, with features for subgroups depending on budget, and concluded the session before the lunch break.",
+        "IS1009c": "The Project Manager opened the meeting reviewing the marketing approach, while the team discussed product requirements focused on simplicity and learning ease. The User Interface Designer presented slides on core remote functions, voice recognition, and potential shape variations, and the Marketing Expert highlighted child-friendly designs. The Industrial Designer presented technical components of the remote control including circuits, power sources like batteries, dynamos, and solar cells, and potential case materials such as plastic, rubber, wood, and titanium. After agreeing to use push-buttons instead of scroll wheels to keep costs down, the Marketing Expert presented competitor findings, emphasizing small, simple designs and popular fruit and vegetable shapes with soft, spongy feel. Following individual presentations, the Project Manager initiated discussions to decide on the core remote concept. The team settled on using batteries for energy and a bright, colourful, compact, and strong case, while keeping speech recognition pending further cost research. Finally, the Project Manager outlined individual tasks for the upcoming thirty-minute break and concluded the meeting.",
+        "IS1009d": "The project manager reviewed previous meeting details and confirmed pricing calculations are well within budget. The marketing expert presented a production evaluation, and the team rated shape, size, and colors as one, while feel and functionality received ratings between two and three. Moving on, the project manager asked for further evaluation regarding room for creativity. The user interface and industrial designers suggested adding more features and smaller buttons, while the marketing expert proposed incorporating buttons for speech recognition, eliminating duplicate mute buttons, and consolidating volume controls. Finally, the project manager reminded the team to remain mindful of budget constraints and reserve funds for the voice recognizer. Concluding the session, the team discussed remaining time and noted they could end the meeting whenever finished as the marketing expert untangled their microphone.",
+        "TS3003a": "Project manager Bart welcomed the team to Real Reaction and reviewed the agenda, project phases, and financial targets of a twenty-five Euro selling price and twelve and a half Euro production cost. Following whiteboard tool training and a technical fix, the team discussed remote control features. They favored a single versatile device with infrared functionality, shockproof and waterproof qualities, and potential battery status displays or LED indicators despite cost implications. Finally, Bart agreed to upload the meeting minutes to the project folder before the team reconvened in half an hour.",
+        "TS3003b": "The project manager opened the second meeting by outlining the functional design phase agenda and usability lab findings. The user interface designer discussed remote control functions and touchscreen robustness, and the industrial designer presented the working design and material recommendations. The project manager then introduced new requirements, specifying that the remote should target older users and include a docking station. The team discussed potential extras, focusing on the marketing expert's findings that remotes easily get lost, leading the project manager and industrial designer to agree that an audio signal feature could be implemented inexpensively. Finally, the team debated whether to include a small, non-touchscreen LCD display to help elderly users understand button functions and provide feedback. The project manager reviewed design goals regarding ease of learning and material choices, noting that elderly users likely do not need expensive covers like titanium. The team discussed refining their target demographic, with the marketing expert noting that designing for real elderly people would benefit company image and market potential. As the meeting concluded with a time warning, they agreed the small screen would also help adapt the device to different cultures and languages before the project manager wrapped up by sharing where minutes would be stored and mentioning upcoming instructions from the personal coach.",
+        "TS3003c": "The Project Manager opened the meeting by reviewing features like teletext and a docking station, while the Marketing Expert presented market research favoring fancy design and ease of use. The User Interface Designer suggested primary function buttons and a small top display, and the Industrial Designer discussed producing a single remote with interchangeable covers. The team chose a single curved design to angle the screen for elderly users, agreeing to place the display at the top for better ergonomics. Towards the end, the Project Manager outlined preparations for the next meeting, emphasizing the look-and-feel design, corporate identity integration, and product evaluation. The Project Manager noted that team members would fill in questionnaires first and receive instructions from the coach before resuming work.",
+        "TS3003d": "The project manager opened the final meeting to discuss the design, evaluate the product and project, and close the project within forty minutes. The team refined the concept to feature a scroll wheel and five buttons alongside an LCD screen, and the marketing expert calculated a final product evaluation score of eighty-four percent. Moving to the project process evaluation, the team discussed phase progression and agreed that financial information should have been introduced earlier in the design phase. They noted that financial constraints limited creativity and desired broader internet access for younger users. The team affirmed that leadership roles were clear, teamwork was effective due to structured tasks, and while digital pens were helpful, drawing on the smartboard was problematic. They discussed preferring flip-overs for sketching while noting smartboard files could be exported as images to share on the network. The project manager asked about new meeting ideas, suggesting everyone should submit their own score to be mediated. Finally, they reviewed project costs, confirming expenses remained within budget and discussing how the docking station's low production cost could compensate for a higher remote price. They also considered targeting younger demographics by offering fancy front covers, before moving toward wrapping up the meeting and addressing remaining questions. As the session concluded, the team prepared to fill out questionnaires in their individual rooms, planning to reconvene shortly.",
+        "TS3007a": "Project Manager Danny Wolfs outlined the meeting agenda covering self-introductions, tool training, and the project plan for designing a trendy remote control within a twenty-and-a-half-euro production cost limit for a two-million-unit international market. The Marketing Expert shared marketing points, suggesting an intuitive, small, and multi-purpose remote using radio waves or Bluetooth and an LCD screen to highlight the company's innovative technology. As the meeting wound down, the team agreed to create individual lists of important requirements and mock-ups to review and fit together in the next session, before Danny concluded the call and noted that participants would receive specific instructions from their personal coach.",
+        "TS3007b": "The project manager opened the meeting establishing the remote is exclusively for users under forty. Tim presented marketing findings that younger users prefer fancy technology, while the industrial designer argued for multi-function buttons, low costs via infrared technology, and basic transmission. The user interface designer then emphasized combining good design with user-friendliness through simple, clear buttons. The team debated keeping designs simple versus incorporating multi-purpose options, leading the marketing expert to suggest touch screens like Microsoft's multimedia applications. The project manager then reviewed the minutes and main discussion points, emphasizing that the remote must remain simple with hidden advanced options and control all television menus and parental controls directly from the device. The team discussed how universal remotes operate across different television brands, storing TV code profiles in memory. Afterward, they discussed firmware updates, voted on design preferences, and discussed saving smart board files before preparing to break for lunch.",
+        "TS3007c": "The team convened for a conceptual design meeting regarding Real Reaction, led by the Project Manager, to decide on remote control concepts. They agreed on a touch screen, material choices, power sources, and parental control and games. The Marketing Expert suggested having an expert view, which the User Interface Designer noted is handled via menus and buttons. The Project Manager shared insights from a master class, emphasizing benchmarking other companies' marketing campaigns. Building on survey findings that consumers prefer single large providers, the Marketing Expert proposed naming the product R to the third power with the motto fashion in electronics and an animated logo. Finally, the Project Manager outlined upcoming work, noting that the Industrial Designer and User Interface Designer will collaborate on a prototype using the SMARTboard, while the Marketing Expert focuses on product evaluation before the next meeting. The meeting concluded with instructions to check emails for specific tasks and a plan to reconvene shortly.",
+        "TS3007d": "The project manager outlined the agenda, covering the prototype, evaluation, finances, and process. The designers presented the Weemote concept with a touch-screen and remote control. The team evaluated the prototype against requirements using a seven-point scale and reviewed production costs and the twelve and a half Euro budget. They discussed software usability, drawing tools, and digital voting, and shared a draft report while discussing remote control functions and their order. Finally, the team clarified decisions regarding battery usage, single-curved components due to cost, added features like games and parental control developed in-house for Real Reaction, and the placement of buttons versus the LCD screen in the final conclusion. As the meeting approached its end, the team discussed saving files and exporting Jpeg images, and the project manager officially concluded the meeting while preparing to finish the end report."
+      },
+      "seconds": 0.01929124997695908,
+      "action_items": {
+        "ES2004a": [],
+        "ES2004b": [],
+        "ES2004c": [],
+        "ES2004d": [],
+        "ES2014a": [
+          {
+            "task": "Write up the minutes of this meeting and provide them for the next meeting",
+            "owner": "Project Manager",
+            "due": ""
+          }
+        ],
+        "ES2014b": [],
+        "ES2014c": [],
+        "ES2014d": [
+          {
+            "task": "Complete final questionnaire and meeting summary",
+            "owner": "",
+            "due": ""
+          }
+        ],
+        "IS1009a": [
+          {
+            "task": "Test out the whiteboard for tool training",
+            "owner": "Eileen",
+            "due": ""
+          }
+        ],
+        "IS1009b": [],
+        "IS1009c": [
+          {
+            "task": "Research how expensive speech recognition is",
+            "owner": "Industrial Designer",
+            "due": ""
+          },
+          {
+            "task": "Develop the look and feel design",
+            "owner": "",
+            "due": "in thirty minutes"
+          },
+          {
+            "task": "Come up with the user interface design",
+            "owner": "User Interface Designer",
+            "due": "in thirty minutes"
+          },
+          {
+            "task": "Conduct the product evaluation",
+            "owner": "Marketing Expert",
+            "due": "in thirty minutes"
+          },
+          {
+            "task": "Work together on a prototype using modelling clay",
+            "owner": "Jana and Francine",
+            "due": ""
+          }
+        ],
+        "IS1009d": [],
+        "TS3003a": [
+          {
+            "task": "Put the minutes from this meeting in the project folder",
+            "owner": "Project Manager",
+            "due": ""
+          }
+        ],
+        "TS3003b": [
+          {
+            "task": "Look into touchscreen robustness and scratching issues",
+            "owner": "",
+            "due": ""
+          },
+          {
+            "task": "Determine the requirements needed for the elderly-oriented remote control",
+            "owner": "",
+            "due": ""
+          },
+          {
+            "task": "Put the minutes in the project document folder",
+            "owner": "Project Manager",
+            "due": ""
+          }
+        ],
+        "TS3003c": [
+          {
+            "task": "Ask the manufacturing department for pricing information.",
+            "owner": "Industrial Designer",
+            "due": ""
+          },
+          {
+            "task": "Research whether coloured or wood-like materials are more expensive to produce.",
+            "owner": "Industrial Designer",
+            "due": ""
+          }
+        ],
+        "TS3003d": [],
+        "TS3007a": [],
+        "TS3007b": [],
+        "TS3007c": [
+          {
+            "task": "Create three-dimensional drawings of the casing designs.",
+            "owner": "Industrial Designer",
+            "due": ""
+          }
+        ],
+        "TS3007d": []
+      }
+    }
+  }
+}

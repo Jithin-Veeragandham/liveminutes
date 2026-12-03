@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from llm_summarizer import SCHEMA, Line, LLMSummarizer, Notes, make_chunks, read_transcript  # noqa: E402
 
-CFG = {"provider": "fake", "model": "fake-1", "chunk_seconds": 300, "summary_words": 160, "max_tokens": 1000}
+CFG = {"provider": "fake", "model": "fake-1", "chunk_seconds": 300, "summary_words_lo": 132, "summary_words_hi": 191, "max_tokens": 1000}
 
 
 class FakeProvider:
@@ -84,7 +84,8 @@ class TestRollingNotes(unittest.TestCase):
         self.assertEqual(self.model.summarize(lines_every(60, 3)), "summary after chunk 1")
 
     def test_system_prompt_has_length(self):
-        self.assertIn("under 160 words", self.model.system)
+        self.assertIn("aim for 132 to 191 words", self.model.system)
+        self.assertIn("Never go over 191 words", self.model.system)
 
 
 class TestPacing(unittest.TestCase):
