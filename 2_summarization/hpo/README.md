@@ -19,7 +19,7 @@ mean of the two datasets, so each counts equally.
 | `tune_bart.py` | Staged search on 5 + 5 dev meetings, with every BART generation cached in `cache/` (gitignored). Takes hours on a CPU |
 | `overnight.sh` | TextRank test evals (default vs tuned, both modes), then the BART search, then BART test evals |
 | `llm_120s.json`, `llm_recursive.sh` | Gemini recursive eval with a 120 s update interval, for comparison (not tuned). The script retries until done; every call is saved, so a stopped run resumes |
-| `prompt/*.json`, `prompt_dev_eval.py`, `prompt_dev_table.py` | Gemini prompt variants (live mode, 120 s) and their small paired dev comparison. See "Prompt tuning (Gemini, live mode)" below |
+| `prompt_archive/` | The Gemini prompt variants that lost, their params and the small paired dev comparison (`prompt_dev_eval.py`, `prompt_dev_table.py`). See "Prompt tuning (Gemini, live mode)" below |
 | `final_table.py` | Test-split table of every model, full vs live, with the B slice, feature tiers and AMI gender groups, read from the logs |
 
 ## What is logged (`results/`)
@@ -157,8 +157,8 @@ then re-score on test". Live mode (`recursive`, notes updated every 120 s), Gemi
 (train-split average), 90 against 199 on synthetic. The prompt said "stay under {words} words", which the model read
 as a reason to write little. It also lost facts when it rewrote the notes (who is absent, which plan was replaced).
 
-**Variants** (`llm_summarizer.system_prompt`, chosen with `"prompt"` in a params file; length statistics come from
-the **train** split only, `"length_stat"`):
+**Variants** (all in [`prompt_archive/variants.py`](prompt_archive/variants.py); length statistics come from the
+**train** split only). The pipeline now has only the winner, `band`, as `llm_summarizer.SYSTEM`:
 
 | Variant | Change from `v0` (the release prompt) |
 |---|---|
@@ -170,7 +170,7 @@ the **train** split only, `"length_stat"`):
 
 Train-split lengths (words): AMI median 164, 25th–75th percentile 132–191; synthetic median 200, 173–221.
 
-**Dev results** (`prompt_dev_eval.py`, the same meetings for every variant, compared meeting by meeting). Small
+**Dev results** (`prompt_archive/prompt_dev_eval.py`, the same meetings for every variant, compared meeting by meeting). Small
 subsets to save API calls (the free tier allows about 500 calls a day): 4 AMI meetings of one team first, then 8 more
 from the other 4 dev teams for the finalists; 10 synthetic meetings, 2 from each dev series, so every edge case is in.
 
@@ -210,12 +210,14 @@ Caveats:
 - The facts lost between updates are still lost (e.g. a task offered by one person and taken by another).
 - The release numbers used the prompt at `ab5eaff`; `v0` here includes the later `<earlier_lines>` rewording (#13).
 
-Reproduce (the call caches are gitignored, so a fresh run calls Gemini: about 430 calls, ~$0.50 per seed):
+Reproduce (the call caches are gitignored, so a fresh run calls Gemini: about 430 calls, ~$0.50 per seed). `band`
+is now the pipeline's only prompt, so the standard 120 s params give the same prompt, byte for byte:
 ```
-.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/prompt/band.json --tag band --seed N --bertscore --results-dir 2_summarization/hpo/results/eval_band/seedN
+.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/llm_120s.json --tag band --seed N --bertscore --results-dir 2_summarization/hpo/results/eval_band/seedN
 .venv/bin/python 2_summarization/hpo/final_table.py
 ```
-The logged runs were first made from uncommitted code, then replayed from commit `2f1b6bc` with the saved calls
+The logged runs used `prompt/band.json` at commit `2f1b6bc` (the variants were still in the pipeline then). They
+were first made from uncommitted code, then replayed from that commit with the saved calls
 (0 API calls, identical summaries, `--no-wait` so the logged config has `min_seconds_between_calls` 0), so
 every log line traces to that commit.
 

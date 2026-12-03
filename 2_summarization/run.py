@@ -120,13 +120,10 @@ def make_model(model_name, dataset, mode, no_wait=False, params=None):
     if model_name == "llm":
         from llm_summarizer import LLMSummarizer
         cfg = dict(settings.LLM, mode=mode, **params)
-        # length_stat (e.g. "median"): which train-split statistic sets the length; default the mean, as before.
-        # The "band" prompts also get the 25th-75th percentile range.
-        stats = dataset.train_summary_stats() if cfg.get("length_stat") else None
-        cfg["summary_words"] = cfg["summary_words"] or (stats[cfg["length_stat"]] if stats
-                                                        else dataset.train_summary_words())
-        if stats:
-            cfg["summary_words_lo"], cfg["summary_words_hi"] = stats["p25"], stats["p75"]
+        # Summary length range: the train split's 25th-75th percentile of human summary length (no leakage).
+        stats = dataset.train_summary_stats()
+        cfg["summary_words_lo"] = cfg["summary_words_lo"] or stats["p25"]
+        cfg["summary_words_hi"] = cfg["summary_words_hi"] or stats["p75"]
         if mode == "full":
             cfg["chunk_seconds"] = 10 ** 9   # one chunk: the whole transcript in one call
         if no_wait:

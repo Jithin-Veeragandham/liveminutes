@@ -1,14 +1,14 @@
 """Table of the small paired evals: per dataset, mean ROUGE-1/2/L, BERTScore, words, and meeting-by-meeting wins
 against v0 (only meetings every listed variant finished). Synthetic also gets the B slice groups.
 
-    .venv/bin/python 2_summarization/hpo/prompt_dev_table.py v0 cap band caplight cap_p75
+    .venv/bin/python 2_summarization/hpo/prompt_archive/prompt_dev_table.py v0 cap band caplight cap_p75
 """
 import json
 import os
 import statistics as st
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 ROOT = os.path.join(REPO, "2_summarization/hpo/results/prompt_dev")
 GROUPS = {"Time": {"PLAN_CHANGE", "SELF_CORRECTION", "INTERLEAVED_TOPICS", "REASSIGNED_OR_DROPPED", "ACTION_REMOVED"},
           "People": {"ABSENT_DISCUSSED", "TASK_TO_ABSENT", "OFFERED_TAKEN_BY_OTHER", "VAGUE_NO_OWNER"},

@@ -190,7 +190,7 @@ AMI meetings come in groups of 4 (a, b, c, d) by the same 4 people. We split **b
 | `model` | `claude-sonnet-5-5` | Fast and strong enough for notes. |
 | `chunk_seconds` | 30 | Notes update every ~30 s of meeting. |
 | `min_seconds_between_calls` | 30 | Real-time pace: never more than one call per 30 s, far under free-tier rate limits. A 30-min recording takes ~30 min to process. `--no-wait` (both commands) turns it off. |
-| `summary_words` | train average (160) on AMI; `LLM_LIVE_SUMMARY_WORDS` = 160 for live meetings | Same length budget as TextRank, so ROUGE comparisons are fair. |
+| `summary_words_lo`, `summary_words_hi` | the train split's 25th–75th percentile of human summary length (AMI 132–191, synthetic 173–221); `LLM_LIVE_SUMMARY_RANGE` = AMI's for live meetings | The prompt asks for a length in this range (never over the top). A plain maximum ("stay under 160 words") gave summaries half the human length. Chosen on dev: [hpo/README.md, "Prompt tuning"](../2_summarization/hpo/README.md#prompt-tuning-gemini-live-mode). |
 | `effort` | `medium` | How much the model thinks before answering (Sonnet's default is `high`). |
 | `fallbacks` | `default` | If Claude's safety filter declines a request, the API reruns it on a fallback model. `None` turns this off. |
 

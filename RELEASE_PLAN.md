@@ -121,13 +121,14 @@ EOF
 The Week 11 decision above is unchanged; this section adds the tuned prompt. Details, every variant and the dev
 results: [`2_summarization/hpo/README.md`, "Prompt tuning"](2_summarization/hpo/README.md#prompt-tuning-gemini-live-mode).
 
-- **What changed:** the `band` prompt (code at `2f1b6bc`). Instead of "stay under 160 words", it asks for the train
+- **What changed:** the `band` prompt, now the pipeline's only prompt (scored at `2f1b6bc`; the variants that lost
+  are in `2_summarization/hpo/prompt_archive/`). Instead of "stay under 160 words", it asks for the train
   split's 25th–75th percentile of human summary length (AMI 132–191 words, synthetic 173–221), shorter early in the
   meeting. Live summaries went from about 77 words to about 165 on AMI.
 - **How it was chosen:** 8 prompt variants on small dev subsets (12 AMI + 10 synthetic meetings, compared meeting by
   meeting); `band` beat the release prompt on ROUGE-1 in 10 of 12 and 9 of 10 meetings. Then scored on test once.
-- **Release candidate:** Gemini `gemini-3.5-flash-lite`, live 120 s, `band` prompt. Turn it on in the bot with
-  `LIVEMINUTES_LLM_PROMPT=band` in `.env`, then `dc up -d`; the default is still `v0`.
+- **Release candidate:** Gemini `gemini-3.5-flash-lite`, live 120 s, `band` prompt. The bot uses it after
+  `dc up -d --build liveminutes-bridge`. Live meetings have no train split, so they use AMI's range, 132–191 words.
 
 All models, test split, 5 seeds for Gemini (ROUGE-1 / BERTScore; `2_summarization/hpo/final_table.py`):
 
@@ -155,6 +156,6 @@ All models, test split, 5 seeds for Gemini (ROUGE-1 / BERTScore; `2_summarizatio
 
 **Reproduce** one seed (N = 42 to 46; a fresh run calls Gemini, about 430 calls):
 ```
-.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/prompt/band.json --tag band --seed N --bertscore --results-dir 2_summarization/hpo/results/eval_band/seedN
+.venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/hpo/llm_120s.json --tag band --seed N --bertscore --results-dir 2_summarization/hpo/results/eval_band/seedN
 ```
 
