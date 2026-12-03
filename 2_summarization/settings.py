@@ -44,8 +44,17 @@ LLM = {
     "effort": "medium",       # how hard the model thinks: low / medium / high (Sonnet's default) / xhigh / max
     "max_tokens": 16000,      # cap per reply, thinking included; the notes themselves are a few hundred tokens
     "fallbacks": "default",   # if Claude's safety filter declines, the API retries on a fallback model; None = off
+    "prompt": os.environ.get("LIVEMINUTES_LLM_PROMPT", "v0"),   # prompt variant (llm_summarizer.system_prompt)
 }
 LLM_LIVE_SUMMARY_WORDS = 160  # summary length for live meetings (no training split there): the AMI train average
+LLM_LIVE_SUMMARY_RANGE = (132, 191)   # "band" prompt in live meetings: the AMI train split's 25th-75th percentile
+
+
+# Summary length settings for a live meeting (no training split): the cfg keys system_prompt() reads.
+def live_length():
+    lo, hi = LLM_LIVE_SUMMARY_RANGE
+    return {"summary_words": LLM["summary_words"] or LLM_LIVE_SUMMARY_WORDS, "summary_words_lo": lo,
+            "summary_words_hi": hi}
 
 # How every model is run (run.py --mode overrides it):
 #   recursive  the meeting arrives in chunks; after each, (summary so far + new chunk) -> new summary.
