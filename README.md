@@ -170,6 +170,8 @@ The current baseline is lines 5 and 6 of the log (smoke and eval, 20 seeds). The
 
 ## 7. Meeting bot (optional demo)
 
+**In the cloud:** the same stack runs on Google Cloud, with Google sign-in for organizers, manual deploys (from a computer or GitHub Actions), a deploy gate on the test metrics, and a rollback to the baseline notes. See [`deploy/README.md`](deploy/README.md).
+
 Not needed for the baseline. It needs Docker with Compose (Docker Desktop, or Colima on macOS), about 15 GB of disk, and a free [Groq API key](https://console.groq.com/keys) for speech-to-text. The Groq key goes in `.env` at the repo root. That file is gitignored: never commit it. Run everything from `1_ingestion/`:
 
 ```bash
