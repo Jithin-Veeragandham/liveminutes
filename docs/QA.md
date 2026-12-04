@@ -48,6 +48,8 @@ AMI's human summaries (abstract / decisions / actions / problems) are linked sen
 
 ## 4.4 Results (eval split, 332 queries, k = 10)
 
+Re-run on commit `ebb5884` (rebased on main after PR #19, 2026-12-04): every number below reproduced exactly. Runs: `6_evaluation/qa/results/results_log.jsonl`.
+
 | Setting | Retriever | hit@1 | hit@5 | hit@10 | MRR | search p50 |
 |---|---|---|---|---|---|---|
 | 20 eval meetings | BM25 | 0.325 | **0.581** | 0.690 | **0.434** | 0.4 ms |
