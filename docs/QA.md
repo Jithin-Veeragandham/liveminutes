@@ -36,6 +36,7 @@ The boost for chunks inside the stage-1 meetings is on **only when the question 
 LIVEMINUTES_TEST_DB_URL=postgresql://... .venv/bin/python -m pytest 4_qa/tests   # all, incl. pgvector (DROPS its tables: use a throwaway DB)
 .venv/bin/python 6_evaluation/qa/run.py --split eval           # AMI benchmark (add --scope team, --corpus all)
 .venv/bin/python 6_evaluation/qa/tune.py                       # choose weights on dev only
+.venv/bin/python 6_evaluation/qa/chunk_ablation.py --split dev  # chunk sizes 30-240 s (section 4.5)
 .venv/bin/python 4_qa/index_meeting.py 1_ingestion/sessions/<bot_id> --title "Weekly"
 .venv/bin/python 4_qa/ask.py "what did we decide about pricing last week?"
 ```
@@ -70,7 +71,30 @@ Findings:
 - The small embedding model is weak on AMI decisions/actions (third-person summaries vs casual speech), so BM25 ties or beats hybrid.
 - Picking meetings by content alone does not help; dates, people, recency and live context do (scenario tests).
 
-## 4.5 Known gaps / next
+## 4.5 Chunk-size ablation (are 2- or 4-minute chunks better?)
+
+`6_evaluation/qa/chunk_ablation.py` re-indexes AMI with 30 / 60 / 120 / 180 / 240 s windows (word cap scaled with the window, so only the window changes), plus `60s+nbrs`: retrieve 60 s chunks, hand back each hit with the chunk before and after. Same questions for every variant (dev 347, eval 332). Results: `6_evaluation/qa/results/chunk_ablation/`.
+
+Bigger chunks make hit@k easier for a trivial reason (each result covers more of the meeting; see chance@5), so the decision metric was fixed **before** running: on dev, team scope, two-stage, the highest **hit@1000w** (right moment inside the first 1,000 words of results, whole chunks, about what the answer LLM reads), ties to the smaller chunk.
+
+Two-stage, team's own meetings:
+
+| | 30 s | **60 s (current)** | 120 s | 180 s | 240 s | 60 s + neighbours |
+|---|---|---|---|---|---|---|
+| words per result | 110 | 205 | 400 | 590 | 780 | 600 |
+| chunks over bge's 512 tokens | 0% | 11-14% | 84-89% | 95% | 96% | 11-14% |
+| hit@1 dev / eval | 0.369 / 0.419 | 0.395 / 0.461 | 0.386 / 0.398 | 0.349 / 0.352 | 0.346 / 0.358 | **0.432 / 0.506** |
+| hit@5 dev / eval | 0.666 / 0.723 | 0.749 / 0.789 | 0.732 / 0.741 | 0.706 / 0.720 | 0.726 / 0.750 | **0.807 / 0.837** |
+| hit@1000w dev / eval | **0.755 / 0.777** | 0.703 / 0.732 | 0.533 / 0.533 | 0.375 / 0.392 | 0.317 / 0.343 | 0.461 / 0.533 |
+| median words read to the answer, dev / eval | **190 / 151** | 344 / 286 | 750 / 674 | 1234 / 1160 | 1650 / 1649 | 885 / 762 |
+| chance@5 (random ranking), eval | 0.078 | 0.105 | 0.147 | 0.184 | 0.221 | 0.105 |
+
+Findings:
+- **Bigger chunks (2-4 min) do not help.** For two-stage and hybrid, hit@1 and hit@5 drop from 60 s to 120-240 s on both splits, and the answer costs 2-6x more reading. Two causes: almost every 2-4 min chunk is longer than bge-small's 512-token input, so the vector side only sees roughly its first 350-400 words; and one vector for 4 minutes of talk blurs several topics together.
+- BM25 alone does gain hit@k with bigger chunks (eval hit@5 0.765 to 0.849 at 240 s): a long chunk contains more of the question's words. It still loses on the reading budget (hit@1000w 0.753 to 0.503).
+- **30 s wins the pre-set rule** (hit@1000w +5 points on both splits; half the reading) but loses 4-7 points of hit@1 and hit@5. **60 s + neighbours** has the best hit@k of all (eval hit@5 0.837) at 3x the reading. The default stays 60 s until we choose: 30 s if the answer LLM's context is tight, 60 s + neighbours if it is not.
+
+## 4.6 Known gaps / next
 
 - Answer LLM with citations (`4_qa/answer/`); run `index_meeting` automatically when a session closes.
 - Stronger vector side: a larger embedding model or a cross-encoder / LightGBM reranker (`4_qa/retrieval/reranker/`).

@@ -89,6 +89,7 @@ WHEN SOMEONE ASKS  (ask.py)
 | `../6_evaluation/qa/ami_qa.py` | Turns AMI's human summaries into questions with known correct moments. |
 | `../6_evaluation/qa/run.py` | Runs the AMI benchmark for BM25 / vector / hybrid / two-stage and logs the results. |
 | `../6_evaluation/qa/tune.py` | Tries weight combinations on the AMI **dev** split only. |
+| `../6_evaluation/qa/chunk_ablation.py` | Compares chunk sizes (30 s to 4 min, and 60 s + neighbours); results in `docs/QA.md` 4.5. |
 | `../6_evaluation/qa/qa_metrics.py` | hit@k, recall@k, MRR, nDCG@10, latency. |
 | `../docs/QA.md` | Full reference: architecture, commands, benchmark results, known gaps. |
 | `../2_summarization/baselines/textrank.py` | The TextRank summarizer reused for meeting cards. |
