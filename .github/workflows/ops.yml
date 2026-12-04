@@ -1,0 +1,33 @@
+# Status of the site, and stop/start the VM to save credit. Actions tab -> Ops -> Run workflow.
+# Same as deploy/scripts/status.sh and deploy/scripts/vm.sh on a PC.
+name: Ops
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "status: what runs (commit, notes engine, health, memory). stop/start: the VM (data and IP are kept)"
+        type: choice
+        options: [status, stop, start]
+        default: status
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  ops:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - env:
+          GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          if [ "$ACTION" = status ]; then bash deploy/scripts/status.sh; else bash deploy/scripts/vm.sh "$ACTION"; fi

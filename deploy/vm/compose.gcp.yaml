@@ -1,0 +1,53 @@
+# The cloud additions to the laptop stack (dev.docker-compose.yaml + compose.local.yaml), used by deploy/vm/up.sh:
+#   docker compose --env-file <repo>/.env -f dev.docker-compose.yaml -f ../compose.local.yaml -f ../../deploy/vm/compose.gcp.yaml
+# Adds Caddy (HTTPS, the only open ports) and oauth2-proxy (Google sign-in for the organizer pages).
+# Logs of every container go to Cloud Logging (Docker's gcplogs driver, set in startup.sh).
+services:
+  attendee-app-local:
+    ports: !reset []           # Attendee's own pages stay inside the VM
+    restart: unless-stopped
+  attendee-worker-local:
+    restart: unless-stopped
+  attendee-scheduler-local:
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../../deploy/vm/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /mnt/data/caddy:/data  # HTTPS certificates, kept across deploys
+    environment:
+      - SITE_HOST=${SITE_HOST}
+      - ORGANIZER_PROXY_SECRET=${ORGANIZER_PROXY_SECRET}
+    networks:
+      - attendee_network
+    depends_on:
+      - liveminutes-bridge
+      - oauth2-proxy
+    restart: unless-stopped
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.11.0
+    command:
+      - --provider=google
+      - --http-address=0.0.0.0:4180
+      - --reverse-proxy=true
+      - --upstream=static://202
+      - --redirect-url=https://${SITE_HOST}/oauth2/callback
+      - --authenticated-emails-file=/etc/oauth2-proxy/emails.txt   # only these Google accounts
+      - --cookie-secure=true
+      - --cookie-expire=168h
+      - --set-xauthrequest=true
+      - --skip-provider-button=true
+    environment:
+      - OAUTH2_PROXY_CLIENT_ID=${OAUTH2_PROXY_CLIENT_ID}
+      - OAUTH2_PROXY_CLIENT_SECRET=${OAUTH2_PROXY_CLIENT_SECRET}
+      - OAUTH2_PROXY_COOKIE_SECRET=${OAUTH2_PROXY_COOKIE_SECRET}
+    volumes:
+      - /mnt/data/state/allowed_emails.txt:/etc/oauth2-proxy/emails.txt:ro
+    networks:
+      - attendee_network
+    restart: unless-stopped
