@@ -50,6 +50,8 @@ cat > $REPO/.env <<EOF
 ATTENDEE_API_KEY=$(cat $STATE/attendee_api_key 2>/dev/null || true)
 GROQ_API_KEY=$(secret groq-api-key)
 GEMINI_API_KEY=$(secret gemini-api-key)
+GEMINI_API_KEY_PAID=$(secret gemini-api-key-paid)
+LIVE_NOTES_GEMINI_KEY=paid
 LIVEMINUTES_LLM_PROVIDER=gemini
 LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite
 PUBLIC_BASE_URL=https://$HOST

@@ -132,6 +132,16 @@ function sendBot() {
   const link = h("input", { class: "input", required: true, type: "url", placeholder: "https://meet.google.com/abc-defg-hij or a Teams link", attrs: { "aria-label": "Meeting link", autocomplete: "off" } });
   const name = h("input", { class: "input", value: "LiveMinutes", attrs: { "aria-label": "Bot name", maxlength: "60" } });
   name.value = "LiveMinutes";
+  // Which Gemini key writes this meeting's live notes: the free tier (~500 calls a day) or the paid key.
+  const keyLabels = { free: "Free (about 500 updates a day)", paid: "Paid (billed, no daily cap)" };
+  const keySel = h("select", { class: "input", attrs: { "aria-label": "Gemini key" } });
+  const keyField = h("div", { class: "field", hidden: true }, h("label", { text: "Gemini key for the live notes" }), keySel);
+  fetch("/live/api/ui-config", { cache: "no-store" }).then((r) => r.json()).then((c) => {
+    const keys = c.gemini_keys || [];
+    for (const k of keys) keySel.appendChild(h("option", { value: k, text: keyLabels[k] || k }));
+    keySel.value = c.gemini_key_default || keys[0] || "";
+    keyField.hidden = keys.length === 0 || c.notes_engine === "baseline";
+  }).catch(() => { /* no choice shown: the server's default key is used */ });
   const msg = h("p", { class: "form-msg", attrs: { role: "status", "aria-live": "polite" }, text: "The bot joins, pauses itself and asks everyone for consent in the chat." });
   const logs = h("div", { class: "log-box", hidden: true, attrs: { "aria-label": "Bot logs" } });
   const open = h("a", { class: "btn btn--primary", hidden: true }, icon("arrow-up-right", { size: 15 }), "Open meeting");
@@ -140,7 +150,7 @@ function sendBot() {
     msg.classList.remove("is-error");
     msg.textContent = "Sending the bot…";
     try {
-      const r = await fetch("/live/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: link.value, name: name.value }) });
+      const r = await fetch("/live/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: link.value, name: name.value, gemini_key: keySel.value || undefined }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Couldn't send the bot.");
       msg.textContent = `Sent “${d.name}”. Admit it from the lobby; everyone then replies yes in the chat.`;
@@ -166,6 +176,7 @@ function sendBot() {
   const body = h("form", { class: "stack", style: { gap: "14px" }, on: { submit: (e) => { e.preventDefault(); submit(); } } },
     h("div", { class: "field" }, h("label", { text: "Meeting link" }), link),
     h("div", { class: "field" }, h("label", { text: "Bot name" }), name),
+    keyField,
     msg, logs,
     h("button", { type: "submit", hidden: true }));
   dialog({ title: "Send the bot to a meeting", iconName: "bot", description: "Google Meet or Microsoft Teams.", body, size: "wide",

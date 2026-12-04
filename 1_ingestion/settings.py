@@ -101,3 +101,8 @@ ACTION_ITEMS_DIR = (HERE.parent / "3_action_items" if (HERE.parent / "3_action_i
 # The last switch is kept in sessions/.notes_engine and wins over this default.
 NOTES_ENGINE = os.environ.get("LIVE_NOTES_ENGINE", "llm")
 NOTES_ENGINES = ("llm", "baseline")
+# Gemini keys the organizer can pick from when sending the bot (Send bot dialog: "Gemini key"), per meeting.
+# free: GEMINI_API_KEY (free tier, ~500 calls/day); paid: GEMINI_API_KEY_PAID (billed, no daily cap).
+# Only the ones set are offered. LIVE_NOTES_GEMINI_KEY: the default choice.
+GEMINI_KEYS = {name: os.environ.get(var, "") for name, var in (("free", "GEMINI_API_KEY"), ("paid", "GEMINI_API_KEY_PAID"))}
+GEMINI_KEY_DEFAULT = os.environ.get("LIVE_NOTES_GEMINI_KEY", "free")

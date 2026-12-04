@@ -588,8 +588,11 @@ def setup(app, bridge):
 
     async def ui_config(request):
         base = access.public_base_url()
+        job = bridge.notes
         return web.json_response({"public_base_url": base, "fallback": settings.LIVE_VIEW_URL,
-                                  "view_access_days": settings.VIEW_ACCESS_DAYS})
+                                  "view_access_days": settings.VIEW_ACCESS_DAYS,
+                                  "notes_engine": job.engine, "gemini_keys": job.gemini_keys(),
+                                  "gemini_key_default": job.default_key()})
 
     async def public_url(request):
         """Set or clear the participants' address. {"url": "", "only_if": <address>} clears it only if it is
@@ -605,6 +608,22 @@ def setup(app, bridge):
         for sid in list(sessions):
             hub.touch(sid)  # open organizer pages update their sharing warning
         return web.json_response({"public_base_url": url, "changed": True})
+
+    async def end_meeting(request):
+        """The organizer's End button: the bot leaves the call. Attendee then reports the meeting ended, and the
+        bridge finishes it as usual (last notes update, transcript and minutes kept)."""
+        m = meeting(request)
+        organizer(request, m)
+        organizer_write(request)
+        s = sessions.get(m.sid)
+        if s is None or not m.live or m.demo:
+            raise fail(410, "ended", "This meeting isn't running.")
+        status = await bridge.attendee(s, "leave")
+        if not (isinstance(status, int) and 200 <= status < 300):
+            raise fail(502, "attendee", f"Attendee didn't let the bot leave (HTTP {status}). Try again.")
+        log.info("%s: ended by the organizer", m.sid)
+        hub.touch(m.sid)
+        return web.json_response({"ended": True})
 
     async def notes_engine(request):
         """GET: which engine writes the live notes. POST {"engine": "llm" | "baseline"}: switch it for every
@@ -720,6 +739,7 @@ def setup(app, bridge):
     r.add_post("/m/{sid}/api/forget-name", forget_name)
     r.add_get("/live/{sid}/api/editlog", editlog_all)
     r.add_post("/live/{sid}/api/rotate-code", rotate_code)
+    r.add_post("/live/{sid}/api/end", end_meeting)
     r.add_post("/live/api/demo", start_demo)
     r.add_get("/live/api/meetings", meetings)
     r.add_get("/live/api/ui-config", ui_config)

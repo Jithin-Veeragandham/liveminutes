@@ -3,7 +3,7 @@
 # The two random ones are made here.
 
 locals {
-  secrets_from_setup = ["gemini-api-key", "groq-api-key", "oauth-client-id", "oauth-client-secret"]
+  secrets_from_setup = ["gemini-api-key", "gemini-api-key-paid", "groq-api-key", "oauth-client-id", "oauth-client-secret"]
 }
 
 resource "google_secret_manager_secret" "from_setup" {

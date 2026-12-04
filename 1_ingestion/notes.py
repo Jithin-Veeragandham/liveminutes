@@ -64,6 +64,8 @@ class NotesState:
         self.updated_ms = None
         self.history = []                # one dict per call (or skipped update), newest last
         self.lines = []                  # every line sent so far (the baseline engine re-reads them all)
+        self.key = None                  # Gemini key name for this meeting ("free" / "paid")
+        self.provider = None             # the provider its summarizer uses (usage / tokens per update)
         self.context = []                # last lines of the previous update, sent again as context
 
 
@@ -76,7 +78,8 @@ class LiveNotes:
         self.lock = asyncio.Lock()       # one call at a time across all meetings
         self.tokens = {"input": 0, "output": 0}
         self.sessions = {}               # every session that has notes, for a switch of engine
-        self.llm_provider = provider     # tests pass a fake one
+        self.llm_provider = provider     # tests pass a fake one (then used for every key)
+        self.providers = {}              # Gemini key name ("free" / "paid") -> provider, made on first use
         self.engine = None
         if not settings.NOTES_ENABLED:
             self.reason = "turned off (LIVE_NOTES=0)"
@@ -104,10 +107,7 @@ class LiveNotes:
                 self.baseline_modules = notes_baseline.load_modules()
                 self.provider, self.model = notes_baseline.NoProvider(), notes_baseline.NAME
             else:
-                if self.llm_provider is None:
-                    from llm.providers import make_provider
-                    self.llm_provider = make_provider(self.cfg)
-                self.provider = self.llm_provider
+                self.provider = self.provider_for(self.default_key())
                 self.model = f"{self.provider.name}:{self.cfg['model']}"
             self.enabled = True
         except SystemExit as e:          # e.g. no API key: the bridge still runs, the page says why
@@ -131,17 +131,46 @@ class LiveNotes:
 
     def status(self):
         return {"engine": self.engine, "enabled": self.enabled, "model": getattr(self, "model", ""),
-                "reason": self.reason}
+                "reason": self.reason, "gemini_keys": self.gemini_keys(), "gemini_key_default": self.default_key()}
+
+    # ---------- Gemini keys (free / paid), chosen per meeting ----------
+    def gemini_keys(self):
+        """The key names that are set (the Send bot dialog offers these)."""
+        return [k for k, v in settings.GEMINI_KEYS.items() if v]
+
+    def default_key(self):
+        keys = self.gemini_keys()
+        return settings.GEMINI_KEY_DEFAULT if settings.GEMINI_KEY_DEFAULT in keys else (keys[0] if keys else "free")
+
+    def key_of(self, s):
+        """The key picked for this meeting when the bot was sent (meta.json "gemini_key"), else the default."""
+        try:
+            key = json.loads((s.dir / "meta.json").read_text()).get("gemini_key")
+        except (OSError, ValueError, AttributeError):
+            key = None
+        return key if key in self.gemini_keys() else self.default_key()
+
+    def provider_for(self, key):
+        if self.llm_provider is not None:
+            return self.llm_provider
+        if key not in self.providers:
+            from llm.providers import make_provider
+            api_key = settings.GEMINI_KEYS.get(key) if self.cfg["provider"] == "gemini" else None
+            self.providers[key] = make_provider(dict(self.cfg, api_key=api_key))
+        return self.providers[key]
 
     def make_summarizer(self, st):
         if self.engine == "baseline":
             import notes_baseline
+            st.provider = notes_baseline.NoProvider()
             return notes_baseline.BaselineSummarizer(self.mod, st.lines, self.baseline_modules)
-        return self.mod.LLMSummarizer(self.cfg, provider=self.provider)
+        st.provider = self.provider_for(st.key)
+        return self.mod.LLMSummarizer(self.cfg, provider=st.provider)
 
     def state(self, s):
         if s.notes is None:
             s.notes = NotesState(None)
+            s.notes.key = self.key_of(s)
             s.notes.summarizer = self.make_summarizer(s.notes)
         self.sessions[s.bot_id] = s
         return s.notes
@@ -188,7 +217,8 @@ class LiveNotes:
     async def update(self, s, st, new):
         Line = self.mod.Line
         chunk = [Line(who, (start - s.t0_ms) / 1000, text) for start, _, who, text in new]
-        before = dict(self.provider.usage)
+        provider = st.provider
+        before = dict(provider.usage)
         entry = {"from": mmss(new[0][0] - s.t0_ms), "to": mmss(new[-1][0] - s.t0_ms), "lines": len(chunk),
                  "words": sum(len(l.text.split()) for l in chunk), "sent": st.summarizer.as_transcript(chunk)}
         st.busy, st.busy_since_ms = True, now_ms()
@@ -217,12 +247,13 @@ class LiveNotes:
             st.sent.update((l[0], l[2], l[3]) for l in new)
             st.sent_until_ms = max(st.sent_until_ms, new[-1][0])
             st.context = chunk[-self.cfg.get("context_lines", 0):] if self.cfg.get("context_lines") else []
-            entry.update(status="ok", engine=self.engine, summary_words=len(notes.summary.split()), action_items=len(notes.action_items))
+            entry.update(status="ok", engine=self.engine, gemini_key=st.key if self.engine == "llm" else None,
+                         summary_words=len(notes.summary.split()), action_items=len(notes.action_items))
         finally:
             st.busy = False
         entry["seconds"] = round(time.monotonic() - started, 2)
-        entry["input_tokens"] = self.provider.usage.get("input_tokens", 0) - before.get("input_tokens", 0)
-        entry["output_tokens"] = self.provider.usage.get("output_tokens", 0) - before.get("output_tokens", 0)
+        entry["input_tokens"] = provider.usage.get("input_tokens", 0) - before.get("input_tokens", 0)
+        entry["output_tokens"] = provider.usage.get("output_tokens", 0) - before.get("output_tokens", 0)
         self.tokens["input"] += entry["input_tokens"]
         self.tokens["output"] += entry["output_tokens"]
         self.log(st, entry)
@@ -235,7 +266,7 @@ class LiveNotes:
         del st.history[:-MAX_HISTORY]
 
     def save(self, s, st):
-        out = {"model": self.model, "engine": self.engine, "updated_ms": st.updated_ms, "interval_s": settings.NOTES_INTERVAL_S,
+        out = {"model": self.model, "engine": self.engine, "gemini_key": st.key, "updated_ms": st.updated_ms, "interval_s": settings.NOTES_INTERVAL_S,
                **(st.notes.to_dict() if st.notes else {"summary": "", "action_items": []}), "history": st.history}
         (s.dir / "notes.json").write_text(json.dumps(out, indent=1))
 
