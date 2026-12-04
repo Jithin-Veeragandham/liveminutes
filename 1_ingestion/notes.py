@@ -37,11 +37,20 @@ def load_summarizer():
     return llm_summarizer, summ
 
 
+def saved_engine():
+    """The engine chosen by the last switch (sessions/.notes_engine), or None."""
+    try:
+        engine = (settings.SESSIONS_DIR / ".notes_engine").read_text().strip()
+    except OSError:
+        return None
+    return engine if engine in settings.NOTES_ENGINES else None
+
+
 class NotesState:
     """One meeting's notes and update bookkeeping."""
 
     def __init__(self, summarizer):
-        self.summarizer = summarizer     # llm_summarizer.LLMSummarizer
+        self.summarizer = summarizer     # llm_summarizer.LLMSummarizer or notes_baseline.BaselineSummarizer
         self.notes = None                # llm_summarizer.Notes, None until the first update
         self.part = 0                    # updates done
         self.sent_until_ms = 0           # the latest start of a line sent so far
@@ -54,17 +63,21 @@ class NotesState:
         self.error = None                # the last call's error, cleared by the next good one
         self.updated_ms = None
         self.history = []                # one dict per call (or skipped update), newest last
+        self.lines = []                  # every line sent so far (the baseline engine re-reads them all)
         self.context = []                # last lines of the previous update, sent again as context
 
 
 class LiveNotes:
     """Runs the note updates for every session of the bridge."""
 
-    def __init__(self, provider=None):
+    def __init__(self, provider=None, engine=None):
         self.enabled, self.reason = False, ""
         self.calls = deque()             # time (ms) of every LLM call in the last 24 h, for the rate bars
         self.lock = asyncio.Lock()       # one call at a time across all meetings
         self.tokens = {"input": 0, "output": 0}
+        self.sessions = {}               # every session that has notes, for a switch of engine
+        self.llm_provider = provider     # tests pass a fake one
+        self.engine = None
         if not settings.NOTES_ENABLED:
             self.reason = "turned off (LIVE_NOTES=0)"
             return
@@ -72,11 +85,30 @@ class LiveNotes:
             self.mod, summ = load_summarizer()
             self.cfg = dict(summ.LLM, **summ.live_length(),
                             chunk_seconds=settings.NOTES_INTERVAL_S, min_seconds_between_calls=0)
-            if provider is None:
-                from llm.providers import make_provider
-                provider = make_provider(self.cfg)
-            self.provider = provider
-            self.model = f"{provider.name}:{self.cfg['model']}"
+        except Exception as e:           # summarizer code missing or broken: the bridge still runs, the page says why
+            self.reason = f"{type(e).__name__}: {e}"
+            return
+        self.set_engine(engine or saved_engine() or settings.NOTES_ENGINE, save=False)
+
+    def set_engine(self, engine, save=True):
+        """Switch the engine that writes the notes, for every meeting, from its next update. Running meetings
+        keep their notes: the baseline re-reads the meeting so far; the LLM goes on from the notes so far."""
+        if engine not in settings.NOTES_ENGINES:
+            raise ValueError(f"engine must be one of {', '.join(settings.NOTES_ENGINES)}")
+        if not hasattr(self, "mod"):     # notes turned off or the code is missing
+            raise RuntimeError(f"live notes are off: {self.reason}")
+        self.enabled, self.reason = False, ""
+        try:
+            if engine == "baseline":
+                import notes_baseline
+                self.baseline_modules = notes_baseline.load_modules()
+                self.provider, self.model = notes_baseline.NoProvider(), notes_baseline.NAME
+            else:
+                if self.llm_provider is None:
+                    from llm.providers import make_provider
+                    self.llm_provider = make_provider(self.cfg)
+                self.provider = self.llm_provider
+                self.model = f"{self.provider.name}:{self.cfg['model']}"
             self.enabled = True
         except SystemExit as e:          # e.g. no API key: the bridge still runs, the page says why
             self.reason = str(e)
@@ -85,10 +117,33 @@ class LiveNotes:
                            "GEMINI_API_KEY in the repo's .env, then dc up -d")
         except Exception as e:           # summarizer code missing or broken: same
             self.reason = f"{type(e).__name__}: {e}"
+        self.engine = engine
+        for s in list(self.sessions.values()):
+            if s.notes is not None:
+                s.notes.summarizer = self.make_summarizer(s.notes) if self.enabled else None
+                s.notes.error = None
+                s.touch()
+        if save:
+            path = settings.SESSIONS_DIR / ".notes_engine"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(engine)
+        return self.status()
+
+    def status(self):
+        return {"engine": self.engine, "enabled": self.enabled, "model": getattr(self, "model", ""),
+                "reason": self.reason}
+
+    def make_summarizer(self, st):
+        if self.engine == "baseline":
+            import notes_baseline
+            return notes_baseline.BaselineSummarizer(self.mod, st.lines, self.baseline_modules)
+        return self.mod.LLMSummarizer(self.cfg, provider=self.provider)
 
     def state(self, s):
         if s.notes is None:
-            s.notes = NotesState(self.mod.LLMSummarizer(self.cfg, provider=self.provider))
+            s.notes = NotesState(None)
+            s.notes.summarizer = self.make_summarizer(s.notes)
+        self.sessions[s.bot_id] = s
         return s.notes
 
     def calls_since(self, ms):
@@ -115,7 +170,7 @@ class LiveNotes:
             s.touch()
         if st.busy or (now < st.next_due_ms and not final):
             return
-        if self.calls_since(now - 60_000) >= settings.NOTES_RPM_LIMIT:
+        if self.engine == "llm" and self.calls_since(now - 60_000) >= settings.NOTES_RPM_LIMIT:
             st.next_due_ms = now + 5_000   # our own per-minute cap: try again shortly
             s.touch()
             return
@@ -141,12 +196,14 @@ class LiveNotes:
         started = time.monotonic()
         try:
             async with self.lock:
-                self.calls.append(now_ms())
+                if self.engine == "llm":
+                    self.calls.append(now_ms())
                 while self.calls and self.calls[0] < now_ms() - 86_400_000:
                     self.calls.popleft()
                 notes = await asyncio.to_thread(st.summarizer.update, st.notes or self.mod.Notes(), chunk, st.part + 1,
                                                 None, st.context)
-        except SystemExit as e:          # no API key, or it was rejected: stop the notes (the page says why)
+        except SystemExit as e:          # no API key, or it was rejected: stop the notes (the page says why;
+                                         # notes_engine.sh baseline turns them back on without a key)
             st.error = str(e)[:300]
             entry.update(status="error", error=st.error)
             self.enabled, self.reason = False, str(e)
@@ -156,10 +213,11 @@ class LiveNotes:
         else:
             st.notes, st.error, st.updated_ms = notes, None, now_ms()
             st.part += 1
+            st.lines += chunk
             st.sent.update((l[0], l[2], l[3]) for l in new)
             st.sent_until_ms = max(st.sent_until_ms, new[-1][0])
             st.context = chunk[-self.cfg.get("context_lines", 0):] if self.cfg.get("context_lines") else []
-            entry.update(status="ok", summary_words=len(notes.summary.split()), action_items=len(notes.action_items))
+            entry.update(status="ok", engine=self.engine, summary_words=len(notes.summary.split()), action_items=len(notes.action_items))
         finally:
             st.busy = False
         entry["seconds"] = round(time.monotonic() - started, 2)
@@ -177,7 +235,7 @@ class LiveNotes:
         del st.history[:-MAX_HISTORY]
 
     def save(self, s, st):
-        out = {"model": self.model, "updated_ms": st.updated_ms, "interval_s": settings.NOTES_INTERVAL_S,
+        out = {"model": self.model, "engine": self.engine, "updated_ms": st.updated_ms, "interval_s": settings.NOTES_INTERVAL_S,
                **(st.notes.to_dict() if st.notes else {"summary": "", "action_items": []}), "history": st.history}
         (s.dir / "notes.json").write_text(json.dumps(out, indent=1))
 

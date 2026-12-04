@@ -9,7 +9,9 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 COPY requirements.txt .
 # Install only section 1 (ingestion) of the shared file; the summarization sections (torch, ~2 GB) stay out.
+# Plus summa (TextRank) for the baseline notes engine, pinned as in section 2 (numpy + scipy, no torch).
 RUN sed -n '/^# ---- 1\. Ingestion/,/^# ---- 2\./p' requirements.txt > ingestion.txt \
+ && grep -E '^(summa|scipy|numpy)==' requirements.txt >> ingestion.txt \
  && pip install --no-cache-dir -r ingestion.txt && rm ingestion.txt
 COPY 1_ingestion/*.py ./
 COPY 1_ingestion/ui ./ui
@@ -17,6 +19,11 @@ COPY 1_ingestion/ui ./ui
 # the Anthropic one would also need `anthropic` (requirements section 5), which this image doesn't install.
 COPY 2_summarization/chunks.py 2_summarization/settings.py ./summarization/
 COPY 2_summarization/llm/__init__.py 2_summarization/llm/providers.py 2_summarization/llm/summarizer.py ./summarization/llm/
+# The baseline notes engine (notes_baseline.py, the rollback): tuned TextRank + the action-item rules.
+COPY 2_summarization/baselines/__init__.py 2_summarization/baselines/textrank.py ./summarization/baselines/
+COPY 3_action_items/settings.py ./action_items/
+COPY 3_action_items/baselines/__init__.py 3_action_items/baselines/rules.py ./action_items/baselines/
+COPY 3_action_items/common/__init__.py 3_action_items/common/due.py ./action_items/common/
 
 # Run as a normal user, not root. certs/ and sessions/ are mounted in by compose.
 RUN useradd --uid 10001 bridge && mkdir sessions && chown bridge sessions

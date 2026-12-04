@@ -606,6 +606,20 @@ def setup(app, bridge):
             hub.touch(sid)  # open organizer pages update their sharing warning
         return web.json_response({"public_base_url": url, "changed": True})
 
+    async def notes_engine(request):
+        """GET: which engine writes the live notes. POST {"engine": "llm" | "baseline"}: switch it for every
+        meeting from its next update, no restart (the rollback: deploy/gcp/notes_engine.sh)."""
+        job = bridge.notes
+        if request.method == "POST":
+            organizer_write(request)
+            body = await body_of(request, 200)
+            try:
+                job.set_engine(str(body.get("engine") or ""))
+            except (ValueError, RuntimeError) as e:
+                raise fail(400, "invalid", str(e)) from None
+            log.info("live notes engine: %s (%s)", job.engine, job.model if job.enabled else job.reason)
+        return web.json_response(job.status())
+
     # ---------- pages ----------
     async def participant_page(request):
         sid = request.match_info["sid"]
@@ -710,3 +724,5 @@ def setup(app, bridge):
     r.add_get("/live/api/meetings", meetings)
     r.add_get("/live/api/ui-config", ui_config)
     r.add_post("/live/api/public-url", public_url)
+    r.add_get("/live/api/notes-engine", notes_engine)
+    r.add_post("/live/api/notes-engine", notes_engine)

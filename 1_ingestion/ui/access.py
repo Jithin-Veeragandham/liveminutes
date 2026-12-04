@@ -198,9 +198,22 @@ def set_public_base_url(url):
     return url
 
 
+def is_signed_in_organizer(request):
+    """True for a request the cloud deployment's login proxy let through (deploy/vm/Caddyfile): Caddy asks
+    oauth2-proxy whether the visitor is signed in with an allowed Google account, and only then adds this header
+    with the shared secret (ORGANIZER_PROXY_SECRET). Caddy removes the header from everything else, so a visitor
+    can't send it themselves. Unset (on a laptop): never true."""
+    secret = settings.ORGANIZER_PROXY_SECRET
+    given = request.headers.get("X-LM-Organizer-Secret", "")
+    return bool(secret) and hmac.compare_digest(given.encode(), secret.encode())
+
+
 def is_public(request):
     """True for requests that came through a tunnel or proxy, or by a host name that is not this computer.
-    Those may only reach the participant pages (/m/...) and static files."""
+    Those may only reach the participant pages (/m/...) and static files. Not public: a signed-in organizer
+    through the cloud deployment's login proxy."""
+    if is_signed_in_organizer(request):
+        return False
     if any(h in request.headers for h in PROXY_HEADERS):
         return True
     return _hostname(request.host) not in LOCAL_HOSTS
