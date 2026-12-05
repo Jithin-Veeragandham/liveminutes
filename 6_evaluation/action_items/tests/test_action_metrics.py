@@ -184,6 +184,15 @@ def test_evaluate_with_breakdowns():
     ("The User Interface Designer will work on the interface and the Industrial Designer will work on the look.", {"UI", "ID"}),
     ("The Project Manager will research companies that can provide the Industrial Designer with help.", {"PM"}),
     ("The User Interface Designer was instructed to finalize the placement of the buttons.", {"UI"}),
+    # other names the summary writers use for the roles
+    ("The interface specialist will do the working design and functional design.", {"UI"}),
+    ("The industrial designer and interface specialist will work together on a prototype.", {"ID", "UI"}),
+    ("The industrial specialist will be looking at how the user uses the product.", {"ID"}),
+    ("The marketing manager will look for user requirement specifications.", {"ME"}),
+    ("The Industrial Deigner will prepare the working design.", {"ID"}),
+    ("The ID and UI will also have to figure out whether to use rubber.", {"ID", "UI"}),
+    ("The ME is going to do the market analysis.", {"ME"}),
+    ("Some team members will design a prototype of the remote", set()),
 ])
 def test_ami_owners(sentence, owners):
     assert data.ami_owners(sentence) == frozenset(owners)
