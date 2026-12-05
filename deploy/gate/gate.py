@@ -60,7 +60,7 @@ def sha(*parts):
 
 
 def read(rel):
-    with open(os.path.join(REPO, rel)) as f:
+    with open(os.path.join(REPO, rel), encoding="utf-8") as f:   # not the OS default (cp1252 on Windows): same fingerprint everywhere
         return f.read()
 
 
