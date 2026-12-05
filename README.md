@@ -261,7 +261,7 @@ From a transcript, find each action item: **task, owner, due date**, and the lin
 |---|---|---|
 | **Rules** ([`baselines/rules.py`](3_action_items/baselines/rules.py), no model) | Finds commitment and request phrases ("I'll", "can you", "Priya, could you", "let's", "we need to", "someone should") followed by a verb of work. Owner: the speaker for "I"; the person named or who answers for a request; nobody for "we". Due dates: today, tomorrow, end of day, next week, the next meeting, weekdays, real dates, "by 3 pm". Merges repeats, drops "forget that". | Readable, fast, no training. The floor any model must beat. |
 | **Zero-shot** ([`baselines/zeroshot.py`](3_action_items/baselines/zeroshot.py), `facebook/bart-large-mnli`, pinned revision) | Asks an NLI model, line by line, whether "someone commits to doing a task or is asked to do one". Wording, context and threshold chosen on dev. Owner and due date from the rules. MPS or CPU; scores cached. | A learned model with no training data of ours. |
-| **Ground truth** | AMI: the actions section of the human summaries (role owners mapped to speakers). Synthetic: its gold action items (`synthetic-data` branch at `d0cbb4b`, read only), its own split. | AMI is the public benchmark; the synthetic meetings test edge cases (offered and taken by someone else, reassigned, absent owner, vague). |
+| **Ground truth** | AMI: the actions section of the human summaries (role owners mapped to speakers). Synthetic: its gold action items (`5_data/synthetic`, read from git at `d0cbb4b`, read only), its own split. | AMI is the public benchmark; the synthetic meetings test edge cases (offered and taken by someone else, reassigned, absent owner, vague). |
 | **Metric** | Predicted and gold items matched one to one by meaning (`bge-small-en-v1.5` embeddings, pinned; threshold 0.70 chosen on dev). Item precision / recall / F1, owner accuracy and due accuracy on matched items. 95% bootstrap intervals over meetings. | Predicted tasks are worded differently from the gold ones, so exact text matching would score almost nothing. |
 
 **Result** (final splits; baselines logged at commit `e293eea`, the LLM at `e70c34f`; LLM rows are the mean ± std over seeds 42–46, the baselines are deterministic):
@@ -275,9 +275,9 @@ From a transcript, find each action item: **task, owner, due date**, and the lin
 | rules | synthetic test | 20 | 112 | 146 | 85 | 0.58 [0.53, 0.64] | 0.76 [0.71, 0.81] | **0.66 [0.61, 0.71]** | 0.88 [0.82, 0.94] (85) | 0.80 [0.50, 1.00] (10) |
 | zeroshot | synthetic test | 20 | 112 | 90 | 40 | 0.44 [0.35, 0.53] | 0.36 [0.27, 0.44] | **0.40 [0.31, 0.47]** | 0.95 [0.88, 1.00] (40) | 0.83 [0.00, 1.00] (6) |
 
-Rules are clearly better on synthetic. On AMI both are near zero: AMI's actions are summary sentences about whole discussions, said indirectly in the meeting. Breakdowns (all groups small): [docs/ACTION_ITEMS.md](docs/ACTION_ITEMS.md#breakdowns).
+Rules are clearly better on synthetic. On AMI both are near zero: AMI's actions are summary sentences about whole discussions, said indirectly in the meeting. Why AMI is low for every system, with examples: [docs/ACTION_ITEMS.md, section 7](docs/ACTION_ITEMS.md#7-why-ami-scores-are-low). Breakdowns (all groups small): [docs/ACTION_ITEMS.md](docs/ACTION_ITEMS.md#breakdowns).
 
-**Setup:** the quick start (section 4), plus the synthetic data's commit: `git fetch origin synthetic-data`. Both models download on the first run (about 1.7 GB).
+**Setup:** the quick start (section 4). The synthetic data's commit is in main's history. Both models download on the first run (about 1.7 GB).
 
 **The one command** (smoke test: both baselines on 2 AMI dev meetings and 1 synthetic dev meeting, scored, under 2 minutes; 20 s on an Apple M5 after the download, 9 s cached):
 
