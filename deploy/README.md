@@ -14,8 +14,8 @@ starts a deploy, from a computer or from GitHub.
 |---|---|
 | **Site** | `https://liveminutes.duckdns.org` (`terraform output url`; without `domain` set, `https://<ip>.sslip.io`) |
 | **Organizer pages** (`/live`, Send bot, Share, End) | Google sign-in, only for the accounts in `allowed_emails` |
-| **Participant pages** (`/m/<meeting>`) | Public; protected by each meeting's access code, as on a laptop |
-| **Cost** | ~$68/month base from the free-trial credit (main VM ~$49, Cloud SQL ~$10, disks ~$2, IP ~$3.6, registry ~$0.5), plus ~$0.07/hour per bot server while one runs (only when 2+ meetings run at once) |
+| **Participant pages** (`/m/<meeting>`) | Public; protected by each meeting's access code, as on a laptop. The bot posts only this link in the meeting chat: a signed-in organizer who opens it goes on to their own view (`/live/<meeting>`) |
+| **Cost** | ~$44/month base from the free-trial credit with the nightly sleep (~$68 always on) (main VM ~$28 for 14 h a day, Cloud SQL ~$10, disks ~$2, IP ~$3.6, registry ~$0.5), plus ~$0.07/hour per bot server while one runs (only when 2+ meetings run at once) |
 | **Capacity** | 1 meeting on the main VM, plus 2 per bot server, up to 3 bot servers: 7 meetings at once (`max_launchers`, `bots_per_launcher`) |
 
 ## Contents
@@ -83,6 +83,11 @@ deploy/
 ```
 
 - **Main VM** (`e2-standard-2`: 2 vCPUs, 8 GB; e2-medium was too slow for Teams in Chrome), Debian 12, in `us-central1-a`.
+- **Nightly sleep** ([`terraform/schedule.tf`](terraform/schedule.tf)): the VM stops at midnight and starts at 10 am
+  US Eastern (`sleep_cron`, `wake_cron`, `schedule_enabled` in `variables.tf`). On the way down,
+  [`vm/shutdown.sh`](vm/shutdown.sh) removes the bot servers and turns the "is down" alert off (startup turns it back
+  on). Wake it outside those hours: `deploy/scripts/wake.sh` (waits until the site answers), or Actions → Ops → wake.
+  It then stays up until the next midnight; `deploy/scripts/vm.sh stop` puts it back to sleep.
   - **Memory:** one meeting bot (~2 GB) plus the rest of the stack (~1 GB). A 2 GB swap file absorbs peaks.
 - **Where the data lives**, all kept when a VM is rebuilt:
   - **Cloud SQL** (`liveminutes-db`, Postgres 15, private IP only): Attendee's database (bots, accounts, API

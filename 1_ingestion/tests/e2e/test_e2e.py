@@ -100,17 +100,25 @@ def test_two_participants_live_edit_conflict_undo_approve_export_print(browser, 
     for page in (maya, dan, org):
         expect(card(page, "with the three sync status states")).to_be_visible()
 
-    # approve the minutes as Maya; everyone sees it
+    # Maya approves the minutes: 1 of 4. Then the organizer approves for everyone, with a reason; everyone sees it
     maya.get_by_role("button", name="Approve minutes").click()
-    maya.get_by_role("dialog", name="Approve the minutes?").get_by_role("button", name="Approve minutes").click()
+    maya.get_by_role("dialog", name="Approve the minutes?").get_by_role("button", name="Approve").click()
+    for page in (maya, dan, org):
+        expect(page.locator(".minutes-bar")).to_contain_text("1 of 4 approved", timeout=10_000)
+    org.get_by_role("button", name="Approve for everyone").click()
+    box = org.get_by_role("dialog", name="Approve for everyone?")
+    expect(box).to_contain_text("Daniel Okafor")
+    box.get_by_role("textbox", name="Reason").fill("Agreed at the end of the call")
+    box.get_by_role("button", name="Approve for everyone").click()
     for page in (maya, dan, org):
         expect(page.locator(".minutes-bar")).to_contain_text("Minutes approved", timeout=10_000)
-        expect(page.locator(".minutes-bar")).to_contain_text("Maya Chen")
+        expect(page.locator(".minutes-bar")).to_contain_text("For everyone")
 
     # the organizer's edit log shows everyone's changes and filters by person
     org.get_by_role("tab", name="Edit log").click()
     log = org.locator(".panel--editlog")
-    expect(log.locator(".log-entry")).to_have_count(3, timeout=10_000)
+    expect(log.locator(".log-entry")).to_have_count(4, timeout=10_000)
+    expect(log).to_contain_text("approved the minutes for everyone")
     log.get_by_role("button", name="Everyone").click()
     org.get_by_role("menuitemradio", name="Maya Chen").click()
     expect(log.locator(".log-entry")).to_have_count(3)
@@ -121,7 +129,8 @@ def test_two_participants_live_edit_conflict_undo_approve_export_print(browser, 
         org.locator(".minutes-bar").get_by_role("button", name="Export").click()
     text = open(dl.value.path(), encoding="utf-8").read()
     for part in ("# Orbit 2.0 launch sync", "**Attendees:** Maya Chen, Daniel Okafor, Priya Raman, Leo Martins",
-                 "## Decisions", "Launch moves from December 2 to Tuesday, December 9", "| Daniel Okafor |", "Approved by Maya Chen", "## Edit history", "Demo meeting"):
+                 "## Decisions", "Launch moves from December 2 to Tuesday, December 9", "| Daniel Okafor |", "Approved for everyone by the organizer",
+                 "not approved by Daniel Okafor, Priya Raman, Leo Martins", "Reason: Agreed at the end of the call", "## Edit history", "Demo meeting"):
         assert part in text, part
 
     # print preview looks like minutes (and makes a real PDF)
@@ -133,7 +142,8 @@ def test_two_participants_live_edit_conflict_undo_approve_export_print(browser, 
     minutes = org.locator("#print-minutes")
     expect(minutes).to_be_visible()
     expect(minutes.locator(".pm-title")).to_have_text("Orbit 2.0 launch sync")
-    expect(minutes).to_contain_text("Approved by Maya Chen")
+    expect(minutes).to_contain_text("Approved for everyone by the organizer")
+    expect(minutes).to_contain_text("not approved by Daniel Okafor, Priya Raman, Leo Martins")
     expect(minutes.locator(".pm-table tbody tr")).to_have_count(2, timeout=10_000)
     expect(org.locator(".app")).to_be_hidden()
     pdf = org.pdf(path=str(tmp_path / "minutes.pdf"))

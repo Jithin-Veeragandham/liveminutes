@@ -268,6 +268,15 @@ async def test_cross_site_writes_are_refused(env):
 
 # ================= the edit log =================
 
+async def approve_all(client, csrf, sid=SID):
+    """Both attendees approve the minutes: Bob through the organizer page (picking his name), then Ann (csrf),
+    whose approval completes it. Returns Ann's response."""
+    r = await client.post(f"/live/{sid}/api/approve", json={},
+                          headers={"X-CSRF-Token": access.ORGANIZER_TOKEN, "X-LM-Name": "Bob Stone"})
+    assert r.status == 200, await r.text()
+    return await client.post(f"/m/{sid}/api/approve", json={}, headers={"X-CSRF-Token": csrf})
+
+
 async def edit(client, csrf, item, base, sid=SID, **changes):
     return await client.post(f"/m/{sid}/api/edit", json={"item": item, "base_version": base, "changes": changes},
                              headers={"X-CSRF-Token": csrf})
@@ -352,7 +361,7 @@ async def test_approve_items_and_minutes(env):
     csrf = await join(client, code, "Ann Lee")
     item = (await (await edit(client, csrf, "a1", 1, status="approved")).json())["item"]
     assert item["approved_by"] == "Ann Lee"
-    r = await client.post(f"/m/{SID}/api/approve", json={"base_version": 1}, headers={"X-CSRF-Token": csrf})
+    r = await approve_all(client, csrf)
     minutes = (await r.json())["minutes"]
     assert minutes["approved"]["by"] == "Ann Lee" and minutes["changed_since"] is False
     await asyncio.sleep(0.01)
@@ -417,15 +426,15 @@ async def test_export_markdown_minutes(env):
     b, client, s, code = env
     csrf = await join(client, code, "Ann Lee")
     await edit(client, csrf, "a1", 1, owner="Bob Stone", due="2026-12-01")
-    await client.post(f"/m/{SID}/api/approve", json={"base_version": 1}, headers={"X-CSRF-Token": csrf})
+    await approve_all(client, csrf)
     r = await client.get(f"/m/{SID}/api/export.md?tz=300")
     md = await r.text()
     assert r.content_type == "text/markdown" and "attachment" in r.headers["Content-Disposition"]
     assert md.startswith("# Untitled meeting")
     for part in ("**Attendees:** Ann Lee, Bob Stone", "## Summary", "## Decisions", "## Action items",
                  f"| Bob Stone | {date(2026, 12, 1).strftime('%a, %b %d').replace(' 0', ' ')} | Pending |",
-                 "**Status:** Approved by Ann Lee", "## Edit history",
-                 "2 changes by Ann Lee", "sample data"):
+                 "**Status:** Approved by every attendee (Bob Stone, Ann Lee)", "## Edit history",
+                 "4 changes by Ann Lee, Bob Stone", "sample data"):
         assert part in md, part
 
 
@@ -716,7 +725,7 @@ async def test_approving_freezes_the_record_until_undone(env, monkeypatch):
     gen = [{"id": "s1", "text": "Approved wording", "type": "point", "source_line_ids": [], "version": 1}]
     fake_summary(monkeypatch, gen)
     csrf = await join(client, code, "Ann Lee")
-    r = await client.post(f"/m/{SID}/api/approve", json={"base_version": 1}, headers={"X-CSRF-Token": csrf})
+    r = await approve_all(client, csrf)
     change = (await r.json())["change"]
     gen[0].update(text="Later LLM wording", version=2)
     snap = await (await client.get(f"/live/{SID}/api/snapshot")).json()
@@ -736,7 +745,7 @@ async def test_approval_hook_gets_the_record_and_undo_or_deletion_unapproves(env
     monkeypatch.setattr(adapters, "minutes_unapproved", lambda sid: calls.append(("unapproved", sid)))
     csrf = await join(client, code, "Ann Lee")
     await edit(client, csrf, "a1", 1, owner="Bob Stone")
-    r = await client.post(f"/m/{SID}/api/approve", json={"base_version": 1}, headers={"X-CSRF-Token": csrf})
+    r = await approve_all(client, csrf)
     change = (await r.json())["change"]
     await asyncio.sleep(0.3)
     kind, sid, record = calls[-1]
@@ -791,3 +800,51 @@ async def test_background_adapter_starts_with_the_bridge(aiohttp_client, monkeyp
     ui.setup(app, Bridge())
     await aiohttp_client(app)
     await asyncio.wait_for(started.wait(), 2)
+
+
+async def test_minutes_are_approved_once_every_attendee_approves(env):
+    _, client, _, code = env
+    csrf = await join(client, code, "Ann Lee")
+    minutes = (await (await client.post(f"/m/{SID}/api/approve", json={}, headers={"X-CSRF-Token": csrf})).json())["minutes"]
+    assert minutes["approved"] is None and [x["name"] for x in minutes["signoffs"]] == ["Ann Lee"]
+    org = {"X-CSRF-Token": access.ORGANIZER_TOKEN, "X-LM-Name": "Bob Stone"}
+    minutes = (await (await client.post(f"/live/{SID}/api/approve", json={}, headers=org)).json())["minutes"]
+    assert minutes["approved"]["mode"] == "everyone" and minutes["approved"]["signed"] == ["Ann Lee", "Bob Stone"]
+    # Bob takes his approval back: not everyone any more
+    minutes = (await (await client.post(f"/live/{SID}/api/approve", json={"withdraw": True}, headers=org)).json())["minutes"]
+    assert minutes["approved"] is None and [x["name"] for x in minutes["signoffs"]] == ["Ann Lee"]
+    # an edit after Ann's approval: she has to approve again
+    await asyncio.sleep(0.01)
+    await edit(client, csrf, "s2", 1, text="Changed")
+    snap = await (await client.get(f"/m/{SID}/api/snapshot")).json()
+    assert snap["session"]["minutes"]["signoffs"] == []
+
+
+async def test_only_attendees_approve_and_only_the_organizer_forces(env):
+    _, client, _, code = env
+    r = await client.post(f"/live/{SID}/api/approve", json={}, headers={"X-CSRF-Token": access.ORGANIZER_TOKEN})
+    assert r.status == 403 and (await r.json())["state"] == "not_attendee"     # "Organizer" isn't an attendee
+    csrf = await join(client, code, "Ann Lee")
+    r = await client.post(f"/m/{SID}/api/approve", json={"force": True}, headers={"X-CSRF-Token": csrf})
+    assert r.status == 403 and (await r.json())["state"] == "organizer_only"
+
+
+async def test_organizer_force_approval_is_recorded(env, monkeypatch, caplog):
+    _, client, _, code = env
+    calls = []
+    monkeypatch.setattr(adapters, "minutes_approved", lambda sid, record: calls.append(record))
+    csrf = await join(client, code, "Ann Lee")
+    await client.post(f"/m/{SID}/api/approve", json={}, headers={"X-CSRF-Token": csrf})
+    r = await client.post(f"/live/{SID}/api/approve", json={"force": True, "reason": "Bob left early, agreed by email"},
+                          headers={"X-CSRF-Token": access.ORGANIZER_TOKEN})
+    approved = (await r.json())["minutes"]["approved"]
+    assert approved["mode"] == "forced" and approved["by"] == "Organizer"
+    assert approved["signed"] == ["Ann Lee"] and approved["missing"] == ["Bob Stone"]
+    assert approved["reason"] == "Bob left early, agreed by email"
+    await asyncio.sleep(0.3)
+    assert calls[-1]["approval"]["mode"] == "forced" and calls[-1]["approval"]["missing"] == ["Bob Stone"]
+    log = await (await client.get(f"/live/{SID}/api/editlog")).json()      # in the edit log (audit trail)
+    assert log["changes"][0]["op"] == "approve" and log["changes"][0]["fields"][0]["after"]["mode"] == "forced"
+    assert any("approved for everyone by the organizer" in m for m in caplog.messages)   # and in the bridge's log
+    md = await (await client.get(f"/m/{SID}/api/export.md")).text()
+    assert "Approved for everyone by the organizer (Organizer)" in md and "not approved by Bob Stone" in md

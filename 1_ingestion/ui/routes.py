@@ -486,9 +486,40 @@ def setup(app, bridge):
                   "started_ms": snap["session"]["started_ms"], "ended_ms": snap["session"]["ended_ms"],
                   "attendees": m.consented(),
                   "transcript": [{k: l[k] for k in ("id", "speaker", "start", "end", "text")} for l in snap["lines"]]}
-        rows = await guarded(editlog.get(m.sid).approve_minutes(lambda: state_of(m)[2], v.name, v.role,
-                                                                body.get("base_version"), record))
-        minutes_changed(m.sid)  # the knowledge base indexes approved minutes only (adapters.minutes_approved)
+        log_, get_state = editlog.get(m.sid), (lambda: state_of(m)[2])
+        required = m.consented()   # everyone who agreed to the recording approves the minutes
+        signed = lambda: [x["name"] for x in get_state()["minutes"]["signoffs"]]  # noqa: E731
+
+        if body.get("force"):      # the organizer approves for everyone, without waiting
+            if v.role != "organizer":
+                raise fail(403, "organizer_only", "Only the organizer can approve for everyone.")
+            done = signed()
+            approval = {"mode": "forced", "signed": done, "missing": [n for n in required if n not in done],
+                        "reason": " ".join(str(body.get("reason") or "").split())[:300]}
+            rows = await guarded(log_.approve_minutes(get_state, v.name, v.role, body.get("base_version"), record,
+                                                      approval))
+            log.warning("minutes %s approved for everyone by the organizer (%s, %s): not approved by %s; reason: %s",
+                        m.sid, v.name, access.signed_in_email(request) or "this computer",
+                        ", ".join(approval["missing"]) or "nobody", approval["reason"] or "none given")
+            minutes_changed(m.sid)  # the knowledge base indexes approved minutes only (adapters.minutes_approved)
+            return edited(m, v, rows)
+
+        if required and v.name not in required:
+            raise fail(403, "not_attendee", "Only the meeting's attendees approve the minutes. Pick your name in the "
+                                            "meeting, or (organizer) approve for everyone.")
+        withdraw = bool(body.get("withdraw"))
+        rows = await guarded(log_.sign_off(get_state, v.name, v.role, on=not withdraw))
+        minutes = get_state()["minutes"]
+        current = minutes["approved"] and not minutes["changed_since"]
+        if withdraw and current and minutes["approved"].get("mode") == "everyone":
+            rows = await guarded(log_.unapprove_minutes(get_state, v.name, v.role)) or rows   # no longer everyone
+            minutes_changed(m.sid)
+        elif not withdraw and not current:
+            done = signed()
+            if all(n in done for n in required) if required else done:
+                rows = await guarded(log_.approve_minutes(get_state, v.name, v.role, None, record,
+                                                          {"mode": "everyone", "signed": done}))
+                minutes_changed(m.sid)
         return edited(m, v, rows)
 
     async def presence(request):

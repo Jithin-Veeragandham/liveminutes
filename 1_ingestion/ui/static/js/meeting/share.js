@@ -145,7 +145,9 @@ export function buildPrint(ctx) {
       h("dt", { text: "Date" }), h("dd", { text: when || "—" }),
       h("dt", { text: "Platform" }), h("dd", { text: s.platform === "teams" ? "Microsoft Teams" : "Google Meet" }),
       h("dt", { text: "Attendees" }), h("dd", { text: attendees.join(", ") || "—" }),
-      h("dt", { text: "Status" }), h("dd", { text: m.approved ? `Approved by ${displayName(m.approved.by)} on ${dateLong(m.approved.ms)} at ${clock(m.approved.ms)}${m.changed_since ? " (edited after approval)" : ""}` : "Draft, not approved yet" })),
+      h("dt", { text: "Status" }), h("dd", { text: m.approved
+        ? `${m.approved.mode === "everyone" ? "Approved by every attendee" : m.approved.mode === "forced" ? `Approved for everyone by the organizer (${displayName(m.approved.by)})` : `Approved by ${displayName(m.approved.by)}`} on ${dateLong(m.approved.ms)} at ${clock(m.approved.ms)}${m.approved.mode === "forced" && m.approved.missing && m.approved.missing.length ? `; not approved by ${m.approved.missing.map(displayName).join(", ")}` : ""}${m.changed_since ? " (edited after approval)" : ""}`
+        : "Draft, not approved yet" })),
     sample ? h("div", { class: "pm-note", text: sample }) : null,
     h("section", { class: "pm-section" }, h("h2", { text: "Summary" }),
       points.length ? h("ul", {}, points.map((i) => h("li", {}, i.text, src(i)))) : h("p", { text: "Nothing yet." })),

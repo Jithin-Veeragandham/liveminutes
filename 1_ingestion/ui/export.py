@@ -57,11 +57,22 @@ def markdown(snap, tz_offset_min=0, exported_ms=None):
     out.append(f"**Attendees:** {', '.join(esc(n) for n in attendees) or 'none recorded'}  ")
     if minutes.get("approved"):
         a = minutes["approved"]
-        status = f"Approved by {esc(a['by'])} on {_when(a['ms'], tz, '%b %d, %Y').replace(' 0', ' ')} at {_clock(a['ms'], tz)}"
+        on = f"on {_when(a['ms'], tz, '%b %d, %Y').replace(' 0', ' ')} at {_clock(a['ms'], tz)}"
+        if a.get("mode") == "everyone":
+            status = f"Approved by every attendee ({', '.join(esc(n) for n in a.get('signed', []))}), {on}"
+        elif a.get("mode") == "forced":
+            status = f"Approved for everyone by the organizer ({esc(a['by'])}) {on}"
+            if a.get("missing"):
+                status += f"; not approved by {', '.join(esc(n) for n in a['missing'])}"
+            if a.get("reason"):
+                status += f". Reason: {esc(a['reason'])}"
+        else:
+            status = f"Approved by {esc(a['by'])} {on}"
         if minutes.get("changed_since"):
             status += " (edited after approval)"
     else:
-        status = "Draft, not approved yet"
+        done = [x["name"] for x in minutes.get("signoffs", [])]
+        status = "Draft, not approved yet" + (f" (approved so far by {', '.join(esc(n) for n in done)})" if done else "")
     out.append(f"**Status:** {status}")
     out.append("")
 
