@@ -1,7 +1,7 @@
 // The LLM's live notes (notes.py): a status line under the Summary and Action items headings (when the last
 // update was, a countdown to the next one, "delayed" while the LLM is slow or failing), and, for the organizer,
 // every update with how long it took. Data: snapshot.session.llm (ui/live_notes.py status()).
-import { h, clear, ago, clock } from "../util.js";
+import { h, clear, ago, clock, clockSec } from "../util.js";
 import { icon } from "../icons.js";
 
 const SLOW_S = 20;      // an update running longer than this shows as delayed
@@ -96,7 +96,7 @@ export function notesUpdates(ctx) {
         : x.status === "error" ? h("span", { class: "chip chip--danger", text: "Failed" })
         : h("span", { class: "chip", text: "Skipped" });
       const row = h("li", { class: `llm-call llm-call--${x.status}` },
-        h("time", { text: x.time || clock(x.ms) }), status,
+        h("time", { text: x.ms ? clockSec(x.ms) : x.time }), status,
         x.status === "skipped" ? h("span", { class: "muted", text: x.note || "No new speech" })
           : h("span", { class: "llm-range", text: `${x.from}–${x.to} · ${x.lines} line${x.lines === 1 ? "" : "s"}` }),
         typeof x.seconds === "number" ? h("span", { class: "llm-lat", text: `${x.seconds.toFixed(1)} s` }) : null);
