@@ -64,7 +64,9 @@ def local_bots():
 def servers(zone):
     rows = json.loads(sh("gcloud", "compute", "instance-groups", "managed", "list-instances", MIG,
                          "--zone", zone, "--format=json"))
-    return {r["instance"].rsplit("/", 1)[-1]: r.get("currentAction", "NONE") for r in rows}
+    # A server already being deleted is gone as far as capacity goes.
+    return {r["instance"].rsplit("/", 1)[-1]: r.get("currentAction", "NONE") for r in rows
+            if r.get("currentAction") not in ("DELETING", "ABANDONING")}
 
 
 def celery_control(action, name):
