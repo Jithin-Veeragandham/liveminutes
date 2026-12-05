@@ -46,7 +46,7 @@ resource "google_secret_manager_secret_version" "organizer_proxy" {
 
 resource "google_secret_manager_secret_version" "allowed_emails" {
   secret      = google_secret_manager_secret.generated["allowed-emails"].id
-  secret_data = join("\n", var.allowed_emails)
+  secret_data = "${join("\n", var.allowed_emails)}\n"
 }
 
 # The VM may read its own secrets, nothing else.
