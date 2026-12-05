@@ -48,6 +48,7 @@ services:
       BOT_MEMORY_LIMIT: 2g
       ENABLE_BOT_WEBSOCKET_PORT_SELECTION_BY_OS: "true"
       SSL_CERT_FILE: /attendee/local-ca/ca-bundle.pem   # trusts the bridge's certificate (up.sh puts it there)
+    entrypoint: []             # no audio setup: the launcher only starts bot containers (each bot runs it itself)
     command: "celery -A attendee worker -Q bot_launcher_vm --concurrency 1 -n launcher@main -l INFO"
     restart: unless-stopped
 

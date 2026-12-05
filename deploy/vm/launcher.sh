@@ -68,7 +68,7 @@ chmod -R a+rX "$CODE"
 
 # ---- 3. the launcher ----
 docker rm -f launcher >/dev/null 2>&1 || true
-docker run -d --name launcher --restart unless-stopped --network host --user root \
+docker run -d --name launcher --restart unless-stopped --network host --user root --entrypoint "" \
   -v /var/run/docker.sock:/var/run/docker.sock -v "$CODE:/attendee" --env-file "$HOME/worker.env" \
   "$IMG" celery -A attendee worker -Q bot_launcher_vm --concurrency 1 -n "launcher@$NAME" -l INFO >/dev/null
 log "launcher running: up to $CAP bots, main VM $CONTROL"
