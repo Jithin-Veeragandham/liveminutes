@@ -141,9 +141,14 @@ resource "google_compute_instance" "vm" {
   }
 
   metadata = {
-    enable-oslogin = "TRUE"
-    lm-host        = local.host
-    startup-script = file("${path.module}/../vm/startup.sh") # in metadata (not metadata_startup_script): updates without recreating the VM
+    enable-oslogin        = "TRUE"
+    lm-host               = local.host
+    lm-db-host            = google_sql_database_instance.db.private_ip_address
+    lm-region             = var.region
+    lm-max-launchers      = tostring(var.max_launchers)
+    lm-bots-per-launcher  = tostring(var.bots_per_launcher)
+    lm-transcripts-bucket = google_storage_bucket.transcripts.name
+    startup-script        = file("${path.module}/../vm/startup.sh") # in metadata (not metadata_startup_script): updates without recreating the VM
   }
 
   service_account {

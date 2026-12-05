@@ -1,16 +1,22 @@
 # Deployment (Google Cloud)
 
-LiveMinutes runs on one Google Cloud VM with the same Docker stack as a laptop: Attendee (bot, API, scheduler,
-Postgres, Redis) plus our bridge. Caddy serves HTTPS in front of it, and oauth2-proxy handles Google sign-in.
-Everything is in this folder, and the cloud resources are Terraform. Nothing deploys automatically: a person
-always starts a deploy, from a computer or from GitHub.
+LiveMinutes runs on Google Cloud as a **main VM** plus **autoscaled bot servers**:
+- **The main VM** runs the same Docker stack as a laptop (Attendee's API and scheduler, Redis, our bridge), with
+  Caddy for HTTPS and oauth2-proxy for Google sign-in in front.
+- **Attendee's database** is Cloud SQL.
+- **Meeting bots** (one Chrome browser each) run on bot servers that are added and removed with the number of
+  meetings.
+
+Everything is in this folder, and the cloud resources are Terraform. Nothing deploys automatically: a person always
+starts a deploy, from a computer or from GitHub.
 
 | | |
 |---|---|
-| **Site** | `https://<static-ip>.sslip.io` (`terraform output url`) |
+| **Site** | `https://liveminutes.duckdns.org` (`terraform output url`; without `domain` set, `https://<ip>.sslip.io`) |
 | **Organizer pages** (`/live`, Send bot, Share, End) | Google sign-in, only for the accounts in `allowed_emails` |
 | **Participant pages** (`/m/<meeting>`) | Public; protected by each meeting's access code, as on a laptop |
-| **Cost** | ~$31/month from the free-trial credit (e2-medium VM ~$24, disks ~$3, IP ~$3.6). Stopping the VM brings it to ~$7 |
+| **Cost** | ~$45/month base from the free-trial credit (main VM ~$24, Cloud SQL ~$10, disks ~$4, IP ~$3.6, registry and backups ~$1), plus ~$0.07/hour per bot server while one runs (only when 2+ meetings run at once) |
+| **Capacity** | 1 meeting on the main VM, plus 2 per bot server, up to 3 bot servers: 7 meetings at once (`max_launchers`, `bots_per_launcher`) |
 
 ## Contents
 
@@ -19,7 +25,8 @@ deploy/
   README.md            this file
   HANDOFF.md           one-time GitHub setup for the repo owner (variables, environments, approvers)
   terraform/           every cloud resource (Infrastructure as Code)
-    main.tf              APIs, static IP, firewall, VM, data disk + daily snapshots
+    main.tf              APIs, static IP, firewall, main VM, data disk + daily snapshots
+    scale.tf             Cloud SQL, Artifact Registry, transcript bucket, bot servers (instance group + template)
     secrets.tf           Secret Manager (API keys, OAuth client, generated secrets, allowed emails)
     github.tf            Workload Identity Federation: GitHub Actions deploy without any key
     monitoring.tf        uptime check, alerts (down, memory), notes-error metric, budget
@@ -28,7 +35,14 @@ deploy/
     startup.sh           every boot: data disk, Docker (logs to Cloud Logging), Ops Agent, watchdog, start the app
     up.sh                one deploy: install code, .env from Secret Manager, first-time Attendee setup, build, start
     watchdog.sh          every minute: restart the stack if /health fails 3 times in a row
-    compose.gcp.yaml     cloud additions to the laptop compose files: Caddy, oauth2-proxy, restart policies
+    scaler.py            the bot-server autoscaler (a service on the main VM)
+    launcher.sh          a bot server's boot script: Attendee image, settings, bot launcher, heartbeat
+    backup.sh            every hour: transcripts to Cloud Storage
+    attendee_settings.py Attendee's settings for Cloud SQL
+    compose.gcp.yaml     cloud additions to the laptop compose files: Caddy, oauth2-proxy, Cloud SQL, Redis,
+                         this VM's bot launcher, restart policies
+    oauth2-proxy/        the sign-in and sign-in error pages
+    pages/               the signed-out page
     Caddyfile            HTTPS + who can reach what
   gate/                the deploy gate
     gate.py, gate.json   checks the logged test metrics before a deploy (below)
@@ -40,6 +54,7 @@ deploy/
     status.sh            what runs: commit, engine, health, containers, memory, last deploys
     vm.sh                stop / start the VM
     ci_install.sh        test dependencies for GitHub Actions
+  tests/               the autoscaler's decisions (pytest)
 .github/workflows/
   deploy.yml           Deploy (manual)
   notes-engine.yml     Notes engine (manual)
@@ -56,16 +71,31 @@ deploy/
                        └─ everything else  ──▶ oauth2-proxy: signed in and allowed?
                                                  yes ─▶ bridge :8776 + X-LM-Organizer-Secret  (organizer)
                                                  no  ─▶ Google sign-in page
- bridge ◀─wss audio── Attendee worker (Chrome bot in the meeting) ── Attendee app / scheduler / Postgres / Redis
+ ┌───────────── main VM (e2-medium) ─────────────┐        ┌──── bot servers (0-3, autoscaled) ────┐
+ │ bridge ◀── wss audio / webhooks ──────────────┼────────┤ launcher → bot containers (Chrome)   │
+ │ Attendee app, scheduler, worker               │        │ 2 meetings each (e2-standard-2)      │
+ │ Redis (queue) ◀───────────────────────────────┼────────┤                                      │
+ │ launcher → 1 bot container                    │        └───────────────────────────────────────┘
+ │ scaler.py: adds / removes bot servers         │
+ └──────────────┬────────────────────────────────┘
+                ▼
+   Cloud SQL (Attendee's database)   Cloud Storage (transcripts, hourly)   Artifact Registry (bot image)
  bridge ──▶ Groq (speech to text), Gemini (live notes; free or paid key per meeting)
 ```
 
-- **One VM** (`e2-medium`: 2 vCPUs, 4 GB), Debian 12, in `us-central1-a`.
-  - **Memory:** the Chrome bot uses ~2 GB per meeting, and the rest of the stack ~0.8 GB.
-  - **Swap:** a 2 GB swap file absorbs peaks.
-- **Data disk** (`liveminutes-data`, 30 GB, at `/mnt/data`) holds everything worth keeping:
-  - Docker's images and volumes (Postgres, Redis), the app, the transcripts and the certificates.
-  - It survives a VM rebuild, Terraform refuses to delete it, and it's snapshotted daily (kept 7 days).
+- **Main VM** (`e2-medium`: 2 vCPUs, 4 GB), Debian 12, in `us-central1-a`.
+  - **Memory:** one meeting bot (~2 GB) plus the rest of the stack (~1 GB). A 2 GB swap file absorbs peaks.
+- **Where the data lives**, all kept when a VM is rebuilt:
+  - **Cloud SQL** (`liveminutes-db`, Postgres 15, private IP only): Attendee's database (bots, accounts, API
+    key). Daily backups, kept 7 days.
+  - **Data disk** (`liveminutes-data`, 30 GB, at `/mnt/data`): the transcripts and meeting folders, Redis, the
+    certificates and the app. Terraform refuses to delete it, and it's snapshotted daily (kept 7 days).
+  - **Cloud Storage** (`<project>-liveminutes-transcripts`): every meeting folder, copied every hour.
+    - **Deletions:** deleted meetings are deleted there too, with old copies gone after 7 days.
+    - **Never copied:** audio.
+- **Bot servers** (`liveminutes-launchers` instance group, Container-Optimized OS, `e2-standard-2`) hold nothing:
+  they can be removed at any time when idle. Each pulls the bot image from Artifact Registry, its settings from
+  Secret Manager, and runs Attendee's launcher. Each meeting's bot runs in its own container.
 - **Only ports 80 and 443 are open.** SSH goes through IAP (`gcloud compute ssh --tunnel-through-iap`) and needs
   a Google account with access to the project. Attendee's own pages never leave the VM.
 - **Organizer pages:** the bridge serves them only to requests that carry `X-LM-Organizer-Secret`.
@@ -74,8 +104,9 @@ deploy/
 - **Secrets** live in Secret Manager. `up.sh` writes them into the VM's `.env` on each deploy.
   - **API keys and the OAuth client** are added with `set_secret.sh`, so they never enter Terraform's state.
   - **Generated secrets** (cookie, organizer header) are made by Terraform.
-- **Code delivery:** the code reaches the VM as `git archive <commit>`, which contains only committed files, never
-  `.env` or local transcripts. The images are built on the VM, so there's no registry.
+- **Code delivery:** the code reaches the main VM as `git archive <commit>`, which contains only committed files,
+  never `.env` or local transcripts. Images are built on the main VM; the bot image is pushed to Artifact Registry
+  for the bot servers, only when it changed.
 
 ## First deploy (once)
 
@@ -192,6 +223,11 @@ These are the release decision rule of `RELEASE_PLAN.md`, section 2.
   - **Deploys and notes-engine switches:** `jsonPayload.message:"liveminutes-deploy"`, or syslog with
     `liveminutes-deploy` in the VM's journal.
   - **Watchdog restarts:** `liveminutes-watchdog`.
+  - **Autoscaler decisions:** `liveminutes-scaler`.
+  - **Bot servers:** resource **VM Instance** `liveminutes-launcher-*`. Their containers' output (the launcher and
+    each meeting's bot) and `liveminutes-launcher` (boot).
+  - **Transcript backups:** `liveminutes-backup`.
+  - **Database:** Cloud SQL's own logs, under resource **Cloud SQL Database** `liveminutes-db`.
 - **Metrics:** the Ops Agent reports the VM's CPU, memory and disk (**Monitoring → Dashboards → VM Instances**).
   `logging/user/liveminutes/notes_errors` counts live-notes errors such as Gemini rate limits.
 - **Alerts (email to `alert_email`):**
@@ -203,15 +239,41 @@ These are the release decision rule of `RELEASE_PLAN.md`, section 2.
   - **Hung stack:** the watchdog restarts it after 3 failed health checks.
   - **Host failure:** GCP restarts the VM, and `startup.sh` brings everything back.
 
-## Scaling (what this setup can and can't do)
+## Autoscaling
 
-- **One VM runs several meetings at once:** each meeting is one Chrome bot of ~2 GB. On `e2-medium` that means
-  about one meeting at a time with headroom, or two with swap.
-- **More meetings at once:** change `machine_type` (for example `e2-standard-4`, 16 GB, ~4–6 meetings, ~$100/month)
-  and run `setup.sh`. The VM restarts once, and the data disk stays.
-- **Automatic horizontal scaling** (adding VMs as meetings start) needs the state off the VM: Postgres in Cloud SQL,
-  Redis in Memorystore, transcripts in Cloud Storage. Then the bot workers can run in an autoscaled instance group.
-  That's ~$45+/month more than the free credit comfortably covers, so it's left for after the MVP.
+**What scales:** the meeting bots, the only heavy part (one Chrome browser, ~2 GB each). The main VM, the website
+and the bridge stay one instance each; they are light, and the bridge holds each meeting's live state.
+
+**How a meeting gets a bot:** Send bot puts the bot on a queue (`bot_launcher_vm` in Redis). Any launcher with a free
+slot takes it and starts the bot in its own container:
+- **The main VM:** 1 slot.
+- **Each bot server:** `bots_per_launcher` slots (2).
+
+**The scaler** (`deploy/vm/scaler.py`, a service on the main VM) checks every 20 seconds:
+- **Scale up:** when free slots < bots waiting + 1, it adds a bot server (up to `max_launchers`). So there's
+  always **one free slot ready**: a new meeting never waits for a server to boot. A server takes ~2–3 minutes to
+  be ready, and a server that's still booting already counts as free slots, so it never over-adds.
+- **Scale down:** a bot server that has run no bot for **10 minutes** is drained (its launcher stops taking bots),
+  then deleted 30 s later. This only happens if the remaining servers still leave a free slot.
+  - **Never mid-meeting:** a server with a meeting on it is never removed.
+  - **Late arrivals:** if a bot lands during the drain, the drain is undone.
+- **Broken server:** one that never reports within 15 minutes is deleted, and replaced if still needed.
+- **Every decision is logged:** `liveminutes-scaler` in Cloud Logging, or `status.sh`.
+
+**What it costs:** with no meetings, or only one, there are no bot servers (main VM only). Bot servers exist only
+while 2+ meetings run at once, at ~$0.07/hour each.
+
+**Settings** (`terraform.tfvars`, then `setup.sh` and a deploy):
+
+| Setting | Default | |
+|---|---|---|
+| `max_launchers` | 3 | the most bot servers at once (cost cap) |
+| `bots_per_launcher` | 2 | meetings per bot server |
+| `launcher_machine_type` | `e2-standard-2` | 2 vCPUs, 8 GB |
+| `db_tier` | `db-f1-micro` | Cloud SQL size; `db-g1-small` if Attendee's database gets busy |
+
+The decision rules are tested in `deploy/tests/test_scaler.py`: idle, scale-up, the limit, never removing a busy
+server, drain then delete, keeping the needed spare, undoing a drain, and replacing a broken server.
 
 ## Troubleshooting
 

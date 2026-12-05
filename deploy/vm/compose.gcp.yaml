@@ -1,15 +1,70 @@
 # The cloud additions to the laptop stack (dev.docker-compose.yaml + compose.local.yaml), used by deploy/vm/up.sh:
 #   docker compose --env-file <repo>/.env -f dev.docker-compose.yaml -f ../compose.local.yaml -f ../../deploy/vm/compose.gcp.yaml
-# Adds Caddy (HTTPS, the only open ports) and oauth2-proxy (Google sign-in for the organizer pages).
+#
+#  - Caddy (HTTPS, the only open ports) and oauth2-proxy (Google sign-in for the organizer pages)
+#  - Attendee on Cloud SQL (not the local Postgres container) and a password-protected Redis that the bot servers
+#    reach over the private network
+#  - bots run in their own containers, launched from the bot_launcher_vm queue: 1 on this VM (attendee-launcher-local),
+#    more on the autoscaled bot servers (deploy/vm/launcher.sh, scaler.py)
+#  - the bridge listens on the private network too, for bots on the bot servers (audio, webhooks)
 # Logs of every container go to Cloud Logging (Docker's gcplogs driver, set in startup.sh).
+# Values like ${DB_HOST} come from the repo's .env, which up.sh writes.
+
+x-attendee-cloud: &attendee-cloud
+  DJANGO_SETTINGS_MODULE: attendee.settings.liveminutes_cloud   # deploy/vm/attendee_settings.py
+  POSTGRES_HOST: ${DB_HOST}
+  POSTGRES_DB: attendee
+  POSTGRES_USER: attendee
+  POSTGRES_PASSWORD: ${DB_PASSWORD}
+  REDIS_URL: redis://:${REDIS_PASSWORD}@${CONTROL_HOST}:6379/5
+  LAUNCH_BOT_METHOD: docker-compose-multi-host
+
 services:
   attendee-app-local:
     ports: !reset []           # Attendee's own pages stay inside the VM
+    environment: *attendee-cloud
     restart: unless-stopped
-  attendee-worker-local:
+  attendee-worker-local:       # Attendee's background jobs (webhooks, ...); bots run in the launchers
+    environment: *attendee-cloud
     restart: unless-stopped
   attendee-scheduler-local:
+    environment: *attendee-cloud
     restart: unless-stopped
+
+  attendee-launcher-local:     # this VM's own bot slot: takes 1 bot at a time from the queue
+    image: attendee-attendee-worker-local:latest
+    network_mode: host         # like the bots it starts: they reach Redis and the bridge by the VM's internal name
+    user: root                 # it talks to Docker to start the bot containers
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/attendee
+    environment:
+      <<: *attendee-cloud
+      ENABLE_CHROME_SANDBOX: "false"
+      BOT_CONTAINER_IMAGE: attendee-attendee-worker-local:latest
+      BOT_HOST_CODE_PATH: ${ATTENDEE_DIR}
+      BOT_MAX_SIMULTANEOUS_BOTS: "1"
+      BOT_MEMORY_LIMIT: 2g
+      ENABLE_BOT_WEBSOCKET_PORT_SELECTION_BY_OS: "true"
+      SSL_CERT_FILE: /attendee/local-ca/ca-bundle.pem   # trusts the bridge's certificate (up.sh puts it there)
+    command: "celery -A attendee worker -Q bot_launcher_vm --concurrency 1 -n launcher@main -l INFO"
+    restart: unless-stopped
+
+  postgres:
+    profiles: ["local-db"]     # replaced by Cloud SQL; kept (stopped) with its data as a fallback copy
+
+  redis:
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    ports:
+      - "${INTERNAL_IP}:6379:6379"   # the bot servers; the private network only (no firewall rule from outside)
+    restart: unless-stopped
+
+  liveminutes-bridge:
+    environment:
+      - BRIDGE_HOST=${CONTROL_HOST}  # bots and webhooks reach the bridge by this name; its certificate includes it
+    ports:
+      - "${INTERNAL_IP}:8775:8775"   # audio from bots (wss)
+      - "${INTERNAL_IP}:8776:8776"   # webhooks
 
   caddy:
     image: caddy:2.10.2-alpine

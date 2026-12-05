@@ -224,7 +224,9 @@ def is_public(request):
         return False
     if any(h in request.headers for h in PROXY_HEADERS):
         return True
-    return _hostname(request.host) not in LOCAL_HOSTS
+    # settings.BRIDGE_HOST: the name bots and Attendee use to reach us (in the cloud, the VM's internal host name,
+    # only reachable inside the private network); on a laptop it's the container name, already in LOCAL_HOSTS.
+    return _hostname(request.host) not in LOCAL_HOSTS | {settings.BRIDGE_HOST.lower()}
 
 
 def client_ip(request):

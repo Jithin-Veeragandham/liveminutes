@@ -22,6 +22,8 @@ jobs:
       - name: Bridge tests
         working-directory: 1_ingestion
         run: python -m pytest -q --ignore=tests/e2e
+      - name: Autoscaler decisions
+        run: python -m pytest -q deploy/tests
 
   gate:
     runs-on: ubuntu-latest

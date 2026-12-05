@@ -60,3 +60,26 @@ variable "domain" {
   default     = ""
   description = "The site's host name, e.g. liveminutes.duckdns.org. Its DNS A record must point at the static IP (terraform output ip). Empty: <ip>.sslip.io."
 }
+
+variable "db_tier" {
+  type        = string
+  default     = "db-f1-micro"
+  description = "Cloud SQL machine (~$9/month). db-g1-small (~$26) if Attendee's database gets busy."
+}
+
+variable "launcher_machine_type" {
+  type        = string
+  default     = "e2-standard-2"
+  description = "Bot server: 2 vCPUs, 8 GB = up to bots_per_launcher meeting bots (~2 GB each). Billed only while it runs."
+}
+
+variable "bots_per_launcher" {
+  type    = number
+  default = 2
+}
+
+variable "max_launchers" {
+  type        = number
+  default     = 3
+  description = "The scaler never runs more bot servers than this (cost cap)."
+}
