@@ -54,6 +54,7 @@ POSTGRES_USER=attendee
 POSTGRES_PASSWORD=$(secret db-password)
 REDIS_URL=redis://:$(secret redis-password)@$CONTROL:6379/5
 ENABLE_CHROME_SANDBOX=false
+HOME=/home/app
 LAUNCH_BOT_METHOD=docker-compose-multi-host
 BOT_CONTAINER_IMAGE=$IMG
 BOT_HOST_CODE_PATH=$CODE

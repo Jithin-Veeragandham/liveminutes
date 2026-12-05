@@ -41,6 +41,7 @@ services:
     environment:
       <<: *attendee-cloud
       ENABLE_CHROME_SANDBOX: "false"
+      HOME: /home/app          # Attendee copies this environment into each bot, which runs as user app (not root)
       BOT_CONTAINER_IMAGE: attendee-attendee-worker-local:latest
       BOT_HOST_CODE_PATH: ${ATTENDEE_DIR}
       BOT_MAX_SIMULTANEOUS_BOTS: "1"
