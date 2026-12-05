@@ -486,9 +486,40 @@ def setup(app, bridge):
                   "started_ms": snap["session"]["started_ms"], "ended_ms": snap["session"]["ended_ms"],
                   "attendees": m.consented(),
                   "transcript": [{k: l[k] for k in ("id", "speaker", "start", "end", "text")} for l in snap["lines"]]}
-        rows = await guarded(editlog.get(m.sid).approve_minutes(lambda: state_of(m)[2], v.name, v.role,
-                                                                body.get("base_version"), record))
-        minutes_changed(m.sid)  # the knowledge base indexes approved minutes only (adapters.minutes_approved)
+        log_, get_state = editlog.get(m.sid), (lambda: state_of(m)[2])
+        required = m.consented()   # everyone who agreed to the recording approves the minutes
+        signed = lambda: [x["name"] for x in get_state()["minutes"]["signoffs"]]  # noqa: E731
+
+        if body.get("force"):      # the organizer approves for everyone, without waiting
+            if v.role != "organizer":
+                raise fail(403, "organizer_only", "Only the organizer can approve for everyone.")
+            done = signed()
+            approval = {"mode": "forced", "signed": done, "missing": [n for n in required if n not in done],
+                        "reason": " ".join(str(body.get("reason") or "").split())[:300]}
+            rows = await guarded(log_.approve_minutes(get_state, v.name, v.role, body.get("base_version"), record,
+                                                      approval))
+            log.warning("minutes %s approved for everyone by the organizer (%s, %s): not approved by %s; reason: %s",
+                        m.sid, v.name, access.signed_in_email(request) or "this computer",
+                        ", ".join(approval["missing"]) or "nobody", approval["reason"] or "none given")
+            minutes_changed(m.sid)  # the knowledge base indexes approved minutes only (adapters.minutes_approved)
+            return edited(m, v, rows)
+
+        if required and v.name not in required:
+            raise fail(403, "not_attendee", "Only the meeting's attendees approve the minutes. Pick your name in the "
+                                            "meeting, or (organizer) approve for everyone.")
+        withdraw = bool(body.get("withdraw"))
+        rows = await guarded(log_.sign_off(get_state, v.name, v.role, on=not withdraw))
+        minutes = get_state()["minutes"]
+        current = minutes["approved"] and not minutes["changed_since"]
+        if withdraw and current and minutes["approved"].get("mode") == "everyone":
+            rows = await guarded(log_.unapprove_minutes(get_state, v.name, v.role)) or rows   # no longer everyone
+            minutes_changed(m.sid)
+        elif not withdraw and not current:
+            done = signed()
+            if all(n in done for n in required) if required else done:
+                rows = await guarded(log_.approve_minutes(get_state, v.name, v.role, None, record,
+                                                          {"mode": "everyone", "signed": done}))
+                minutes_changed(m.sid)
         return edited(m, v, rows)
 
     async def presence(request):
@@ -586,10 +617,18 @@ def setup(app, bridge):
                         "approved": title["minutes"].get("approved"), "edits": len(editlog.get(d.name).entries)})
         return web.json_response(out)
 
+    def account(request):
+        """Who is signed in (cloud deployment only; on a laptop there is no account: None)."""
+        email = access.signed_in_email(request)
+        return {"email": email, "sign_out": "/oauth2/sign_out?rd=%2Fsigned-out"} if email else None
+
     async def ui_config(request):
         base = access.public_base_url()
+        job = bridge.notes
         return web.json_response({"public_base_url": base, "fallback": settings.LIVE_VIEW_URL,
-                                  "view_access_days": settings.VIEW_ACCESS_DAYS})
+                                  "view_access_days": settings.VIEW_ACCESS_DAYS,
+                                  "notes_engine": job.engine, "gemini_keys": job.gemini_keys(),
+                                  "gemini_key_default": job.default_key(), "account": account(request)})
 
     async def public_url(request):
         """Set or clear the participants' address. {"url": "", "only_if": <address>} clears it only if it is
@@ -605,6 +644,36 @@ def setup(app, bridge):
         for sid in list(sessions):
             hub.touch(sid)  # open organizer pages update their sharing warning
         return web.json_response({"public_base_url": url, "changed": True})
+
+    async def end_meeting(request):
+        """The organizer's End button: the bot leaves the call. Attendee then reports the meeting ended, and the
+        bridge finishes it as usual (last notes update, transcript and minutes kept)."""
+        m = meeting(request)
+        organizer(request, m)
+        organizer_write(request)
+        s = sessions.get(m.sid)
+        if s is None or not m.live or m.demo:
+            raise fail(410, "ended", "This meeting isn't running.")
+        status = await bridge.attendee(s, "leave")
+        if not (isinstance(status, int) and 200 <= status < 300):
+            raise fail(502, "attendee", f"Attendee didn't let the bot leave (HTTP {status}). Try again.")
+        log.info("%s: ended by the organizer", m.sid)
+        hub.touch(m.sid)
+        return web.json_response({"ended": True})
+
+    async def notes_engine(request):
+        """GET: which engine writes the live notes. POST {"engine": "llm" | "baseline"}: switch it for every
+        meeting from its next update, no restart (the rollback: deploy/gcp/notes_engine.sh)."""
+        job = bridge.notes
+        if request.method == "POST":
+            organizer_write(request)
+            body = await body_of(request, 200)
+            try:
+                job.set_engine(str(body.get("engine") or ""))
+            except (ValueError, RuntimeError) as e:
+                raise fail(400, "invalid", str(e)) from None
+            log.info("live notes engine: %s (%s)", job.engine, job.model if job.enabled else job.reason)
+        return web.json_response(job.status())
 
     # ---------- pages ----------
     async def participant_page(request):
@@ -706,7 +775,10 @@ def setup(app, bridge):
     r.add_post("/m/{sid}/api/forget-name", forget_name)
     r.add_get("/live/{sid}/api/editlog", editlog_all)
     r.add_post("/live/{sid}/api/rotate-code", rotate_code)
+    r.add_post("/live/{sid}/api/end", end_meeting)
     r.add_post("/live/api/demo", start_demo)
     r.add_get("/live/api/meetings", meetings)
     r.add_get("/live/api/ui-config", ui_config)
     r.add_post("/live/api/public-url", public_url)
+    r.add_get("/live/api/notes-engine", notes_engine)
+    r.add_post("/live/api/notes-engine", notes_engine)

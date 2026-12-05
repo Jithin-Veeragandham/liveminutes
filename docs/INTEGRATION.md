@@ -38,7 +38,8 @@ It assumes no other context. The JSON shapes are also in [UI_CONTRACT.md](UI_CON
    │      summary items ............ adapters.summary_source(meeting)        ← JITHIN (LLM)
    │      action items ............. adapters.actions_source(meeting)        ← JITHIN (LLM)
    │      people's edits ........... ui/editlog.py  sessions/<meeting>/edits.jsonl, replayed ON TOP
-   │    "Approve minutes" ......... approved record stored in the edit log
+   │    "Approve minutes" ......... each attendee approves; once all have (or the organizer approves
+   │                                 for everyone), the approved record is stored in the edit log
    │                                 → adapters.minutes_approved(meeting_id, record) ← ASHMIT (index it)
    │    Ask panel ................. adapters.ask_source(question, meeting)  ← ASHMIT (answer from the index)
    │    adapters.background(bridge): optional loop started with the bridge   ← JITHIN (run the LLM here)
@@ -66,7 +67,7 @@ Key facts:
 | `actions_source(meeting)` | **sync only** | same as above | same | **No** |
 | `ask_source(question, meeting)` | sync (run in a thread) **or** `async def` | once per question in the Ask panel | per question | Yes (an LLM call is fine) |
 | `ask_info()` | sync | every snapshot | many times a second | No (return constants) |
-| `minutes_approved(meeting_id, record)` | sync (thread) or async | after "Approve minutes" (also "Approve again") | per approval | Yes; it runs in the background and never delays the page |
+| `minutes_approved(meeting_id, record)` | sync (thread) or async | when the minutes become approved: the last attendee approves, or the organizer approves for everyone | per approval | Yes; it runs in the background and never delays the page |
 | `minutes_unapproved(meeting_id)` | sync (thread) or async | after an approval is undone, and when the meeting is deleted (someone said no) | rare | Yes |
 | `background(bridge)` (optional) | **`async def`** | once, when the bridge starts; cancelled when it stops | runs forever | It's your loop |
 
@@ -250,7 +251,7 @@ People edit, approve and delete summary items and action items in the UI. A late
    - **The freeze:** the first edit-log line for a generated item stores `"base"`, the whole item as generated at that moment. When the page is built, that item is rebuilt from `base` plus the log, and **whatever `summary_source`/`actions_source` now returns for that id is ignored**, every field of it.
    - **Dropped items:** if your adapter stops returning an item someone edited, the item still shows, as the person left it.
    - **What the LLM still controls:** items nobody touched follow your adapter (that's how the live summary updates). People's own added items exist only in the log.
-4. **Approved minutes are frozen too.** "Approve minutes" stores the whole approved record in its log line:
+4. **Approved minutes are frozen too.** The approval stores the whole approved record in its log line:
    - **While the approval stands,** untouched generated items are shown as they were approved, not as your adapter returns them now.
    - **"Changed since":** if anything differs afterwards (a person's edit, or a new item your adapter adds), the minutes show "changed after approval" until someone approves again.
    - **Undoing the approval** returns untouched items to following the adapter.
@@ -259,12 +260,20 @@ Tests for all of this: `test_an_llm_rerun_never_overwrites_what_a_person_edited_
 
 ## 4. Approved records only (for the knowledge base)
 
+**Who approves.** Every attendee (everyone who agreed to the recording) approves the minutes, each with
+**Approve minutes**. Each approval is a `signoff` line in the edit log, and counts only while nothing was edited
+after it: change the minutes and people approve again. When the last attendee approves, the minutes are approved
+(`"mode": "everyone"`). An attendee who withdraws their approval takes that back. The **organizer** can also
+**Approve for everyone** without waiting, with an optional reason (`"mode": "forced"`): the edit log, the
+`record`, the export and the bridge's log (Cloud Logging, in the cloud) all keep that it was forced, by whom, who
+hadn't approved, and why.
+
 The knowledge base must index **only approved minutes**, never live drafts or Demo meetings. The UI fires these hooks from [`1_ingestion/ui/routes.py`](../1_ingestion/ui/routes.py) (`minutes_changed`, `fire_hook`) and [`ui/__init__.py`](../1_ingestion/ui/__init__.py) (`meeting_deleted`):
 
 | Event | Hook called | Notes |
 |---|---|---|
-| Someone presses **Approve minutes** (or **Approve again** after changes) | `minutes_approved(meeting_id, record)` | Upsert: replace any earlier version of that meeting |
-| The approval is undone (Undo in the toast or history) | `minutes_unapproved(meeting_id)`, or `minutes_approved` again if an earlier approval is back in effect | |
+| The last attendee approves (also again after changes), or the organizer approves for everyone | `minutes_approved(meeting_id, record)` | Upsert: replace any earlier version of that meeting |
+| The approval is undone (Undo in the toast or history), or an attendee withdraws theirs from an "everyone" approval | `minutes_unapproved(meeting_id)`, or `minutes_approved` again if an earlier approval is back in effect | |
 | Someone says **no** in the meeting: the bot leaves and the session folder is wiped | `minutes_unapproved(meeting_id)` | Remove everything about the meeting (privacy) |
 
 How the hooks run:
@@ -287,6 +296,7 @@ How the hooks run:
   "attendees": ["Maya Chen", "Daniel Okafor", "Priya Raman", "Leo Martins"],
   "approved_by": "Maya Chen",
   "approved_ms": 1795043614948,
+  "approval": {"mode": "everyone", "signed": ["Daniel Okafor", "Priya Raman", "Leo Martins", "Maya Chen"]},
   "minutes_version": 2,
   "summary": [
     {"id": "s1", "text": "Beta 2.0 is with about 400 testers since Thursday ...", "type": "point", "status": "draft",
@@ -306,7 +316,11 @@ How the hooks run:
 
 - **What's in the lists:** `summary` and `actions` are exactly what people approved, with their edits applied and deleted items left out. Decisions are `summary` items with `"type": "decision"`.
 - **`sample`:** true if the summary or action items were sample data (no summarizer connected), not real output. Skip those, and skip `demo: true`.
+- **`approval`:** how it was approved. `"mode": "everyone"` (every attendee; `approved_by` is the last one), or
+  `"forced"`: the organizer approved for everyone, with `"signed"` (who had approved), `"missing"` (who hadn't) and
+  `"reason"`. Records from before per-attendee approval have `"mode": "single"`.
 - **Storage:** the record lives in the approval's line of `sessions/<meeting_id>/edits.jsonl` (field `"record"`).
+  In the cloud, `sessions/` is on the VM's data disk, so approvals survive deploys, restarts and the nightly sleep.
 
 ## 5. Contract tests
 
@@ -385,6 +399,6 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/accounts/login/  
 1. **Demo:** on http://localhost:8776/live press **Start demo meeting**. Its summary and action items still show the **Demo** label and the scripted items.
 2. **Real meeting:** send the bot to a real meeting with 2 people. After a minute of talk the summary and action items appear **without** a "Sample data" label, with source chips that jump to the transcript.
 3. **Edit protection:** edit one summary item and approve one action item, then wait for the next LLM run. Both stay as people left them; untouched items keep updating.
-4. **Approval:** press **Approve minutes**. The knowledge base receives the record (check its index), and the Ask panel no longer says "Preview · sample data". A question about the meeting cites it.
+4. **Approval:** press **Approve minutes** as every attendee (or **Approve for everyone** as the organizer). The knowledge base receives the record (check its index), and the Ask panel no longer says "Preview · sample data". A question about the meeting cites it.
 5. **Undo:** undo the approval. The knowledge base drops the meeting.
 6. **Deletion:** in a throwaway meeting, someone types **no**. The bot leaves, the meeting is gone from the UI, and from the knowledge base.

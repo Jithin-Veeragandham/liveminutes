@@ -6,7 +6,8 @@
                            something changes after version V, a long poll, so new lines show at once)
   /live/<bot_id>/logs      JSON the Send bot tab polls: Attendee's record of the bot + bridge activity + Groq uploads
   /live/api/sessions       JSON list of session folders, newest first
-  /live/api/send           POST {"link", "name"}: create an Attendee bot for that meeting (like send_bot.sh)
+  /live/api/send           POST {"link", "name", "gemini_key"}: create an Attendee bot for that meeting (like
+                           send_bot.sh); gemini_key "free" / "paid" picks the key its live notes use
 """
 
 import json
@@ -241,11 +242,13 @@ def allowed_to_send(request):
     """Only the live view itself may create bots. A web page on another site could otherwise make
     your browser POST here and send a bot with your Attendee key. The Host check also stops DNS
     rebinding; the JSON-only rule makes cross-site browsers ask first (and we never say yes)."""
+    from ui import access   # the cloud deployment: a signed-in organizer through the login proxy, any host name
     allowed = {"localhost", "127.0.0.1", "[::1]", urlsplit(settings.LIVE_VIEW_URL).hostname}
     host = request.host or ""
     hostname = host.rsplit(":", 1)[0] if not host.startswith("[") else host.split("]")[0] + "]"
     origin = request.headers.get("Origin")
-    return (hostname in allowed and request.content_type == "application/json"
+    return ((hostname in allowed or access.is_signed_in_organizer(request))
+            and request.content_type == "application/json"
             and (origin is None or urlsplit(origin).netloc == host))
 
 
@@ -282,13 +285,27 @@ def add_routes(app, bridge):
             return web.json_response({"error": "ATTENDEE_API_KEY is missing in the repo's .env "
                                                "(./make_account.sh <email> creates one)."}, status=500)
         name = bot_name(body.get("name"))
+        keys = bridge.notes.gemini_keys()
+        gemini_key = body.get("gemini_key") or bridge.notes.default_key()
+        if keys and gemini_key not in keys:
+            return web.json_response({"error": f"No {gemini_key} Gemini key is set up on this server."}, status=400)
         status, out = await bridge.attendee_request("POST", "bots", bot_payload(link, name, settings.BRIDGE_HOST))
         if status != 201 or not isinstance(out, dict) or not out.get("id"):
             why = "is not reachable" if status == 0 else f"answered HTTP {status}"
             if status in (401, 403):
                 why += ": ATTENDEE_API_KEY in .env is wrong or stale (run ./make_account.sh again)"
             return web.json_response({"error": f"Attendee {why}.", "detail": out}, status=502)
-        return web.json_response({"bot_id": out["id"], "state": out.get("state"), "name": name, "link": link})
+        if BOT_ID.match(out["id"]):   # the meeting's live notes use this key (notes.LiveNotes.key_of)
+            folder = settings.SESSIONS_DIR / out["id"]
+            folder.mkdir(parents=True, exist_ok=True)
+            meta_path = folder / "meta.json"
+            try:
+                meta = json.loads(meta_path.read_text())
+            except (OSError, ValueError):
+                meta = {}
+            meta_path.write_text(json.dumps({**meta, "gemini_key": gemini_key}))
+        return web.json_response({"bot_id": out["id"], "state": out.get("state"), "name": name, "link": link,
+                                  "gemini_key": gemini_key})
 
     async def data(request):
         """With ?v=<version from the last answer>, this is a long poll: it answers as soon as

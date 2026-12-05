@@ -751,6 +751,20 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1
 .link-btn { border: 0; background: none; padding: 0; color: var(--accent-text); font-size: inherit; font-weight: var(--fw-medium); }
 .link-btn:hover { text-decoration: underline; text-underline-offset: 2px; }
 
+/* ================= sign-in pages (cloud deployment: deploy/vm/oauth2-proxy/, deploy/vm/pages/) ================= */
+.btn--google { width: 100%; --btn-h: 44px; font-size: var(--fs-base); gap: 10px; }
+.btn--google svg { width: 18px; height: 18px; }
+.signin-actions { margin: var(--s-6) 0 var(--s-4); display: flex; flex-direction: column; gap: var(--s-2); }
+.signin-actions form { display: contents; }
+.signin-features { list-style: none; padding: 0; margin: var(--s-5) 0 0; display: grid; gap: 8px; }
+.signin-features li { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-sm); color: var(--text-2); }
+.signin-features svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--accent-text); }
+.signin-divider { border: 0; border-top: 1px solid var(--divider); margin: var(--s-5) 0 var(--s-4); }
+.state-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; margin-bottom: var(--s-4); }
+.state-icon svg { width: 20px; height: 20px; }
+.state-icon--danger { background: var(--danger-soft); color: var(--danger); }
+.state-icon--ok { background: var(--success-soft); color: var(--success); }
+
 .home { min-height: 100dvh; }
 .home-main { width: min(1080px, 100%); margin: 0 auto; padding: var(--s-8) var(--s-6) var(--s-16); }
 .home-hero { display: flex; align-items: flex-end; gap: var(--s-4); flex-wrap: wrap; margin-bottom: var(--s-6); }

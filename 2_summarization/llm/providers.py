@@ -86,10 +86,10 @@ class GeminiProvider:
     RETRY = {429, 500, 502, 503, 504}   # rate limit / server busy: wait and try again
     TRIES = 6                           # waits 10, 20, ... 60 s between tries: rides out ~2.5 min of "overloaded"
 
-    def __init__(self, model, effort=None, fallbacks=None, timeout=180):
+    def __init__(self, model, effort=None, fallbacks=None, timeout=180, key=None):
         load_env()
         self.model, self.timeout = model, timeout
-        self.key = os.environ.get("GEMINI_API_KEY")
+        self.key = key or os.environ.get("GEMINI_API_KEY")   # key: e.g. the paid key, chosen per meeting by the bridge
         if not self.key:
             raise SystemExit("No Gemini API key found: add GEMINI_API_KEY=... to the repo's .env "
                              "(https://aistudio.google.com/apikey)")
@@ -151,4 +151,5 @@ PROVIDERS = {"anthropic": AnthropicProvider, "gemini": GeminiProvider}
 def make_provider(cfg):
     if cfg["provider"] not in PROVIDERS:
         raise SystemExit(f"unknown LLM provider {cfg['provider']!r}; known: {sorted(PROVIDERS)}")
-    return PROVIDERS[cfg["provider"]](cfg["model"], effort=cfg.get("effort"), fallbacks=cfg.get("fallbacks"))
+    extra = {"key": cfg["api_key"]} if cfg.get("api_key") else {}   # only the Gemini provider takes one
+    return PROVIDERS[cfg["provider"]](cfg["model"], effort=cfg.get("effort"), fallbacks=cfg.get("fallbacks"), **extra)

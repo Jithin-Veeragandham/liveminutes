@@ -61,29 +61,50 @@ def per_meeting(name, mode, pred, ds):
     return ({m: {k: st.mean(x[k] for x in v) for k in ("rouge1", "bertscore_f1")} for m, v in out.items()}, groups), len(recs)
 
 
-def cell(pm, ms):
-    return f"{st.mean(pm[m]['rouge1'] for m in ms):.3f} / {st.mean(pm[m]['bertscore_f1'] for m in ms):.3f}" if ms else "–"
+def mean_of(pm, ms):
+    """{"rouge1", "bertscore_f1", "n"} over these meetings, or None."""
+    if not ms:
+        return None
+    return {k: st.mean(pm[m][k] for m in ms) for k in ("rouge1", "bertscore_f1")} | {"n": len(ms)}
 
 
-print("| Model | Mode | Seeds | AMI R-1 / BERT | Synthetic R-1 / BERT | Time | People | Intent | F1 | F2 | F3 | AMI all-male | AMI all-female | AMI mixed |")
-print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
-for name, mode, pred in MODELS:
-    (a, n_a), (s, n_s) = per_meeting(name, mode, pred, "ami"), per_meeting(name, mode, pred, "synthetic")
-    row = [name, mode, str(max(n_a, n_s))]
-    row.append(cell(a[0], list(a[0])) if a else "–")
-    row.append(cell(s[0], list(s[0])) if s else "–")
-    if s:
-        pm, g = s
-        for grp, tags in GROUPS.items():
-            row.append(cell(pm, [m for m in pm if {t.split("_", 1)[1] for t in g[m]["scenario"]} & tags]))
-        for f in ("F1", "F2", "F3"):
-            row.append(cell(pm, [m for m in pm if g[m]["feature"] == f]))
-    else:
-        row += ["–"] * 6
-    if a:
-        pm, g = a
-        for gm in ("all_male", "all_female", "mixed"):
-            row.append(cell(pm, [m for m in pm if g[m].get("gender_mix") == gm]))
-    else:
-        row += ["–"] * 3
-    print("| " + " | ".join(row) + " |")
+def scores():
+    """Every model row: {"name", "mode", "seeds", "ami", "synthetic", "Time", "People", "Intent", "F1", "F2", "F3",
+    "all_male", "all_female", "mixed"}, each cell {"rouge1", "bertscore_f1", "n"} or None. Also used by the deploy
+    gate (deploy/gate/gate.py)."""
+    out = []
+    for name, mode, pred in MODELS:
+        (a, n_a), (s, n_s) = per_meeting(name, mode, pred, "ami"), per_meeting(name, mode, pred, "synthetic")
+        row = {"name": name, "mode": mode, "seeds": max(n_a, n_s),
+               "ami": mean_of(a[0], list(a[0])) if a else None,
+               "synthetic": mean_of(s[0], list(s[0])) if s else None}
+        if s:
+            pm, g = s
+            for grp, tags in GROUPS.items():
+                row[grp] = mean_of(pm, [m for m in pm if {t.split("_", 1)[1] for t in g[m]["scenario"]} & tags])
+            for f in ("F1", "F2", "F3"):
+                row[f] = mean_of(pm, [m for m in pm if g[m]["feature"] == f])
+        if a:
+            pm, g = a
+            for gm in ("all_male", "all_female", "mixed"):
+                row[gm] = mean_of(pm, [m for m in pm if g[m].get("gender_mix") == gm])
+        out.append(row)
+    return out
+
+
+COLUMNS = ["ami", "synthetic", "Time", "People", "Intent", "F1", "F2", "F3", "all_male", "all_female", "mixed"]
+
+
+def cell(c):
+    return f"{c['rouge1']:.3f} / {c['bertscore_f1']:.3f}" if c else "–"
+
+
+def main():
+    print("| Model | Mode | Seeds | AMI R-1 / BERT | Synthetic R-1 / BERT | Time | People | Intent | F1 | F2 | F3 | AMI all-male | AMI all-female | AMI mixed |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for row in scores():
+        print("| " + " | ".join([row["name"], row["mode"], str(row["seeds"])] + [cell(row.get(c)) for c in COLUMNS]) + " |")
+
+
+if __name__ == "__main__":
+    main()

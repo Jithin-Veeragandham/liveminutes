@@ -7,7 +7,7 @@ import { icon } from "../icons.js";
 import { avatar, nameEl, empty, toast, menu, dialog, drawer, confirmDialog, tooltip, iconButton, skeletonLines } from "../ui.js";
 import { notesStatus } from "./notes.js";
 
-const FIELD_LABELS = { text: "Text", owner: "Owner", due: "Due", status: "Status", deleted: "Deleted", title: "Title", approved: "Minutes approval" };
+const FIELD_LABELS = { text: "Text", owner: "Owner", due: "Due", status: "Status", deleted: "Deleted", title: "Title", approved: "Minutes approval", signoff: "Their approval" };
 const STATUS_LABEL = { pending: "Pending", approved: "Approved", done: "Done", draft: "Draft" };
 const KIND_LABEL = { summary: "Summary item", action: "Action item", meeting: "Meeting title", minutes: "Minutes" };
 
@@ -16,7 +16,8 @@ export function fieldValue(field, v) {
   if (field === "status") return STATUS_LABEL[v] || v;
   if (field === "due") return dueLabel(v).text;
   if (field === "deleted") return v ? "deleted" : "restored";
-  if (field === "approved") return v && v.by ? `approved by ${displayName(v.by)}` : "not approved";
+  if (field === "approved") return v && v.by ? (v.mode === "forced" ? `approved for everyone by ${displayName(v.by)}${v.missing && v.missing.length ? ` (not approved by ${v.missing.map(displayName).join(", ")})` : ""}${v.reason ? `: "${v.reason}"` : ""}` : v.mode === "everyone" ? "approved by every attendee" : `approved by ${displayName(v.by)}`) : "not approved";
+  if (field === "signoff") return v ? "approved" : "not approved";
   if (field === "owner") return displayName(v);
   return String(v);
 }
@@ -38,7 +39,8 @@ export function opVerb(c) {
   if (c.op === "create") return "added this";
   if (c.op === "delete") return "deleted this";
   if (c.op === "undo") return "undid a change";
-  if (c.op === "approve") return c.kind === "minutes" ? "approved the minutes" : "approved this";
+  if (c.op === "signoff") return c.fields.some((f) => f.after) ? "approved the minutes" : "withdrew their approval of the minutes";
+  if (c.op === "approve") return c.kind === "minutes" ? (c.fields.some((f) => f.after && f.after.mode === "forced") ? "approved the minutes for everyone" : c.fields.some((f) => f.after && f.after.mode === "everyone") ? "completed the approval: every attendee approved" : "approved the minutes") : "approved this";
   return "edited this";
 }
 
@@ -467,37 +469,85 @@ export function itemsView(ctx) {
     const m = ctx.snap.session.minutes || {};
     clear(minutesBar);
     const approved = m.approved;
+    const current = approved && !m.changed_since;
+    const required = ctx.consented();
+    const signed = (m.signoffs || []).map((x) => x.name);
+    const me = ctx.myName();
+    const mine = signed.includes(me);
+    const canSign = ctx.canEdit() && (!required.length || required.includes(me));
+    const waiting = required.filter((n) => !signed.includes(n));
+    let sub;
+    if (!approved) sub = required.length ? `Draft · ${signed.length} of ${required.length} approved` : `Draft · ${ctx.snap.log.changes} edit${ctx.snap.log.changes === 1 ? "" : "s"} so far`;
+    else if (approved.mode === "everyone") sub = `By everyone · ${clock(approved.ms)}`;
+    else if (approved.mode === "forced") sub = `For everyone, by ${displayName(approved.by)} · ${clock(approved.ms)}${approved.missing && approved.missing.length ? ` · ${approved.missing.length} hadn't approved` : ""}`;
+    else sub = `By ${displayName(approved.by)} · ${clock(approved.ms)}`;
+    if (m.changed_since) sub += " · edited since";
+    const who = [signed.length ? `Approved: ${signed.map(displayName).join(", ")}` : null, waiting.length ? `Waiting for: ${waiting.map(displayName).join(", ")}` : null].filter(Boolean).join("\n");
     minutesBar.classList.toggle("is-approved", !!approved);
     append(minutesBar, [
       h("div", { class: "mb-icon" }, icon(approved ? "badge-check" : "scroll-text", { size: 16 })),
       h("div", { class: "grow" },
         h("h2", { text: approved ? "Minutes approved" : "Meeting minutes" }),
-        h("div", { class: "mb-sub ellipsis" }, approved
-          ? `By ${displayName(approved.by)} · ${clock(approved.ms)}${m.changed_since ? " · edited since" : ""}`
-          : `Draft · ${ctx.snap.log.changes} edit${ctx.snap.log.changes === 1 ? "" : "s"} so far`)),
+        h("div", { class: "mb-sub ellipsis", attrs: { title: who || null } }, sub)),
       approved && m.changed_since ? h("span", { class: "chip chip--warning hide-phone", text: "Changed after approval" }) : null,
       h("button", { class: "btn btn--sm hide-tablet", type: "button", on: { click: () => ctx.emit("export") } }, icon("download", { size: 14 }), "Export"),
-      ctx.canEdit() && (!approved || m.changed_since) ? h("button", { class: "btn btn--primary btn--sm", type: "button", on: { click: approveMinutes } }, icon("badge-check", { size: 14 }), approved ? "Approve again" : "Approve minutes") : null]);
+      ctx.isOrg && !current ? h("button", { class: "btn btn--sm", type: "button", on: { click: approveForEveryone } }, icon("users", { size: 14 }), "Approve for everyone") : null,
+      canSign && mine ? h("button", { class: "btn btn--sm", type: "button", on: { click: () => signOff(true) } }, icon("undo-2", { size: 14 }), "Withdraw my approval") : null,
+      (canSign || !ctx.canEdit()) && !mine && !current ? h("button", { class: "btn btn--primary btn--sm", type: "button", on: { click: () => signOff(false) } }, icon("badge-check", { size: 14 }), "Approve minutes") : null]);
   }
 
-  async function approveMinutes() {
+  async function signOff(withdraw) {
     if (!ctx.canEdit()) { ctx.emit("need-name"); return; }
-    const ok = await confirmDialog({
-      title: "Approve the minutes?", iconName: "badge-check",
-      description: `They'll be marked approved by ${displayName(ctx.myName())} at ${clock(ctx.now())}. People can still edit afterwards; the minutes then show "edited since".`,
-      confirm: "Approve minutes",
-    });
-    if (!ok) return;
+    if (!withdraw) {
+      const ok = await confirmDialog({
+        title: "Approve the minutes?", iconName: "badge-check",
+        description: `You approve them as they are now, as ${displayName(ctx.myName())}. They're approved once every attendee has approved. If someone edits them afterwards, you'll be asked to approve again.`,
+        confirm: "Approve",
+      });
+      if (!ok) return;
+    }
     try {
-      const m = ctx.snap.session.minutes;
-      const r = await ctx.api.post("/approve", { base_version: m.version });
+      const r = await ctx.api.post("/approve", { withdraw });
       ctx.snap.session.minutes = r.minutes;
       renderMinutes();
-      toast("Minutes approved", { kind: "success", action: { label: "Undo", run: () => undo({ id: "minutes", kind: "minutes" }, r.change) } });
+      const m = r.minutes;
+      toast(withdraw ? "Your approval was withdrawn" : m.approved && !m.changed_since ? "Everyone approved: the minutes are approved" : "Approved. Waiting for the others.", { kind: withdraw ? "info" : "success" });
+    } catch (err) {
+      toast(err.message, { kind: "error" });
+    }
+  }
+
+  async function approveForEveryone() {
+    const m = ctx.snap.session.minutes || {};
+    const signed = (m.signoffs || []).map((x) => x.name);
+    const waiting = ctx.consented().filter((n) => !signed.includes(n));
+    const reason = h("textarea", { class: "input", attrs: { rows: "2", maxlength: "300", placeholder: "Reason (optional), e.g. Ana left early and agreed by email", "aria-label": "Reason" } });
+    const ok = await new Promise((resolve) => dialog({
+      title: "Approve for everyone?", iconName: "users", size: "sm",
+      description: waiting.length
+        ? `${waiting.map(displayName).join(", ")} ${waiting.length === 1 ? "hasn't" : "haven't"} approved yet. The minutes will be approved anyway, and the history will show that you did it, who hadn't approved, and your reason.`
+        : "The minutes will be approved now. The history will show that you approved them for everyone.",
+      body: reason, onClose: (v) => resolve(v === true),
+      actions: [{ label: "Cancel", value: false }, { label: "Approve for everyone", primary: true, value: true }],
+    }));
+    if (!ok) return;
+    try {
+      const r = await ctx.api.post("/approve", { force: true, reason: reason.value, base_version: m.version });
+      ctx.snap.session.minutes = r.minutes;
+      renderMinutes();
+      toast("Minutes approved for everyone", { kind: "success", action: { label: "Undo", run: () => undo({ id: "minutes", kind: "minutes" }, r.change) } });
     } catch (err) {
       toast(err.status === 409 ? "Someone approved or changed the minutes just now. Try again." : err.message, { kind: "error" });
     }
   }
+
+  function approveMinutes() {
+    const m = (ctx.snap && ctx.snap.session.minutes) || {};
+    const mine = (m.signoffs || []).some((x) => x.name === ctx.myName());
+    if (ctx.isOrg && !ctx.consented().includes(ctx.myName())) return approveForEveryone();
+    return signOff(mine);
+  }
+
 
   // ---------- keyboard helpers ----------
   function move(panel, dir) {

@@ -11,6 +11,7 @@ import { transcriptView } from "./meeting/transcript.js";
 import { itemsView } from "./meeting/items.js";
 import { askView, peopleView, editLogView, activityView, consentText } from "./meeting/rail.js";
 import { shareDialog, copyLink, copyCode, exportMarkdown, printMinutes } from "./meeting/share.js";
+import { loadAccount, accountItems } from "./account.js";
 
 const cfg = JSON.parse(document.getElementById("lm-config").textContent);
 const root = document.getElementById("root");
@@ -86,6 +87,21 @@ function start(ctx) {
   const conn = h("span", { class: "conn row", hidden: true, attrs: { role: "status" } });
   const avatars = h("div", { class: "avatars hide-narrow", attrs: { role: "group", "aria-label": "People in the meeting" } });
   const shareBtn = h("button", { class: "btn btn--sm", type: "button", attrs: { "aria-label": "Share" }, on: { click: () => ctx.snap && shareDialog(ctx) } }, icon("share-2", { size: 14 }), h("span", { class: "hide-phone", text: "Share" }));
+  // Organizer only: the bot leaves the call and the meeting ends as usual (last notes update, minutes kept).
+  const endBtn = h("button", { class: "btn btn--sm btn--danger", type: "button", hidden: true, attrs: { "aria-label": "End meeting" }, on: { click: () => endMeeting() } },
+    icon("log-out", { size: 14 }), h("span", { class: "hide-phone", text: "End" }));
+  function endMeeting() {
+    dialog({ title: "End the meeting?", iconName: "log-out", iconKind: "danger",
+      description: "The bot leaves the call and stops transcribing. The transcript, notes and minutes are kept, and participants can still open them.",
+      actions: [{ label: "Cancel", autofocus: true }, { label: "End meeting", danger: true, icon: "log-out", run: async (close) => {
+        try {
+          await ctx.api.post("/end", {});
+          close();
+          endBtn.hidden = true;
+          toast("Ending the meeting: the bot is leaving the call.", { kind: "success" });
+        } catch (err) { close(); toast(err.message, { kind: "error" }); }
+      } }] });
+  }
   const cmdBtn = h("button", { class: "btn btn--sm hide-narrow", type: "button", on: { click: () => openPalette() } },
     icon("search", { size: 14 }), h("span", { class: "sr-only", text: "Commands " }), h("span", { class: "kbd", text: `${modKey}K` }));
   tooltip(cmdBtn, `Commands (${modKey}K)`);
@@ -98,7 +114,7 @@ function start(ctx) {
     h("div", { class: "title-block" }, platformEl, h("div", { class: "title-stack" }, h("div", { class: "row", style: { gap: "6px", minWidth: "0" } }, titleEl, demoChip), subEl, phoneSub)),
     h("div", { class: "header-status hide-phone" }, livePill, stateChip, elapsed),
     conn,
-    h("div", { class: "header-end" }, avatars, shareBtn, cmdBtn, themeBtn, meBtn));
+    h("div", { class: "header-end" }, avatars, endBtn, shareBtn, cmdBtn, themeBtn, meBtn));
 
   const banners = h("div");
   const colA = h("div", { class: "col col--transcript" });
@@ -225,6 +241,7 @@ function start(ctx) {
     const live = s.status === "recording" && (ctx.conn === "live" || ctx.conn === "polling");
     livePill.hidden = !live;
     stateChip.hidden = live;
+    endBtn.hidden = !(isOrg && !s.demo && ["joining", "paused", "recording"].includes(s.status));
     const st = {
       joining: ["Joining", "", "loader-circle"], paused: [s.waiting.length ? `Paused · waiting for ${s.waiting.map(firstName).join(", ")}` : "Paused", "chip--warning", "pause"],
       ended: ["Ended", "", "circle-check"], declined: ["Stopped · notes deleted", "chip--danger", "ban"], recording: ["Recording", "chip--danger", "circle-dot"],
@@ -355,15 +372,19 @@ function start(ctx) {
   }
   theme.onChange(() => renderMe());
 
+  let account = null;
+  if (isOrg) loadAccount().then((a) => { account = a; });
   function meMenu(anchor) {
     const me = ctx.me();
     if (isOrg) {
       menu(anchor, [
+        ...(account ? [...accountItems(account).slice(0, 1), "sep"] : []),
         { heading: "Record my edits as" },
         { label: "Organizer", checked: me.name === "Organizer", run: () => ctx.setOrgName("Organizer") },
         ...ctx.consented().map((n) => ({ label: displayName(n), checked: me.name === n, run: () => ctx.setOrgName(n) })),
         "sep",
         { label: theme.current() === "dark" ? "Light theme" : "Dark theme", icon: theme.current() === "dark" ? "sun" : "moon", run: () => theme.toggle() },
+        ...(account ? ["sep", ...accountItems(account).slice(1)] : []),
       ], { label: "Organizer" });
       return;
     }

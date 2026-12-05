@@ -1,0 +1,71 @@
+# HTTPS for the site (Let's Encrypt, automatic) and who may reach what:
+#   /m/<id>              the link posted in the meeting chat: a signed-in organizer goes on to their own view
+#                        (/live/<id>); everyone else gets the participant page
+#   /m/*, /static/*      participant pages: public (the meeting's access code protects them, as on a laptop)
+#   /oauth2/*            Google sign-in (oauth2-proxy, with our pages: deploy/vm/oauth2-proxy/)
+#   /signed-out          the page after Sign out (deploy/vm/pages/)
+#   /health              the uptime check: just "ok"
+#   everything else      organizer pages: only after sign-in with an allowed Google account. Then Caddy adds
+#                        X-LM-Organizer-Secret, which the bridge needs to serve them (ui/access.is_signed_in_organizer).
+# A visitor can't send that header themselves: Caddy removes it on the public routes and overwrites it on the rest.
+
+{$SITE_HOST} {
+	encode zstd gzip
+
+	@meetingLink path_regexp link ^/m/([A-Za-z0-9_-]+)/?$
+	handle @meetingLink {
+		route {
+			forward_auth oauth2-proxy:4180 {
+				uri /oauth2/auth
+				@anyone status 401 403
+				handle_response @anyone {
+					reverse_proxy liveminutes-bridge:8776 {
+						header_up -X-LM-Organizer-Secret
+					}
+				}
+			}
+			redir * /live/{re.link.1} 302
+		}
+	}
+
+	@participant path /m/* /static/* /favicon.ico
+	handle @participant {
+		reverse_proxy liveminutes-bridge:8776 {
+			header_up -X-LM-Organizer-Secret
+		}
+	}
+
+	handle /oauth2/* {
+		reverse_proxy oauth2-proxy:4180
+	}
+
+	handle /signed-out {
+		root * /srv/pages
+		rewrite * /signed-out.html
+		file_server
+	}
+
+	handle /health {
+		reverse_proxy liveminutes-bridge:8776 {
+			header_up X-LM-Organizer-Secret {$ORGANIZER_PROXY_SECRET}
+		}
+	}
+
+	handle {
+		route {
+			request_header -X-Auth-Request-Email   # only oauth2-proxy's answer may set it
+			forward_auth oauth2-proxy:4180 {
+				uri /oauth2/auth
+				copy_headers X-Auth-Request-Email
+				@signin status 401
+				handle_response @signin {
+					redir * /oauth2/sign_in?rd={path} 302
+				}
+			}
+			redir / /live 302
+			reverse_proxy liveminutes-bridge:8776 {
+				header_up X-LM-Organizer-Secret {$ORGANIZER_PROXY_SECRET}
+			}
+		}
+	}
+}

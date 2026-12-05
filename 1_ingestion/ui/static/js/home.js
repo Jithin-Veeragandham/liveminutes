@@ -5,6 +5,7 @@ import { h, clear, displayName, ago, dateLong, clock } from "./util.js";
 import { icon } from "./icons.js";
 import * as theme from "./theme.js";
 import { avatar, toast, menu, dialog, empty, tooltip, skeletonLines } from "./ui.js";
+import { loadAccount, accountButton } from "./account.js";
 
 const cfg = JSON.parse(document.getElementById("lm-config").textContent);
 const root = document.getElementById("root");
@@ -47,12 +48,19 @@ function start() {
   ], { label: "Demo speed" }) } }, icon("chevron-down", { size: 16 }));
   tooltip(demoMore, "Demo speed");
   const sendBtn = h("button", { class: "btn btn--primary btn--lg", type: "button", on: { click: sendBot } }, icon("bot", { size: 16 }), "Send bot to a meeting");
+  const headerEnd = h("div", { class: "header-end" }, themeButton());
+  const where = h("p", { class: "fine", style: { marginTop: "18px" } }, "Meetings are folders in 1_ingestion/sessions/ on this computer. Only this computer can open this page; participants use their own link.");
+  // In the cloud: who is signed in (avatar menu with Sign out) instead of the theme button.
+  loadAccount().then((acc) => {
+    if (!acc) return;
+    clear(headerEnd).appendChild(accountButton(acc));
+    where.textContent = "Only signed-in team members can open this page; participants use their own link and code.";
+  });
   const app = h("div", { class: "home" },
     h("header", { class: "header" },
       h("a", { class: "brand", href: "/live" }, h("img", { class: "logo", src: "/static/img/logo.svg", alt: "" }), h("span", { text: "LiveMinutes" })),
       h("span", { class: "chip", text: "Organizer" }),
-      h("div", { class: "header-end" },
-        themeButton())),
+      headerEnd),
     h("main", { class: "home-main", id: "main" },
       h("div", { class: "home-hero" },
         h("div", {}, h("h1", { text: "Meetings" }),
@@ -61,7 +69,7 @@ function start() {
       banner,
       h("div", { class: "section-title" }, icon("list", { size: 15 }), "Recent meetings"),
       list,
-      h("p", { class: "fine", style: { marginTop: "18px" } }, "Meetings are folders in 1_ingestion/sessions/ on this computer. Only this computer can open this page; participants use their own link.")));
+      where));
   clear(root);
   root.removeAttribute("aria-busy");
   root.appendChild(app);
@@ -132,6 +140,16 @@ function sendBot() {
   const link = h("input", { class: "input", required: true, type: "url", placeholder: "https://meet.google.com/abc-defg-hij or a Teams link", attrs: { "aria-label": "Meeting link", autocomplete: "off" } });
   const name = h("input", { class: "input", value: "LiveMinutes", attrs: { "aria-label": "Bot name", maxlength: "60" } });
   name.value = "LiveMinutes";
+  // Which Gemini key writes this meeting's live notes: the free tier (~500 calls a day) or the paid key.
+  const keyLabels = { free: "Free (about 500 updates a day)", paid: "Paid (billed, no daily cap)" };
+  const keySel = h("select", { class: "input", attrs: { "aria-label": "Gemini key" } });
+  const keyField = h("div", { class: "field", hidden: true }, h("label", { text: "Gemini key for the live notes" }), keySel);
+  fetch("/live/api/ui-config", { cache: "no-store" }).then((r) => r.json()).then((c) => {
+    const keys = c.gemini_keys || [];
+    for (const k of keys) keySel.appendChild(h("option", { value: k, text: keyLabels[k] || k }));
+    keySel.value = c.gemini_key_default || keys[0] || "";
+    keyField.hidden = keys.length === 0 || c.notes_engine === "baseline";
+  }).catch(() => { /* no choice shown: the server's default key is used */ });
   const msg = h("p", { class: "form-msg", attrs: { role: "status", "aria-live": "polite" }, text: "The bot joins, pauses itself and asks everyone for consent in the chat." });
   const logs = h("div", { class: "log-box", hidden: true, attrs: { "aria-label": "Bot logs" } });
   const open = h("a", { class: "btn btn--primary", hidden: true }, icon("arrow-up-right", { size: 15 }), "Open meeting");
@@ -140,7 +158,7 @@ function sendBot() {
     msg.classList.remove("is-error");
     msg.textContent = "Sending the bot…";
     try {
-      const r = await fetch("/live/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: link.value, name: name.value }) });
+      const r = await fetch("/live/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: link.value, name: name.value, gemini_key: keySel.value || undefined }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Couldn't send the bot.");
       msg.textContent = `Sent “${d.name}”. Admit it from the lobby; everyone then replies yes in the chat.`;
@@ -166,6 +184,7 @@ function sendBot() {
   const body = h("form", { class: "stack", style: { gap: "14px" }, on: { submit: (e) => { e.preventDefault(); submit(); } } },
     h("div", { class: "field" }, h("label", { text: "Meeting link" }), link),
     h("div", { class: "field" }, h("label", { text: "Bot name" }), name),
+    keyField,
     msg, logs,
     h("button", { type: "submit", hidden: true }));
   dialog({ title: "Send the bot to a meeting", iconName: "bot", description: "Google Meet or Microsoft Teams.", body, size: "wide",

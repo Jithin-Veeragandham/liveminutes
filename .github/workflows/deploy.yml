@@ -1,0 +1,97 @@
+# Deploy by hand: Actions tab -> Deploy -> Run workflow. Never runs on its own.
+# Same steps as deploy/scripts/deploy.sh on a PC (it runs that script). See deploy/README.md.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine:
+        description: "Live notes engine: llm (Gemini, the release) or baseline (TextRank + rules, the rollback)"
+        type: choice
+        options: [llm, baseline]
+        default: llm
+      ref:
+        description: "Branch, tag or commit to deploy (an older commit = code rollback)"
+        type: string
+        default: main
+      override_reason:
+        description: "Only if the gate fails: why deploy anyway. Logged, and needs a reviewer's approval (gate-override environment)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write   # Workload Identity Federation: GitHub's token is exchanged for short-lived GCP credentials
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      passed: ${{ steps.gate.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the bridge's test dependencies
+        run: bash deploy/scripts/ci_install.sh
+      - name: Tests (bridge, live notes, both engines)
+        working-directory: 1_ingestion
+        run: python -m pytest -q --ignore=tests/e2e
+      - name: Deploy gate (logged test metrics of the engine being deployed)
+        id: gate
+        env:
+          ENGINE: ${{ inputs.engine }}
+        run: |
+          if python deploy/gate/gate.py --engine "$ENGINE" --no-record; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  blocked:
+    needs: gate
+    if: needs.gate.outputs.passed != 'true' && inputs.override_reason == ''
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::The deploy gate failed (see the gate job's summary for which checks and why)."
+          echo "::error::To deploy anyway, run the workflow again with an override reason; a reviewer must approve it."
+          exit 1
+
+  deploy:
+    needs: gate
+    if: needs.gate.outputs.passed == 'true' || inputs.override_reason != ''
+    runs-on: ubuntu-latest
+    # A failed gate deploys only through the gate-override environment, which has required reviewers.
+    environment: ${{ needs.gate.outputs.passed == 'true' && 'production' || 'gate-override' }}
+    steps:
+      - name: Refuse an override until approval is set up
+        if: needs.gate.outputs.passed != 'true' && vars.GATE_OVERRIDE_READY != 'true'
+        run: |
+          echo "::error::Overrides need the gate-override environment with required reviewers, then the repo variable GATE_OVERRIDE_READY=true (deploy/HANDOFF.md)."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Deploy
+        env:
+          GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+          ENGINE: ${{ inputs.engine }}
+          OVERRIDE: ${{ needs.gate.outputs.passed == 'true' && '' || inputs.override_reason }}
+        run: bash deploy/scripts/deploy.sh --engine "$ENGINE" --ref HEAD --override "$OVERRIDE"

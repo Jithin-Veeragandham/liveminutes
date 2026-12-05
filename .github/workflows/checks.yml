@@ -1,0 +1,40 @@
+# On every push and pull request: the bridge's tests and the deploy gate for both engines. Deploys nothing.
+# A red gate here means a deploy of this commit would be blocked (e.g. the prompt changed but the evals
+# weren't re-run): see the job summary for the failing checks.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash deploy/scripts/ci_install.sh
+      - name: Bridge tests
+        working-directory: 1_ingestion
+        run: python -m pytest -q --ignore=tests/e2e
+      - name: Autoscaler decisions
+        run: python -m pytest -q deploy/tests
+
+  gate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [llm, baseline]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Deploy gate (${{ matrix.engine }})
+        run: python deploy/gate/gate.py --engine ${{ matrix.engine }} --no-record

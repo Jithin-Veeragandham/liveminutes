@@ -15,7 +15,7 @@ import notes
 import settings
 import ui
 from session import now_ms
-from tests.test_ui import Bridge, clean, consented_meeting, edit, join  # noqa: F401  (clean: autouse fixture)
+from tests.test_ui import Bridge, approve_all, clean, consented_meeting, edit, join  # noqa: F401  (clean: autouse fixture)
 from ui import adapters, demo, live_notes
 
 SID = "bot_ui_test"
@@ -158,7 +158,7 @@ async def test_approved_minutes_stay_frozen_until_the_approval_is_undone(llm_env
     b, client, s, code = llm_env
     await update(b, s)
     csrf = await join(client, code, "Ann Lee")
-    r = await client.post(f"/m/{SID}/api/approve", json={"base_version": 1}, headers={"X-CSRF-Token": csrf})
+    r = await approve_all(client, csrf)
     change = (await r.json())["change"]
     approved = {i["id"]: i["text"] for i in (await snap(client))["summary"]["items"]}
     await update(b, s, [(T0 + 60_000, T0 + 63_000, "Ann Lee", "I'll draft the launch email.")])

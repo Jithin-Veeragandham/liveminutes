@@ -2,7 +2,7 @@
 
 sessions/<id>/edits.jsonl, one JSON line per changed field:
   {"seq", "ms", "who", "role", "change", "op", "kind", "item", "field", "before", "after", "version", "undo_of"?}
-  op: create | update | delete | undo | approve.  One save that changes 2 fields = 2 lines, same "change" id.
+  op: create | update | delete | undo | approve | signoff.  One save that changes 2 fields = 2 lines, same "change" id.
 
 Nothing is ever rewritten or removed, so the history is complete. The current state is the generated
 items (ui/adapters.py) with the log replayed on top. Every item has a version: a save must name the
@@ -18,6 +18,14 @@ Protecting people's work from later LLM runs (docs/INTEGRATION.md, "Rules that p
   - "Approve minutes" stores the whole approved record in its log line ("record"). While that approval
     stands, generated items nobody touched are shown as approved, not as the adapter returns them now;
     anything that differs afterwards (a person's edit, a new LLM item) marks the minutes "changed_since".
+
+Approving the minutes takes every attendee (ui/routes.py, approve):
+  - each attendee signs off: an op "signoff" line (after {"by", "ms"}; null = withdrawn). A sign-off counts only
+    while nothing was edited after it, so people approve what the minutes say now.
+  - when every attendee has signed off, the minutes are approved: an op "approve" line whose "after" carries
+    {"mode": "everyone", "signed": [...]}.
+  - the organizer can approve for everyone without waiting: {"mode": "forced", "signed", "missing", "reason"}.
+    That stays in this log (and in the approved record the knowledge base gets), and goes to the bridge's log.
 """
 
 import asyncio
@@ -153,7 +161,14 @@ class EditLog:
         last_item_edit_ms = 0
         touched = set()      # generated items a person changed: frozen to their logged base
         records = {}         # approval ms -> the approved record stored with it
+        signoffs = {}        # attendee -> when they signed off
         for e in self.entries:
+            if e.get("op") == "signoff":
+                if e.get("after"):
+                    signoffs[e.get("who")] = int(e["after"].get("ms") or 0)
+                else:
+                    signoffs.pop(e.get("who"), None)
+                continue
             if e.get("base") and e.get("kind") in ITEM_FIELDS:
                 base = {**e["base"], "id": e["item"]}
                 if e["item"] in by_id:
@@ -208,6 +223,9 @@ class EditLog:
             new_since = any(i not in in_record for i in order
                             if by_id[i].get("kind") in ITEM_FIELDS and not by_id[i]["deleted"])
         minutes["changed_since"] = bool(approved and (last_item_edit_ms > int(approved.get("ms") or 0) or new_since))
+        # a sign-off counts only if nothing was edited after it
+        minutes["signoffs"] = sorted(({"name": n, "ms": ms} for n, ms in signoffs.items() if ms >= last_item_edit_ms),
+                                     key=lambda x: x["ms"])
         live = [by_id[i] for i in order if not by_id[i]["deleted"]]
         return {"summary": [i for i in live if i["kind"] == "summary"],
                 "actions": [i for i in live if i["kind"] == "action"],
@@ -309,14 +327,37 @@ class EditLog:
             return self._append(self._rows(who, role, "undo", it["kind"], item_id, fields, it["version"] + 1,
                                            undo_of=change))
 
-    async def approve_minutes(self, get_state, who, role, base_version, record=None):
+    async def sign_off(self, get_state, who, role, on=True):
+        """`who` (an attendee) approves the minutes as they are now (on), or takes that back. [] if no change."""
+        async with self._lock():
+            minutes = get_state()["minutes"]
+            mine = next((x for x in minutes["signoffs"] if x["name"] == who), None)
+            if bool(mine) == bool(on):
+                return []
+            before = {"by": who, "ms": mine["ms"]} if mine else None
+            after = {"by": who, "ms": now_ms()} if on else None
+            return self._append(self._rows(who, role, "signoff", "minutes", "minutes", [("signoff", before, after)],
+                                           minutes["version"]))
+
+    async def unapprove_minutes(self, get_state, who, role):
+        """Take the minutes' approval back (an attendee withdrew their sign-off from an "everyone" approval)."""
+        async with self._lock():
+            it = get_state()["minutes"]
+            if not it.get("approved"):
+                return []
+            return self._append(self._rows(who, role, "update", "minutes", "minutes",
+                                           [("approved", it["approved"], None)], it["version"] + 1))
+
+    async def approve_minutes(self, get_state, who, role, base_version, record=None, approval=None):
         """Mark the minutes approved by `who`, now. `record` (meeting details, attendees, transcript) is
-        stored in the log line, completed with the approved items and who/when: see approved_record()."""
+        stored in the log line, completed with the approved items and who/when: see approved_record().
+        `approval`: how ({"mode": "everyone" | "forced", "signed", "missing", "reason"}), kept with both."""
         async with self._lock():
             it = self._current(get_state, "minutes", base_version)
-            after = {"by": who, "ms": now_ms()}
+            after = {"by": who, "ms": now_ms(), **(approval or {})}
             st = get_state()
             full = {**(record or {}), "approved_by": who, "approved_ms": after["ms"], "minutes_version": it["version"] + 1,
+                    "approval": approval or {"mode": "single"},
                     "summary": [item_record(i) for i in st["summary"]], "actions": [item_record(i) for i in st["actions"]]}
             rows = self._rows(who, role, "approve", "minutes", "minutes", [("approved", it.get("approved"), after)],
                               it["version"] + 1)

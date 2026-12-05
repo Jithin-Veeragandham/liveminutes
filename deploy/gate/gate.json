@@ -1,0 +1,21 @@
+{
+ "_doc": "Deploy gate settings (deploy/gate/gate.py). Rows are (model, mode) labels of 2_summarization/tuning/all_models_table.py. fingerprints: the code each engine's metrics were measured on; update them (gate.py --fingerprint) only after re-running that engine's test evals.",
+ "fingerprints": {
+  "llm": "ab4f1207c692851e",
+  "baseline": "ce59af68bd8398f1"
+ },
+ "llm": {
+  "candidate": ["Gemini, band prompt (new)", "live 120s"],
+  "baseline": ["TextRank default (baseline)", "live 120s"],
+  "storyboard_rivals": [["TextRank tuned", "live 120s"], ["BART tuned", "live 120s"]],
+  "storyboard_tolerance": 0.0,
+  "previous_release": ["Gemini, v0 prompt (release)", "live 120s"],
+  "regression_tolerance": 0.005,
+  "max_gender_gap": 0.05
+ },
+ "baseline": {
+  "candidate": ["TextRank tuned", "full"],
+  "baseline": ["TextRank default (baseline)", "live 120s"],
+  "rules_f1_floor": {"ami": 0.05, "synthetic": 0.6}
+ }
+}
