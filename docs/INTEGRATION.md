@@ -38,8 +38,9 @@ It assumes no other context. The JSON shapes are also in [UI_CONTRACT.md](UI_CON
    │      summary items ............ adapters.summary_source(meeting)        ← JITHIN (LLM)
    │      action items ............. adapters.actions_source(meeting)        ← JITHIN (LLM)
    │      people's edits ........... ui/editlog.py  sessions/<meeting>/edits.jsonl, replayed ON TOP
-   │    "Approve minutes" ......... each attendee approves; once all have (or the organizer approves
-   │                                 for everyone), the approved record is stored in the edit log
+   │    "Approve minutes" ......... each attendee approves for themselves; the approval closes once (all
+   │                                 approved, the 7-day edit window ended, or the organizer's Force approve),
+   │                                 the minutes lock, and the approved record is stored in the edit log
    │                                 → adapters.minutes_approved(meeting_id, record) ← ASHMIT (index it)
    │    Ask panel ................. adapters.ask_source(question, meeting)  ← ASHMIT (answer from the index)
    │    adapters.background(bridge): optional loop started with the bridge   ← JITHIN (run the LLM here)
@@ -67,8 +68,8 @@ Key facts:
 | `actions_source(meeting)` | **sync only** | same as above | same | **No** |
 | `ask_source(question, meeting)` | sync (run in a thread) **or** `async def` | once per question in the Ask panel | per question | Yes (an LLM call is fine) |
 | `ask_info()` | sync | every snapshot | many times a second | No (return constants) |
-| `minutes_approved(meeting_id, record)` | sync (thread) or async | when the minutes become approved: the last attendee approves, or the organizer approves for everyone | per approval | Yes; it runs in the background and never delays the page |
-| `minutes_unapproved(meeting_id)` | sync (thread) or async | after an approval is undone, and when the meeting is deleted (someone said no) | rare | Yes |
+| `minutes_approved(meeting_id, record)` | sync (thread) or async | when the approval closes with at least one approval: everyone approved, the edit window ended, or the organizer pressed Force approve (section 4) | once per close | Yes; it runs in the background and never delays the page |
+| `minutes_unapproved(meeting_id)` | sync (thread) or async | when someone withdraws their approval after the close (the approval reopens), and when the meeting is deleted (someone said no) | rare | Yes |
 | `background(bridge)` (optional) | **`async def`** | once, when the bridge starts; cancelled when it stops | runs forever | It's your loop |
 
 **Inputs.** `meeting` is a [`ui.meeting.Meeting`](../1_ingestion/ui/meeting.py). Use it read-only:
@@ -222,12 +223,12 @@ async def background(bridge):
 ### 2.6 Recommended pattern for the knowledge base (Ashmit)
 
 ```python
-def minutes_approved(meeting_id, record):     # runs in a thread, after "Approve minutes"
+def minutes_approved(meeting_id, record):     # runs in a thread, once when the approval closes
     if record["demo"] or record["sample"]:    # never index Demo meetings or sample data
         return
     kb.upsert(meeting_id, record)             # REPLACE any earlier version of this meeting
 
-def minutes_unapproved(meeting_id):           # approval undone, or meeting deleted (someone said no)
+def minutes_unapproved(meeting_id):           # approval reopened (withdrawn after the close), or meeting deleted
     kb.delete(meeting_id)
 
 async def background(bridge):                 # optional: rebuild the index at start-up
@@ -251,36 +252,79 @@ People edit, approve and delete summary items and action items in the UI. A late
    - **The freeze:** the first edit-log line for a generated item stores `"base"`, the whole item as generated at that moment. When the page is built, that item is rebuilt from `base` plus the log, and **whatever `summary_source`/`actions_source` now returns for that id is ignored**, every field of it.
    - **Dropped items:** if your adapter stops returning an item someone edited, the item still shows, as the person left it.
    - **What the LLM still controls:** items nobody touched follow your adapter (that's how the live summary updates). People's own added items exist only in the log.
-4. **Approved minutes are frozen too.** The approval stores the whole approved record in its log line:
-   - **While the approval stands,** untouched generated items are shown as they were approved, not as your adapter returns them now.
-   - **"Changed since":** if anything differs afterwards (a person's edit, or a new item your adapter adds), the minutes show "changed after approval" until someone approves again.
-   - **Undoing the approval** returns untouched items to following the adapter.
+4. **Approved minutes are frozen too.** The first approval stores every item as it is at that moment (`"frozen"` in that approval's log line). From then on the minutes no longer follow your adapter:
+   - an untouched generated item shows as it was frozen, not as your adapter returns it now;
+   - an item your adapter adds later is not shown, and one it drops stays;
+   - this holds even if approvals are withdrawn later.
 
-Tests for all of this: `test_an_llm_rerun_never_overwrites_what_a_person_edited_or_approved` and `test_approving_freezes_the_record_until_undone` in [`1_ingestion/tests/test_ui.py`](../1_ingestion/tests/test_ui.py).
+   So later LLM updates never change minutes someone approved, and never set **Changed after approval**. Only a person's edit can, before the minutes lock (section 4). Once the approval closes, the minutes are locked and nobody can edit them either.
+
+Tests for all of this:
+- `test_an_llm_rerun_never_overwrites_what_a_person_edited_or_approved` and `test_approving_freezes_the_minutes_against_later_llm_updates` in [`1_ingestion/tests/test_ui.py`](../1_ingestion/tests/test_ui.py);
+- `test_llm_updates_after_an_approval_change_nothing_and_set_no_flag` in [`1_ingestion/tests/test_approval.py`](../1_ingestion/tests/test_approval.py).
 
 ## 4. Approved records only (for the knowledge base)
 
-**Who approves.** Every attendee (everyone who agreed to the recording) approves the minutes, each with
-**Approve minutes**. Each approval is a `signoff` line in the edit log, and counts only while nothing was edited
-after it: change the minutes and people approve again. When the last attendee approves, the minutes are approved
-(`"mode": "everyone"`). An attendee who withdraws their approval takes that back. The **organizer** can also
-**Approve for everyone** without waiting, with an optional reason (`"mode": "forced"`): the edit log, the
-`record`, the export and the bridge's log (Cloud Logging, in the cloud) all keep that it was forced, by whom, who
-hadn't approved, and why.
+**Who approves.** "Everyone" means the meeting's attendees: the people who said yes to the recording. The
+organizer counts only if they are one of them.
+- Each attendee approves for themselves with **Approve minutes**. Each approval is its own `signoff` line in the
+  edit log (append only: nothing is overwritten).
+- Approving twice does nothing. Each person can withdraw only their own approval.
+- Two people approving at the same moment both count. The version check (`content_version`) refuses an approval
+  only when the summary, action items or title changed since that person loaded them.
+- The minutes bar shows the count and who is missing: "Approved by 2 of 4 · waiting for Priya, Daniel".
 
-The knowledge base must index **only approved minutes**, never live drafts or Demo meetings. The UI fires these hooks from [`1_ingestion/ui/routes.py`](../1_ingestion/ui/routes.py) (`minutes_changed`, `fire_hook`) and [`ui/__init__.py`](../1_ingestion/ui/__init__.py) (`meeting_deleted`):
+**How the approval closes.** It closes exactly once, in one of the ways below (one `close` line in the edit log).
+A closed approval **locks** the minutes: every edit, undo, add or delete is refused (HTTP 409, `"state": "locked"`).
+
+| `closed` | When | The minutes bar says | Hook |
+|---|---|---|---|
+| `"everyone"` | The last attendee approves after the meeting ended. If everyone approved while the meeting was still running, it closes the moment the meeting ends: until then someone may still join and say yes, and they must approve too. | **Approved by everyone** (green) | `minutes_approved`, with every attendee |
+| `"auto"` | The 7-day edit window ends (`VIEW_ACCESS_DAYS` after the meeting ended), with whoever had approved by then. It is checked when the meeting is opened or changed, and every minute for every meeting, so it happens even if nobody opens it. | **Approved by 3 of 4 · closed automatically** | `minutes_approved`, with those who approved |
+| `"organizer"` | The organizer presses **Force approve** (a confirm dialog with an optional reason). It closes at once with whoever has approved so far. Nobody is ever recorded as approving who didn't. | **Closed by organizer · approved by 1 of 4** | `minutes_approved`, with those who approved |
+| `"auto"` or `"organizer"` with nobody approved | As above, before anyone approved | **Not approved** | **None**: nothing was approved, so there's nothing to index |
+
+The edit log, the record, the Markdown export, the print view and the bridge's log (Cloud Logging, in the cloud)
+all keep how it closed, who closed it, who approved, who didn't, and the organizer's reason.
+
+**Changed after approval.** Only a person's edit before the lock sets this flag: a summary item, an action item or
+the title. Later LLM updates can't, because the first approval froze the minutes (section 3, rule 4). Such an edit
+clears the approvals given before it, and the bar says who must approve again ("Leo edited the minutes, so the
+approvals of Maya, Daniel were cleared. They need to approve again."). Approving again removes the note for that
+person.
+
+**Withdrawing.** Before the close, withdrawing just takes your approval out of the count. After an `"everyone"` or
+`"organizer"` close (while the edit window is open), it reopens the approval and unlocks the minutes. After an
+automatic close, or once the edit window has ended, the approval is final.
+
+**The API** (`POST /live/<meeting>/api/approve`, or `/m/<meeting>/api/approve` for participants):
+
+| Body | Who | Does |
+|---|---|---|
+| `{"content_version": "…"}` | an attendee | approves the minutes they saw. 409 `minutes_changed` if they changed since: reload and look again |
+| `{"withdraw": true}` | an attendee | withdraws their own approval |
+| `{"close": true, "reason": "…", "content_version": "…"}` | organizer only | Force approve: closes now with whoever has approved |
+
+Other refusals: 403 `not_attendee` (only attendees approve), 403 `organizer_only` (only the organizer closes),
+409 `locked` (the approval is closed).
+
+The knowledge base must index **only approved minutes**, never live drafts or Demo meetings. The UI fires these hooks from [`1_ingestion/ui/routes.py`](../1_ingestion/ui/routes.py) (`approval_closed`, `approval_reopened`, `close_if_due`, `fire_hook`) and [`ui/__init__.py`](../1_ingestion/ui/__init__.py) (`meeting_ended`, `meeting_deleted`):
 
 | Event | Hook called | Notes |
 |---|---|---|
-| The last attendee approves (also again after changes), or the organizer approves for everyone | `minutes_approved(meeting_id, record)` | Upsert: replace any earlier version of that meeting |
-| The approval is undone (Undo in the toast or history), or an attendee withdraws theirs from an "everyone" approval | `minutes_unapproved(meeting_id)`, or `minutes_approved` again if an earlier approval is back in effect | |
+| The approval closes with at least one approval (`everyone`, `auto` or `organizer`) | `minutes_approved(meeting_id, record)` | Once per close. Upsert: replace any earlier version of that meeting. `record["approved_by"]` is a list of names. |
+| The approval closes with nobody's approval | nothing | The minutes show "Not approved" |
+| Someone withdraws their approval after the close (the approval reopens) | `minutes_unapproved(meeting_id)` | If it closes again later, `minutes_approved` fires again with the new record |
 | Someone says **no** in the meeting: the bot leaves and the session folder is wiped | `minutes_unapproved(meeting_id)` | Remove everything about the meeting (privacy) |
+
+Approving, withdrawing before the close, and edits fire no hook: nothing is approved until the close.
 
 How the hooks run:
 - In the background, after the change is saved.
 - Sync functions run in a thread; `async def` hooks are awaited.
 - An exception is logged and never breaks the page.
-- There's no retry, so at start-up rebuild from `ui.all_approved_minutes()`. `ui.approved_minutes(meeting_id)` gives the record in effect now, or `None`.
+- A close happens once (one `close` line in the log), so repeated clicks, page builds and the every-minute check never fire `minutes_approved` twice for it.
+- There's no retry, so at start-up rebuild from `ui.all_approved_minutes()`. `ui.approved_minutes(meeting_id)` gives the record in effect now, or `None` (still open, reopened, or "Not approved").
 
 **The `record` (exactly what's passed):**
 
@@ -294,10 +338,18 @@ How the hooks run:
   "started_ms": 1795043210257,
   "ended_ms": 1795043514942,
   "attendees": ["Maya Chen", "Daniel Okafor", "Priya Raman", "Leo Martins"],
-  "approved_by": "Maya Chen",
+  "approved_by": ["Daniel Okafor", "Maya Chen"],
   "approved_ms": 1795043614948,
-  "approval": {"mode": "everyone", "signed": ["Daniel Okafor", "Priya Raman", "Leo Martins", "Maya Chen"]},
-  "minutes_version": 2,
+  "closed": "organizer",
+  "approval": {
+    "how": "organizer", "ms": 1795043614948, "by": "Organizer",
+    "approved_by": ["Daniel Okafor", "Maya Chen"],
+    "attendees": ["Maya Chen", "Daniel Okafor", "Priya Raman", "Leo Martins"],
+    "missing": ["Priya Raman", "Leo Martins"],
+    "reason": "Agreed by email",
+    "approvals": [{"name": "Daniel Okafor", "ms": 1795043601200}, {"name": "Maya Chen", "ms": 1795043609870}]
+  },
+  "minutes_version": 4,
   "summary": [
     {"id": "s1", "text": "Beta 2.0 is with about 400 testers since Thursday ...", "type": "point", "status": "draft",
      "source_line_ids": ["t1795043210507"], "version": 1},
@@ -316,10 +368,17 @@ How the hooks run:
 
 - **What's in the lists:** `summary` and `actions` are exactly what people approved, with their edits applied and deleted items left out. Decisions are `summary` items with `"type": "decision"`.
 - **`sample`:** true if the summary or action items were sample data (no summarizer connected), not real output. Skip those, and skip `demo: true`.
-- **`approval`:** how it was approved. `"mode": "everyone"` (every attendee; `approved_by` is the last one), or
-  `"forced"`: the organizer approved for everyone, with `"signed"` (who had approved), `"missing"` (who hadn't) and
-  `"reason"`. Records from before per-attendee approval have `"mode": "single"`.
-- **Storage:** the record lives in the approval's line of `sessions/<meeting_id>/edits.jsonl` (field `"record"`).
+- **`approved_by`:** always a **list**: the attendees who really approved, in the order they approved. With
+  `"closed": "everyone"` that is every attendee; with `"auto"` or `"organizer"` it can be fewer.
+- **`closed`:** how the approval closed: `"everyone"`, `"auto"` (the edit window ended) or `"organizer"` (Force
+  approve). `approved_ms` is when it closed.
+- **`approval`:** the details. `by` is the organizer's name for an `"organizer"` close (else `null`); `missing` is
+  who hadn't approved; `reason` is the organizer's optional reason (`""` if none); `approvals` is when each person
+  approved.
+- **Older records** (saved before per-attendee approval) keep their old `approval` (`"mode": "single"`,
+  `"everyone"` or `"forced"`), but `ui.approved_minutes()` and `ui.all_approved_minutes()` still give
+  `approved_by` as a list.
+- **Storage:** the record lives in the `close` line of `sessions/<meeting_id>/edits.jsonl` (field `"record"`).
   In the cloud, `sessions/` is on the VM's data disk, so approvals survive deploys, restarts and the nightly sleep.
 
 ## 5. Contract tests
@@ -388,7 +447,8 @@ Run from the repo root:
 .venv/bin/python -m pytest 1_ingestion/tests/test_contract.py -v   # your adapters fit the contract
 .venv/bin/python -m playwright install chromium                    # once
 .venv/bin/python -m pytest 1_ingestion/tests -m e2e                # browser tests (the real-tunnel test is skipped without cloudflared)
-.venv/bin/python 2_summarization/run.py --model textrank --split smoke --no-log   # baseline: rouge1 0.26 (ROUGE-1 0.2600)
+.venv/bin/python 2_summarization/run.py --model textrank --split smoke --no-log   # baseline: ami rouge1 0.246, synthetic 0.3207
+.venv/bin/python 2_summarization/run.py --model textrank --split smoke --dataset ami --mode full --no-log   # rouge1 0.26
 cd 1_ingestion && dc() { (cd attendee && docker compose -f dev.docker-compose.yaml -f ../compose.local.yaml "$@"); }
 dc build liveminutes-bridge && dc up -d                            # only the bridge image changes
 dc ps                                                              # 6 services Up; liveminutes-bridge (healthy)
@@ -399,6 +459,6 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/accounts/login/  
 1. **Demo:** on http://localhost:8776/live press **Start demo meeting**. Its summary and action items still show the **Demo** label and the scripted items.
 2. **Real meeting:** send the bot to a real meeting with 2 people. After a minute of talk the summary and action items appear **without** a "Sample data" label, with source chips that jump to the transcript.
 3. **Edit protection:** edit one summary item and approve one action item, then wait for the next LLM run. Both stay as people left them; untouched items keep updating.
-4. **Approval:** press **Approve minutes** as every attendee (or **Approve for everyone** as the organizer). The knowledge base receives the record (check its index), and the Ask panel no longer says "Preview · sample data". A question about the meeting cites it.
-5. **Undo:** undo the approval. The knowledge base drops the meeting.
+4. **Approval:** press **Stop LiveMinutes** (or end the call), then **Approve minutes** as each attendee (on the organizer page, pick their name in the menu at the top right). The bar counts up ("Approved by 1 of 2 · waiting for …"); the last approval turns it green, **Approved by everyone**, and locks the minutes. The knowledge base receives the record once (check its index), and the Ask panel no longer says "Preview · sample data". A question about the meeting cites it. In a second meeting, try **Force approve** with one approval: "Closed by organizer · approved by 1 of 2".
+5. **Withdraw:** withdraw one approval. The minutes reopen and the knowledge base drops the meeting.
 6. **Deletion:** in a throwaway meeting, someone types **no**. The bot leaves, the meeting is gone from the UI, and from the knowledge base.
