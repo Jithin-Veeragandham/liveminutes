@@ -22,7 +22,8 @@ provider "google" {
 }
 
 locals {
-  host = "${replace(google_compute_address.web.address, ".", "-")}.sslip.io" # free DNS name for the static IP
+  # The site's name: var.domain (its DNS A record must point at the static IP), else a free sslip.io name for the IP.
+  host = var.domain != "" ? var.domain : "${replace(google_compute_address.web.address, ".", "-")}.sslip.io"
   apis = ["compute.googleapis.com", "iap.googleapis.com", "secretmanager.googleapis.com",
     "monitoring.googleapis.com", "logging.googleapis.com", "iam.googleapis.com", "iamcredentials.googleapis.com",
   "sts.googleapis.com", "cloudresourcemanager.googleapis.com", "billingbudgets.googleapis.com", "oslogin.googleapis.com"]

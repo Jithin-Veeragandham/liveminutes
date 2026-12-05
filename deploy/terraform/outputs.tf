@@ -25,3 +25,8 @@ output "github_service_account" {
   value       = google_service_account.deployer.email
   description = "GitHub repo variable GCP_SERVICE_ACCOUNT."
 }
+
+output "ip" {
+  value       = google_compute_address.web.address
+  description = "Point the domain's DNS A record here."
+}

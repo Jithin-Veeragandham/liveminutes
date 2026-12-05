@@ -54,3 +54,9 @@ variable "monthly_budget_usd" {
   type    = number
   default = 40
 }
+
+variable "domain" {
+  type        = string
+  default     = ""
+  description = "The site's host name, e.g. liveminutes.duckdns.org. Its DNS A record must point at the static IP (terraform output ip). Empty: <ip>.sslip.io."
+}
