@@ -11,6 +11,7 @@ import { transcriptView } from "./meeting/transcript.js";
 import { itemsView } from "./meeting/items.js";
 import { askView, peopleView, editLogView, activityView, consentText } from "./meeting/rail.js";
 import { shareDialog, copyLink, copyCode, exportMarkdown, printMinutes } from "./meeting/share.js";
+import { loadAccount, accountItems } from "./account.js";
 
 const cfg = JSON.parse(document.getElementById("lm-config").textContent);
 const root = document.getElementById("root");
@@ -371,15 +372,19 @@ function start(ctx) {
   }
   theme.onChange(() => renderMe());
 
+  let account = null;
+  if (isOrg) loadAccount().then((a) => { account = a; });
   function meMenu(anchor) {
     const me = ctx.me();
     if (isOrg) {
       menu(anchor, [
+        ...(account ? [...accountItems(account).slice(0, 1), "sep"] : []),
         { heading: "Record my edits as" },
         { label: "Organizer", checked: me.name === "Organizer", run: () => ctx.setOrgName("Organizer") },
         ...ctx.consented().map((n) => ({ label: displayName(n), checked: me.name === n, run: () => ctx.setOrgName(n) })),
         "sep",
         { label: theme.current() === "dark" ? "Light theme" : "Dark theme", icon: theme.current() === "dark" ? "sun" : "moon", run: () => theme.toggle() },
+        ...(account ? ["sep", ...accountItems(account).slice(1)] : []),
       ], { label: "Organizer" });
       return;
     }

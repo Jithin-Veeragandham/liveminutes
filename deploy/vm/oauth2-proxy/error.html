@@ -1,0 +1,39 @@
+{{define "error.html"}}<!doctype html>
+<!-- oauth2-proxy's error page (custom template). 403: a Google account that isn't in the allowlist. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<title>{{if eq .StatusCode 403}}Can't sign in{{else}}Sign-in problem{{end}} · LiveMinutes</title>
+<link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
+<script>(function(){var c="system";try{c=localStorage.getItem("lm-theme")||"system";}catch(e){}var d=c==="dark"||(c!=="light"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light");})();</script>
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<main class="center-screen" id="main">
+  <section class="card" aria-labelledby="t">
+    <div class="card-brand"><img class="logo" src="/static/img/logo.svg" alt=""><span>LiveMinutes</span></div>
+    <div class="state-icon state-icon--danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+    {{if eq .StatusCode 403}}
+    <h1 id="t">This account can't sign in</h1>
+    <p class="lead">LiveMinutes is open to your team only, and the Google account you picked isn't on the list.</p>
+    <div class="signin-actions">
+      <a class="btn btn--primary btn--lg" href="{{.ProxyPrefix}}/start?rd=%2Flive">Use another account</a>
+    </div>
+    <p class="fine">Should you have access? Ask whoever runs LiveMinutes to add your email.</p>
+    {{else}}
+    <h1 id="t">Sign-in didn't work</h1>
+    <p class="lead">{{.Message}}</p>
+    <div class="signin-actions">
+      <a class="btn btn--primary btn--lg" href="{{.ProxyPrefix}}/sign_in?rd=%2Flive">Try again</a>
+    </div>
+    <p class="fine">Error {{.StatusCode}}{{if .RequestID}} · request {{.RequestID}}{{end}}</p>
+    {{end}}
+  </section>
+</main>
+</body>
+</html>
+{{end}}

@@ -5,6 +5,7 @@ import { h, clear, displayName, ago, dateLong, clock } from "./util.js";
 import { icon } from "./icons.js";
 import * as theme from "./theme.js";
 import { avatar, toast, menu, dialog, empty, tooltip, skeletonLines } from "./ui.js";
+import { loadAccount, accountButton } from "./account.js";
 
 const cfg = JSON.parse(document.getElementById("lm-config").textContent);
 const root = document.getElementById("root");
@@ -47,12 +48,19 @@ function start() {
   ], { label: "Demo speed" }) } }, icon("chevron-down", { size: 16 }));
   tooltip(demoMore, "Demo speed");
   const sendBtn = h("button", { class: "btn btn--primary btn--lg", type: "button", on: { click: sendBot } }, icon("bot", { size: 16 }), "Send bot to a meeting");
+  const headerEnd = h("div", { class: "header-end" }, themeButton());
+  const where = h("p", { class: "fine", style: { marginTop: "18px" } }, "Meetings are folders in 1_ingestion/sessions/ on this computer. Only this computer can open this page; participants use their own link.");
+  // In the cloud: who is signed in (avatar menu with Sign out) instead of the theme button.
+  loadAccount().then((acc) => {
+    if (!acc) return;
+    clear(headerEnd).appendChild(accountButton(acc));
+    where.textContent = "Only signed-in team members can open this page; participants use their own link and code.";
+  });
   const app = h("div", { class: "home" },
     h("header", { class: "header" },
       h("a", { class: "brand", href: "/live" }, h("img", { class: "logo", src: "/static/img/logo.svg", alt: "" }), h("span", { text: "LiveMinutes" })),
       h("span", { class: "chip", text: "Organizer" }),
-      h("div", { class: "header-end" },
-        themeButton())),
+      headerEnd),
     h("main", { class: "home-main", id: "main" },
       h("div", { class: "home-hero" },
         h("div", {}, h("h1", { text: "Meetings" }),
@@ -61,7 +69,7 @@ function start() {
       banner,
       h("div", { class: "section-title" }, icon("list", { size: 15 }), "Recent meetings"),
       list,
-      h("p", { class: "fine", style: { marginTop: "18px" } }, "Meetings are folders in 1_ingestion/sessions/ on this computer. Only this computer can open this page; participants use their own link.")));
+      where));
   clear(root);
   root.removeAttribute("aria-busy");
   root.appendChild(app);

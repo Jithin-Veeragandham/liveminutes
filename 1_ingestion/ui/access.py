@@ -208,6 +208,14 @@ def is_signed_in_organizer(request):
     return bool(secret) and hmac.compare_digest(given.encode(), secret.encode())
 
 
+def signed_in_email(request):
+    """The Google account of a signed-in organizer (cloud deployment), from the login proxy; "" otherwise.
+    Trusted only together with the proxy's secret: Caddy sets X-Auth-Request-Email from oauth2-proxy's answer."""
+    if not is_signed_in_organizer(request):
+        return ""
+    return (request.headers.get("X-Auth-Request-Email") or "").strip()[:200]
+
+
 def is_public(request):
     """True for requests that came through a tunnel or proxy, or by a host name that is not this computer.
     Those may only reach the participant pages (/m/...) and static files. Not public: a signed-in organizer

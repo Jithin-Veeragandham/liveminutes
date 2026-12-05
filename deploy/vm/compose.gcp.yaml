@@ -18,6 +18,7 @@ services:
       - "443:443"
     volumes:
       - ../../deploy/vm/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../deploy/vm/pages:/srv/pages:ro   # the signed-out page
       - /mnt/data/caddy:/data  # HTTPS certificates, kept across deploys
     environment:
       - SITE_HOST=${SITE_HOST}
@@ -40,14 +41,16 @@ services:
       - --authenticated-emails-file=/etc/oauth2-proxy/emails.txt   # only these Google accounts
       - --cookie-secure=true
       - --cookie-expire=168h
-      - --set-xauthrequest=true
-      - --skip-provider-button=true
+      - --set-xauthrequest=true            # X-Auth-Request-Email: who is signed in (the app's account menu)
+      - --custom-templates-dir=/templates  # our sign-in and error pages (deploy/vm/oauth2-proxy/)
+      - --prompt=select_account            # Google always asks which account: "Use another account" works
     environment:
       - OAUTH2_PROXY_CLIENT_ID=${OAUTH2_PROXY_CLIENT_ID}
       - OAUTH2_PROXY_CLIENT_SECRET=${OAUTH2_PROXY_CLIENT_SECRET}
       - OAUTH2_PROXY_COOKIE_SECRET=${OAUTH2_PROXY_COOKIE_SECRET}
     volumes:
       - /mnt/data/state/allowed_emails.txt:/etc/oauth2-proxy/emails.txt:ro
+      - ../../deploy/vm/oauth2-proxy:/templates:ro
     networks:
       - attendee_network
     restart: unless-stopped

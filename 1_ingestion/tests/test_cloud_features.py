@@ -110,3 +110,16 @@ def test_a_key_that_is_not_set_up_falls_back_to_the_default(monkeypatch):
     assert ln.key_of(s) == "free"
     s.events.close()
     s.piece_log.close()
+
+
+# ================= account (who is signed in) =================
+
+async def test_account_is_shown_only_with_the_proxy_secret(app, monkeypatch):
+    b, client = app
+    monkeypatch.setattr(settings, "ORGANIZER_PROXY_SECRET", "s3cret-value")
+    signed_in = {"X-Forwarded-For": "203.0.113.9", "Host": "liveminutes.example",
+                 "X-LM-Organizer-Secret": "s3cret-value", "X-Auth-Request-Email": "pat@example.com"}
+    acc = (await (await client.get("/live/api/ui-config", headers=signed_in)).json())["account"]
+    assert acc == {"email": "pat@example.com", "sign_out": "/oauth2/sign_out?rd=%2Fsigned-out"}
+    local = await (await client.get("/live/api/ui-config", headers={"X-Auth-Request-Email": "pat@example.com"})).json()
+    assert local["account"] is None          # a laptop: the email header alone means nothing

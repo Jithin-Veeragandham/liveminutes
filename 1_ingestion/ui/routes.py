@@ -586,13 +586,18 @@ def setup(app, bridge):
                         "approved": title["minutes"].get("approved"), "edits": len(editlog.get(d.name).entries)})
         return web.json_response(out)
 
+    def account(request):
+        """Who is signed in (cloud deployment only; on a laptop there is no account: None)."""
+        email = access.signed_in_email(request)
+        return {"email": email, "sign_out": "/oauth2/sign_out?rd=%2Fsigned-out"} if email else None
+
     async def ui_config(request):
         base = access.public_base_url()
         job = bridge.notes
         return web.json_response({"public_base_url": base, "fallback": settings.LIVE_VIEW_URL,
                                   "view_access_days": settings.VIEW_ACCESS_DAYS,
                                   "notes_engine": job.engine, "gemini_keys": job.gemini_keys(),
-                                  "gemini_key_default": job.default_key()})
+                                  "gemini_key_default": job.default_key(), "account": account(request)})
 
     async def public_url(request):
         """Set or clear the participants' address. {"url": "", "only_if": <address>} clears it only if it is
