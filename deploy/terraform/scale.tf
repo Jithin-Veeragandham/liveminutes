@@ -2,14 +2,12 @@
 #
 #   Cloud SQL (Postgres)   Attendee's database: managed, daily backups, private IP only
 #   Artifact Registry      the Attendee image the bot servers run (pushed by deploy/vm/up.sh)
-#   Cloud Storage          transcripts backed up every hour from the VM (deploy/vm/backup.sh)
 #   bot servers            a managed instance group of launcher VMs (deploy/vm/launcher.sh), each running up to
 #                          var.bots_per_launcher meeting bots. Sized by deploy/vm/scaler.py on the main VM, which keeps
 #                          one free bot slot ready and never removes a server with a meeting running on it.
 
 locals {
-  scale_apis = ["sqladmin.googleapis.com", "servicenetworking.googleapis.com", "artifactregistry.googleapis.com",
-  "storage.googleapis.com"]
+  scale_apis = ["sqladmin.googleapis.com", "servicenetworking.googleapis.com", "artifactregistry.googleapis.com"]
 }
 
 resource "google_project_service" "scale_apis" {
@@ -82,7 +80,7 @@ resource "google_sql_user" "attendee" {
   password = random_password.db.result
 }
 
-# ================= image registry + transcript backups =================
+# ================= image registry =================
 
 resource "google_artifact_registry_repository" "images" {
   repository_id = "liveminutes"
@@ -100,25 +98,6 @@ resource "google_artifact_registry_repository" "images" {
     action = "DELETE"
     condition {
       older_than = "2592000s" # 30 days, except the 3 most recent
-    }
-  }
-  depends_on = [google_project_service.scale_apis]
-}
-
-resource "google_storage_bucket" "transcripts" {
-  name                        = "${var.project_id}-liveminutes-transcripts"
-  location                    = var.region
-  uniform_bucket_level_access = true
-  public_access_prevention    = "enforced"
-  versioning {
-    enabled = true
-  }
-  lifecycle_rule {
-    condition {
-      days_since_noncurrent_time = 7 # a deleted or replaced file's old copy is gone after a week
-    }
-    action {
-      type = "Delete"
     }
   }
   depends_on = [google_project_service.scale_apis]
@@ -290,10 +269,4 @@ resource "google_artifact_registry_repository_iam_member" "vm_push" {
   repository = google_artifact_registry_repository.images.name
   role       = "roles/artifactregistry.writer"
   member     = "serviceAccount:${google_service_account.vm.email}"
-}
-
-resource "google_storage_bucket_iam_member" "vm_backup" {
-  bucket = google_storage_bucket.transcripts.name
-  role   = "roles/storage.objectAdmin"
-  member = "serviceAccount:${google_service_account.vm.email}"
 }

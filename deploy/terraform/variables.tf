@@ -23,10 +23,6 @@ variable "data_disk_gb" {
   default = 30
 }
 
-variable "snapshot_days" {
-  type    = number
-  default = 7
-}
 
 variable "allowed_emails" {
   type        = list(string)

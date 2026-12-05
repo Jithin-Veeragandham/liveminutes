@@ -15,7 +15,7 @@ starts a deploy, from a computer or from GitHub.
 | **Site** | `https://liveminutes.duckdns.org` (`terraform output url`; without `domain` set, `https://<ip>.sslip.io`) |
 | **Organizer pages** (`/live`, Send bot, Share, End) | Google sign-in, only for the accounts in `allowed_emails` |
 | **Participant pages** (`/m/<meeting>`) | Public; protected by each meeting's access code, as on a laptop |
-| **Cost** | ~$45/month base from the free-trial credit (main VM ~$24, Cloud SQL ~$10, disks ~$4, IP ~$3.6, registry and backups ~$1), plus ~$0.07/hour per bot server while one runs (only when 2+ meetings run at once) |
+| **Cost** | ~$43/month base from the free-trial credit (main VM ~$24, Cloud SQL ~$10, disks ~$2, IP ~$3.6, registry ~$0.5), plus ~$0.07/hour per bot server while one runs (only when 2+ meetings run at once) |
 | **Capacity** | 1 meeting on the main VM, plus 2 per bot server, up to 3 bot servers: 7 meetings at once (`max_launchers`, `bots_per_launcher`) |
 
 ## Contents
@@ -25,8 +25,8 @@ deploy/
   README.md            this file
   HANDOFF.md           one-time GitHub setup for the repo owner (variables, environments, approvers)
   terraform/           every cloud resource (Infrastructure as Code)
-    main.tf              APIs, static IP, firewall, main VM, data disk + daily snapshots
-    scale.tf             Cloud SQL, Artifact Registry, transcript bucket, bot servers (instance group + template)
+    main.tf              APIs, static IP, firewall, main VM, data disk
+    scale.tf             Cloud SQL, Artifact Registry, bot servers (instance group + template)
     secrets.tf           Secret Manager (API keys, OAuth client, generated secrets, allowed emails)
     github.tf            Workload Identity Federation: GitHub Actions deploy without any key
     monitoring.tf        uptime check, alerts (down, memory), notes-error metric, budget
@@ -37,7 +37,6 @@ deploy/
     watchdog.sh          every minute: restart the stack if /health fails 3 times in a row
     scaler.py            the bot-server autoscaler (a service on the main VM)
     launcher.sh          a bot server's boot script: Attendee image, settings, bot launcher, heartbeat
-    backup.sh            every hour: transcripts to Cloud Storage
     attendee_settings.py Attendee's settings for Cloud SQL
     compose.gcp.yaml     cloud additions to the laptop compose files: Caddy, oauth2-proxy, Cloud SQL, Redis,
                          this VM's bot launcher, restart policies
@@ -79,7 +78,7 @@ deploy/
  │ scaler.py: adds / removes bot servers         │
  └──────────────┬────────────────────────────────┘
                 ▼
-   Cloud SQL (Attendee's database)   Cloud Storage (transcripts, hourly)   Artifact Registry (bot image)
+   Cloud SQL (Attendee's database, daily backups)        Artifact Registry (bot image)
  bridge ──▶ Groq (speech to text), Gemini (live notes; free or paid key per meeting)
 ```
 
@@ -89,10 +88,9 @@ deploy/
   - **Cloud SQL** (`liveminutes-db`, Postgres 15, private IP only): Attendee's database (bots, accounts, API
     key). Daily backups, kept 7 days.
   - **Data disk** (`liveminutes-data`, 30 GB, at `/mnt/data`): the transcripts and meeting folders, Redis, the
-    certificates and the app. Terraform refuses to delete it, and it's snapshotted daily (kept 7 days).
-  - **Cloud Storage** (`<project>-liveminutes-transcripts`): every meeting folder, copied every hour.
-    - **Deletions:** deleted meetings are deleted there too, with old copies gone after 7 days.
-    - **Never copied:** audio.
+    certificates and the app. It survives a VM rebuild, and Terraform refuses to delete it. There are no disk
+    snapshots and no transcript backup, by choice (cost). For a one-off copy: Console → **Compute Engine → Disks →
+    liveminutes-data → Create snapshot**.
 - **Bot servers** (`liveminutes-launchers` instance group, Container-Optimized OS, `e2-standard-2`) hold nothing:
   they can be removed at any time when idle. Each pulls the bot image from Artifact Registry, its settings from
   Secret Manager, and runs Attendee's launcher. Each meeting's bot runs in its own container.
@@ -226,7 +224,6 @@ These are the release decision rule of `RELEASE_PLAN.md`, section 2.
   - **Autoscaler decisions:** `liveminutes-scaler`.
   - **Bot servers:** resource **VM Instance** `liveminutes-launcher-*`. Their containers' output (the launcher and
     each meeting's bot) and `liveminutes-launcher` (boot).
-  - **Transcript backups:** `liveminutes-backup`.
   - **Database:** Cloud SQL's own logs, under resource **Cloud SQL Database** `liveminutes-db`.
 - **Metrics:** the Ops Agent reports the VM's CPU, memory and disk (**Monitoring → Dashboards → VM Instances**).
   `logging/user/liveminutes/notes_errors` counts live-notes errors such as Gemini rate limits.
@@ -289,5 +286,5 @@ server, drain then delete, keeping the needed spare, undoing a drain, and replac
 - **A shell on the VM:** `gcloud compute ssh liveminutes --zone us-central1-a --tunnel-through-iap`, then
   `sudo -i`. The app is in `/mnt/data/app/repo`. For compose commands: `cd 1_ingestion/attendee && docker compose
   --env-file ../../.env -f dev.docker-compose.yaml -f ../compose.local.yaml -f ../../deploy/vm/compose.gcp.yaml ps`.
-- **Restore from a snapshot:** Console → **Compute Engine → Snapshots**: create a disk from one, then point
+- **Restore from a snapshot** (only if you made one by hand): Console → **Compute Engine → Snapshots**: create a disk from one, then point
   `google_compute_disk.data` at it, or attach it by hand.

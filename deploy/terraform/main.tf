@@ -81,8 +81,7 @@ resource "google_project_iam_member" "vm" {
   member   = "serviceAccount:${google_service_account.vm.email}"
 }
 
-# The data disk: docker (images, postgres, redis), the app, transcripts, certificates. Kept when the VM is
-# recreated; snapshotted every day.
+# The data disk: docker (images, redis), the app, transcripts, certificates. Kept when the VM is recreated.
 resource "google_compute_disk" "data" {
   name       = "liveminutes-data"
   type       = "pd-standard"
@@ -91,28 +90,6 @@ resource "google_compute_disk" "data" {
   lifecycle {
     prevent_destroy = true
   }
-}
-
-resource "google_compute_resource_policy" "daily_snapshot" {
-  name = "liveminutes-daily-snapshot"
-  snapshot_schedule_policy {
-    schedule {
-      daily_schedule {
-        days_in_cycle = 1
-        start_time    = "08:00" # UTC, ~midnight Pacific
-      }
-    }
-    retention_policy {
-      max_retention_days    = var.snapshot_days
-      on_source_disk_delete = "KEEP_AUTO_SNAPSHOTS"
-    }
-  }
-  depends_on = [google_project_service.apis]
-}
-
-resource "google_compute_disk_resource_policy_attachment" "data" {
-  name = google_compute_resource_policy.daily_snapshot.name
-  disk = google_compute_disk.data.name
 }
 
 resource "google_compute_instance" "vm" {
@@ -141,14 +118,13 @@ resource "google_compute_instance" "vm" {
   }
 
   metadata = {
-    enable-oslogin        = "TRUE"
-    lm-host               = local.host
-    lm-db-host            = google_sql_database_instance.db.private_ip_address
-    lm-region             = var.region
-    lm-max-launchers      = tostring(var.max_launchers)
-    lm-bots-per-launcher  = tostring(var.bots_per_launcher)
-    lm-transcripts-bucket = google_storage_bucket.transcripts.name
-    startup-script        = file("${path.module}/../vm/startup.sh") # in metadata (not metadata_startup_script): updates without recreating the VM
+    enable-oslogin       = "TRUE"
+    lm-host              = local.host
+    lm-db-host           = google_sql_database_instance.db.private_ip_address
+    lm-region            = var.region
+    lm-max-launchers     = tostring(var.max_launchers)
+    lm-bots-per-launcher = tostring(var.bots_per_launcher)
+    startup-script       = file("${path.module}/../vm/startup.sh") # in metadata (not metadata_startup_script): updates without recreating the VM
   }
 
   service_account {

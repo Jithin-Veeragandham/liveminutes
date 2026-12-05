@@ -2,8 +2,8 @@
 # Runs as root on every boot of the VM (Terraform: metadata_startup_script). Idempotent.
 #  1. mounts the data disk at /mnt/data (formats it the first time): docker, the app, transcripts, certificates
 #  2. installs Docker (data on the data disk, logs to Cloud Logging) and the Ops Agent (memory/disk metrics)
-#  3. installs the watchdog (restarts the stack when /health fails 3 minutes in a row), the bot-server autoscaler
-#     (scaler.py) and the hourly transcript backup to Cloud Storage (backup.sh)
+#  3. installs the watchdog (restarts the stack when /health fails 3 minutes in a row) and the bot-server autoscaler
+#     (scaler.py)
 #  4. starts the app if it was deployed before (deploy/vm/up.sh --boot)
 set -euo pipefail
 DATA=/mnt/data
@@ -73,7 +73,7 @@ EOF
 systemctl daemon-reload
 systemctl enable --now liveminutes-watchdog.timer
 
-# ---- 3b. bot-server autoscaler + hourly transcript backup ----
+# ---- 3b. bot-server autoscaler ----
 cat > /etc/systemd/system/liveminutes-scaler.service <<'EOF'
 [Unit]
 Description=LiveMinutes bot-server autoscaler (deploy/vm/scaler.py)
@@ -85,24 +85,9 @@ RestartSec=20
 [Install]
 WantedBy=multi-user.target
 EOF
-cat > /etc/systemd/system/liveminutes-backup.service <<'EOF'
-[Unit]
-Description=LiveMinutes transcript backup to Cloud Storage
-[Service]
-Type=oneshot
-ExecStart=/bin/bash /mnt/data/app/repo/deploy/vm/backup.sh
-EOF
-cat > /etc/systemd/system/liveminutes-backup.timer <<'EOF'
-[Unit]
-Description=Back up LiveMinutes transcripts every hour
-[Timer]
-OnBootSec=15min
-OnUnitActiveSec=1h
-[Install]
-WantedBy=timers.target
-EOF
+systemctl disable --now liveminutes-backup.timer 2>/dev/null || true   # removed: no transcript backup
+rm -f /etc/systemd/system/liveminutes-backup.*
 systemctl daemon-reload
-systemctl enable --now liveminutes-backup.timer
 [ -f $DATA/app/repo/deploy/vm/scaler.py ] && systemctl enable --now liveminutes-scaler.service || true
 
 # ---- 4. the app ----
