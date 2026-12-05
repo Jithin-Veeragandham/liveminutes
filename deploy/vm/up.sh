@@ -156,6 +156,13 @@ fi
 # ---- build + start ----
 dc build liveminutes-bridge
 dc up -d --remove-orphans
+# Caddy and oauth2-proxy read files mounted from the repo; rsync replaces those files (new inode), which a running
+# container never sees. Restart them when their files changed (a 1-2 s blip on the site).
+SUM=$(cat $REPO/deploy/vm/Caddyfile $REPO/deploy/vm/oauth2-proxy/* $REPO/deploy/vm/pages/* 2>/dev/null | sha256sum | cut -c1-16)
+if [ "$SUM" != "$(cat $STATE/proxy-files.sum 2>/dev/null)" ]; then
+  log "proxy files changed: restarting caddy and oauth2-proxy"
+  dc restart caddy oauth2-proxy && echo "$SUM" > $STATE/proxy-files.sum
+fi
 for _ in $(seq 1 30); do dc exec -T attendee-app-local python manage.py migrate --noinput >/dev/null 2>&1 && break; sleep 5; done
 systemctl restart liveminutes-scaler 2>/dev/null || systemctl enable --now liveminutes-scaler 2>/dev/null || true
 for i in $(seq 1 60); do
