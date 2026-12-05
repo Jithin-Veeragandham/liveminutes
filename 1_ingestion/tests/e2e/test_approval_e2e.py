@@ -166,20 +166,25 @@ def test_force_approve_after_stop_with_whoever_approved(browser, server, watch, 
     dctx, dan = participant(browser, server, watch, demo, "Daniel Okafor", WIDE, "dark")
     pctx, priya = participant(browser, server, watch, demo, "Priya Raman", WIDE, "dark")
     everyone = [org, maya, dan, priya]
-    # Leo joins late and says yes (147 s into the script): four attendees
+    # while the meeting runs nobody can approve: no Approve or Force approve button, a hint instead
     for p in everyone:
-        expect(p.locator(".minutes-bar")).to_contain_text("waiting for Maya, Daniel, Priya, Leo", timeout=40_000)
-
-    # Maya approves while the meeting still runs: from now on the script's updates don't change the minutes
-    approve_in(maya, False)
-    for p in everyone:
-        expect(p.locator(".minutes-bar")).to_contain_text("Approved by 1 of 4 · waiting for Daniel, Priya, Leo", timeout=10_000)
-    frozen = shown_items(maya)
-    assert not any(x.startswith("a1:") for x in frozen)              # the first action item comes later (219 s)
-    expect(maya.locator(".line").filter(has_text="Priya, the onboarding update")).to_be_visible(timeout=30_000)
-    time.sleep(1)                                                        # a1 (219 s) and a2 (233 s) are in the script now
-    assert shown_items(maya) == frozen
-    expect(maya.locator(".minutes-bar")).not_to_contain_text("Changed after approval")
+        b = p.locator(".minutes-bar")
+        expect(b).to_contain_text("Draft · you can approve once the meeting ends", timeout=10_000)
+        expect(b.get_by_role("button", name=re.compile("^(Approve|Force approve)"))).to_have_count(0)
+    problems = run_axe(maya, "dark minutes bar while live")[0]
+    for p in (maya, org):                                                # ⌘K: a hint instead of the commands
+        p.keyboard.press("Meta+k" if p.evaluate("navigator.platform").startswith("Mac") else "Control+k")
+        p.get_by_role("combobox", name="Search commands").fill("approve")
+        options = p.get_by_role("option")
+        hint = options.filter(has_text="Approve minutes: you can approve once the meeting ends")
+        expect(hint).to_have_count(1)
+        expect(options.filter(has_text=re.compile("^(Approve minutes|Force approve: close the approval now)$"))).to_have_count(0)
+        hint.click()
+        expect(p.locator(".toast").filter(has_text="You can approve once the meeting ends.")).to_be_visible()
+    # Leo joins late and says yes (147 s into the script), and the action items said later (219 s, 233 s) show:
+    # nothing froze the minutes early
+    expect(maya.locator('.action-card[data-item="a1"]')).to_be_visible(timeout=40_000)
+    expect(maya.locator('.action-card[data-item="a2"]')).to_be_visible(timeout=15_000)
 
     # Stop LiveMinutes: confirm, the bot leaves, the meeting ends; no more lines
     stop = org.get_by_role("button", name="Stop LiveMinutes")
@@ -187,19 +192,26 @@ def test_force_approve_after_stop_with_whoever_approved(browser, server, watch, 
     stop.click()
     box = org.get_by_role("dialog", name="Stop LiveMinutes?")
     expect(box).to_contain_text("The bot leaves the meeting now")
-    problems = run_axe(org, "dark stop dialog")[0]
+    problems += run_axe(org, "dark stop dialog")[0]
     box.get_by_role("button", name="Stop LiveMinutes").click()
     expect(org.locator(".toast").filter(has_text="LiveMinutes stopped")).to_be_visible()
     for p in everyone:
         expect(p.locator(".state-chip")).to_contain_text("Ended", timeout=10_000)
     expect(stop).to_be_hidden()
     lines = maya.locator(".line").count()
+    items = shown_items(maya)
     time.sleep(3)                                                        # the script would have said more by now
     assert maya.locator(".line").count() == lines
     assert server.get(f"/live/{sid}/api/snapshot")["session"]["status"] == "ended"
-    assert shown_items(maya) == frozen                                   # and the minutes didn't change
-    expect(maya.locator(".minutes-bar")).not_to_contain_text("Changed after approval")
-    expect(maya.locator(".minutes-bar")).to_contain_text("Approved by 1 of 4")   # the approval stays open after Stop
+    assert shown_items(maya) == items
+
+    # now everyone can approve: the buttons are back and the count starts
+    for p in everyone:
+        expect(p.locator(".minutes-bar")).to_contain_text("Approved by 0 of 4 · waiting for Maya, Daniel, Priya, Leo", timeout=10_000)
+    expect(org.locator(".minutes-bar").get_by_role("button", name=re.compile("^Force approve"))).to_be_visible()
+    approve_in(maya, False)
+    for p in everyone:
+        expect(p.locator(".minutes-bar")).to_contain_text("Approved by 1 of 4 · waiting for Daniel, Priya, Leo", timeout=10_000)
 
     # editing still works after Stop (before the lock); Daniel's approval and Maya's edit...
     approve_in(dan, False)

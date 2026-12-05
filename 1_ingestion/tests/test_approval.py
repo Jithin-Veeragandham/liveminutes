@@ -96,9 +96,11 @@ def set_clock(monkeypatch, ms):
 
 
 async def end_meeting(b, s):
-    """The meeting ends as Attendee reports it (bot.state_change -> ended)."""
+    """The meeting ends as Attendee reports it (bot.state_change -> ended), and its last notes update is done."""
     s.state = "ended"
     await b.on_bot_state(s, {"old_state": "joined_recording", "new_state": "ended"})
+    if s.final_notes is not None:
+        await s.final_notes
 
 
 def fake_summary(monkeypatch, items):
@@ -109,7 +111,8 @@ def fake_summary(monkeypatch, items):
 # ================= approving, one by one =================
 
 async def test_partial_approvals_show_who_approved_and_who_is_waiting(meeting, hooks):
-    _, client, _, _ = meeting
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
     m = await minutes(client)
     assert m["attendees"] == list(PEOPLE) and m["approvals"] == [] and m["waiting"] == list(PEOPLE)
     assert (await approve(client, "Ann Lee", m["content_version"])).status == 200
@@ -155,7 +158,8 @@ async def test_the_last_approval_closes_locks_and_fires_the_hook_once_with_the_l
 
 
 async def test_approving_twice_adds_nothing(meeting):
-    _, client, _, _ = meeting
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
     first = await (await approve(client, "Ann Lee")).json()
     second = await (await approve(client, "Ann Lee")).json()
     assert first["change"] and second["change"] is None
@@ -164,7 +168,8 @@ async def test_approving_twice_adds_nothing(meeting):
 
 
 async def test_two_people_approving_at_the_same_moment_both_count(meeting):
-    _, client, _, _ = meeting
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
     version = (await minutes(client))["content_version"]
     a, b = await asyncio.gather(approve(client, "Ann Lee", version), approve(client, "Bob Stone", version))
     assert (a.status, b.status) == (200, 200)                     # no conflict for two approvals
@@ -187,7 +192,8 @@ async def test_the_last_two_approving_together_close_exactly_once(meeting, hooks
 
 
 async def test_approving_what_you_have_not_seen_is_refused(meeting):
-    _, client, _, _ = meeting
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
     seen = (await minutes(client))["content_version"]
     r = await post(client, "edit", {"item": "s1", "base_version": 1, "changes": {"text": "Bob's wording"}}, "Bob Stone")
     assert r.status == 200
@@ -199,7 +205,8 @@ async def test_approving_what_you_have_not_seen_is_refused(meeting):
 
 
 async def test_each_person_withdraws_only_their_own_approval(meeting):
-    _, client, _, _ = meeting
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
     await approve(client, "Ann Lee")
     r = await post(client, "approve", {"withdraw": True, "name": "Ann Lee"}, "Bob Stone")   # not Bob's to take back
     assert r.status == 200 and (await r.json())["change"] is None
@@ -234,7 +241,8 @@ async def test_withdrawing_after_everyone_approved_reopens_and_unapproves(meetin
 
 
 async def test_only_attendees_approve_and_only_the_organizer_closes(meeting):
-    _, client, _, code = meeting
+    b, client, s, code = meeting
+    await end_meeting(b, s)
     r = await approve(client, None)                               # "Organizer" isn't an attendee
     assert r.status == 403 and (await r.json())["state"] == "not_attendee"
     csrf = await join(client, code, "Ann Lee", sid=SID)
@@ -247,7 +255,8 @@ async def test_only_attendees_approve_and_only_the_organizer_closes(meeting):
 # ================= "changed after approval" =================
 
 async def test_an_edit_clears_earlier_approvals_with_a_note(meeting):
-    _, client, _, _ = meeting
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
     await approve(client, "Ann Lee")
     await approve(client, "Cy Park")
     r = await post(client, "edit", {"item": "a1", "base_version": 1, "changes": {"owner": "Bob Stone"}}, "Bob Stone")
@@ -269,7 +278,8 @@ async def test_an_edit_clears_earlier_approvals_with_a_note(meeting):
 
 
 async def test_llm_updates_after_an_approval_change_nothing_and_set_no_flag(meeting, monkeypatch):
-    _, client, _, _ = meeting
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
     gen = [{"id": "s1", "text": "Ship Friday", "type": "point", "source_line_ids": [], "version": 1},
            {"id": "s2", "text": "Budget is tight", "type": "point", "source_line_ids": [], "version": 1}]
     fake_summary(monkeypatch, gen)
@@ -297,10 +307,10 @@ async def test_llm_updates_after_an_approval_change_nothing_and_set_no_flag(meet
 
 async def test_auto_close_when_the_edit_window_ends(meeting, hooks, monkeypatch):
     b, client, s, _ = meeting
+    await end_meeting(b, s)
     await approve(client, "Ann Lee")
     await approve(client, "Bob Stone")
     await approve(client, "Dee Moss")
-    await end_meeting(b, s)
     end = (await snap(client))["session"]["window_end_ms"]
     assert end and end - access.now_ms() > settings.VIEW_ACCESS_DAYS * DAY - 60_000   # 7 days from the end
     set_clock(monkeypatch, end - 1000)                            # a second before: still open
@@ -338,8 +348,8 @@ async def test_auto_close_with_nobody_is_not_approved_and_fires_nothing(meeting,
 
 async def test_auto_close_runs_for_meetings_nobody_opens(meeting, hooks, monkeypatch):
     b, client, s, _ = meeting
-    await approve(client, "Ann Lee")
     await end_meeting(b, s)
+    await approve(client, "Ann Lee")
     end = access.expires_ms(SID, False)
     set_clock(monkeypatch, end + 1)
     rows = routes.close_if_due(routes.Meeting(b, SID))           # what the every-minute loop does
@@ -359,7 +369,8 @@ async def test_editing_does_not_move_the_edit_window(meeting, monkeypatch):
 
 
 async def test_organizer_closes_with_whoever_approved(meeting, hooks, caplog):
-    _, client, _, code = meeting
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
     await approve(client, "Ann Lee")
     version = (await minutes(client))["content_version"]
     r = await post(client, "approve", {"close": True, "reason": "Agreed by email", "content_version": version})
@@ -383,7 +394,8 @@ async def test_organizer_closes_with_whoever_approved(meeting, hooks, caplog):
 
 
 async def test_organizer_close_with_nobody_is_not_approved_and_fires_nothing(meeting, hooks):
-    _, client, _, _ = meeting
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
     r = await post(client, "approve", {"close": True})
     m = (await r.json())["minutes"]
     assert m["closed"]["how"] == "organizer" and m["closed"]["approved_by"] == [] and m["approved"] is None
@@ -392,7 +404,8 @@ async def test_organizer_close_with_nobody_is_not_approved_and_fires_nothing(mee
 
 
 async def test_withdrawing_after_an_organizer_close_reopens(meeting, hooks):
-    _, client, _, _ = meeting
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
     await approve(client, "Ann Lee")
     await post(client, "approve", {"close": True})
     r = await post(client, "approve", {"withdraw": True}, "Ann Lee")
@@ -407,11 +420,9 @@ async def test_withdrawing_after_an_organizer_close_reopens(meeting, hooks):
 
 async def test_a_wiped_meeting_unapproves(meeting, hooks):
     b, client, s, _ = meeting
-    for name in PEOPLE:
-        await approve(client, name)
     await b.on_chat(s, {"text": "no", "sender_uuid": "u2", "sender_name": "Bob Stone"})   # someone says no
     await settle()
-    assert hooks[-1] == ("unapproved", SID) and ui.approved_minutes(SID) is None
+    assert hooks == [("unapproved", SID)] and ui.approved_minutes(SID) is None
 
 
 async def test_locked_minutes_refuse_every_change(meeting):
@@ -483,38 +494,65 @@ async def test_export_tells_the_approval_in_every_state(meeting, monkeypatch):
     assert "**Status:** Approved by everyone (Ann Lee, Bob Stone, Cy Park, Dee Moss)" in text
 
 
-# ================= approving while the meeting still runs =================
+# ================= not while the meeting runs =================
 
-async def test_everyone_approving_during_the_meeting_closes_when_it_ends(meeting, hooks):
+async def test_approving_while_the_meeting_runs_is_refused(meeting, hooks, monkeypatch):
+    """Approving freezes the minutes, so it waits for the end: nothing said later can be left out."""
     b, client, s, _ = meeting
+    gen = [{"id": "s1", "text": "Ship Friday", "type": "point", "source_line_ids": [], "version": 1}]
+    fake_summary(monkeypatch, gen)
+    assert (await snap(client))["session"]["approve_wait"] == "live"
+    for name in PEOPLE:
+        r = await approve(client, name, (await minutes(client))["content_version"])
+        assert r.status == 409 and (await r.json())["state"] == "meeting_live"
+        assert (await r.json())["error"] == "You can approve the minutes once the meeting ends."
+    r = await post(client, "approve", {"close": True})                     # nor Force approve
+    assert r.status == 409 and (await r.json())["state"] == "meeting_live"
+    r = await post(client, "approve", {"withdraw": True}, "Ann Lee")       # withdrawing: nothing to take back
+    assert r.status == 200 and (await r.json())["change"] is None
+    m = await minutes(client)
+    assert m["approvals"] == [] and m["frozen_ms"] is None and not m["closed"] and not m["locked"]
+    assert not (settings.SESSIONS_DIR / SID / "edits.jsonl").exists() or lines_of() == []   # nothing written
+    text = await (await client.get(f"/live/{SID}/api/export.md")).text()
+    assert "**Status:** Draft, not approved yet. The minutes can be approved once the meeting ends." in text
+    # the live notes keep following the meeting: a point said later shows
+    gen.append({"id": "s2", "text": "A point said near the end", "type": "point", "source_line_ids": [], "version": 1})
+    await end_meeting(b, s)
+    assert (await snap(client))["session"]["approve_wait"] is None
     for name in PEOPLE:
         assert (await approve(client, name)).status == 200
     m = await minutes(client)
-    assert not m["closed"] and not m["locked"] and m["waiting"] == [] and len(m["approvals"]) == 4
+    assert m["closed"]["how"] == "everyone" and m["locked"]
     await settle()
-    assert hooks == []                                                   # someone may still join and say yes
-    r = await post(client, "edit", {"item": "s1", "base_version": 1, "changes": {"text": "still editable"}}, "Ann Lee")
-    assert r.status == 200                                               # an edit clears the approvals, as always
-    for name in PEOPLE:
-        await approve(client, name)
-    await end_meeting(b, s)                                              # the bot leaves: it closes now
-    m = await minutes(client)
-    assert m["closed"]["how"] == "everyone" and m["locked"] and m["closed"]["approved_by"] == list(PEOPLE)
-    await settle()
-    assert [h[0] for h in hooks] == ["approved"] and hooks[0][2]["approved_by"] == list(PEOPLE)
-    assert lines_of()[-1]["who"] == "LiveMinutes" and lines_of()[-1]["op"] == "close"
-    assert routes.close_if_due(routes.Meeting(b, SID)) == []             # once
+    assert len(hooks) == 1 and [i["text"] for i in hooks[0][2]["summary"]] == ["Ship Friday", "A point said near the end"]
+
+
+async def test_approving_waits_for_the_last_notes_update(meeting, hooks):
+    """The meeting ended, but its last LLM update is still running: approving waits for it too."""
+    b, client, s, _ = meeting
+    await end_meeting(b, s)
+    s.final_notes = asyncio.get_running_loop().create_future()               # the last update, still running
+    assert (await snap(client))["session"]["approve_wait"] == "final_notes"
+    r = await approve(client, "Ann Lee")
+    assert r.status == 409 and (await r.json())["state"] == "notes_finishing"
+    r = await post(client, "approve", {"close": True})
+    assert r.status == 409 and (await r.json())["state"] == "notes_finishing"
+    text = await (await client.get(f"/live/{SID}/api/export.md")).text()
+    assert "The minutes can be approved once the final notes are written." in text
+    s.final_notes.set_result(None)                                           # done
+    assert (await snap(client))["session"]["approve_wait"] is None
+    assert (await approve(client, "Ann Lee")).status == 200
+    r = await post(client, "approve", {"close": True})
+    assert r.status == 200 and (await r.json())["minutes"]["closed"]["approved_by"] == ["Ann Lee"]
 
 
 async def test_someone_who_joins_late_and_says_yes_must_approve_too(meeting, hooks):
     b, client, s, _ = meeting
-    for name in PEOPLE:
-        await approve(client, name)
     await b.on_join_leave(s, {"participant_uuid": "u9", "participant_name": "Eve Late", "event_type": "join"})
     await b.on_chat(s, {"text": "yes", "sender_uuid": "u9", "sender_name": "Eve Late"})
-    m = await minutes(client)
-    assert m["waiting"] == ["Eve Late"] and not m["closed"]
     await end_meeting(b, s)
+    for name in PEOPLE:
+        await approve(client, name)
     m = await minutes(client)
     assert not m["closed"] and m["waiting"] == ["Eve Late"]              # not everyone: still open
     assert (await approve(client, "Eve Late")).status == 200

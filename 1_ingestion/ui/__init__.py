@@ -111,10 +111,3 @@ def meeting_ended(s):
     ended = access.now_ms()     # one time for both files, so the edit window ends at the same moment either way
     access.mark_ended(s.bot_id, ended)
     write_meta(s.bot_id, ended_ms=ended, t0_ms=s.t0_ms)
-    from ui import adapters, routes
-    from ui.meeting import Meeting
-    try:   # every attendee approved while it ran: the approval closes now
-        routes.close_if_due(Meeting(adapters.BRIDGE, s.bot_id))
-    except Exception:   # noqa: BLE001  never let this stop the bridge's end-of-meeting work; page builds retry
-        import logging
-        logging.getLogger("ui").exception("closing the approval at the end of %s failed", s.bot_id)

@@ -151,13 +151,14 @@ The rest have no chip. `tests/test_source_chips.py` checks this, plus a transcri
 
 ### 3.3 Approving the minutes
 
-"Everyone" means the attendees: the people who said yes to the recording (the organizer only if they are one). Each approves for themselves.
+"Everyone" means the attendees: the people who said yes to the recording (the organizer only if they are one). Each approves for themselves, **once the meeting has ended** (or LiveMinutes was stopped) and its last notes update is done. Approving freezes the minutes, so it waits until everything said is in them.
 
 | The minutes bar says | When |
 |---|---|
-| Draft · not approved yet | Nobody has said yes yet |
+| Draft · you can approve once the meeting ends | The meeting is running: no Approve or Force approve button yet |
+| Draft · you can approve once the final notes are written | It just ended; the last notes update is still running (a few seconds) |
+| Draft · not approved yet | Nobody has said yes |
 | Approved by 2 of 4 · waiting for Priya, Daniel | Open: some have approved |
-| Approved by 4 of 4 · closes when the meeting ends | Everyone approved while the meeting still runs. It waits: someone may still join and say yes. |
 | **Approved by everyone** (green, Locked) | The last attendee approved |
 | Approved by 3 of 4 · closed automatically (Locked) | The 7-day edit window ended with 3 approvals |
 | Closed by organizer · approved by 1 of 4 (Locked) | The organizer pressed **Force approve** |
@@ -168,7 +169,7 @@ The rest have no chip. `tests/test_source_chips.py` checks this, plus a transcri
 - **Force approve** (organizer only) opens "Force approve the minutes?", with who approved, who didn't and an optional reason. **Close approval now** closes it with whoever approved so far. Nobody is recorded as approving who didn't.
 - **Locked:** once closed, every edit is refused, and the page shows the minutes read-only. The banner says "This meeting has ended. The minutes are locked: …".
 - **Changed after approval:** only a person's edit before the lock sets it. It clears the approvals given before it, with a note ("Leo edited the minutes, so the approvals of Maya, Daniel were cleared. They need to approve again."). Later LLM updates never change approved minutes, so they never set it.
-- **The same words everywhere:** the ⌘K palette (Approve, Withdraw, Force approve), the Markdown export, the print view and the home list's chip all say the same as the bar.
+- **The same words everywhere:** the ⌘K palette (Approve, Withdraw, Force approve; while the meeting runs, a hint instead), the Markdown export, the print view and the home list's chip all say the same as the bar.
 
 When the knowledge-base hooks fire: [INTEGRATION.md section 4](INTEGRATION.md#4-approved-records-only-for-the-knowledge-base).
 
@@ -180,7 +181,7 @@ The organizer's red **Stop LiveMinutes** button in the header (also in ⌘K) ask
 - the bot leaves the call (Attendee's "leave"; a Demo meeting's script stops);
 - the session ends the same way as when the meeting ends: the edit window starts, and one last notes update runs with the lines said before Stop;
 - after that, no transcript lines and no notes updates: audio still queued is dropped;
-- people can still edit and approve until the minutes lock.
+- the minutes can be approved now (not before), and edited until they lock.
 
 API: `POST /live/<meeting>/api/stop` (organizer only; 410 if LiveMinutes isn't running there any more). It answers `{"stopped", "ended", "bot_left", "attendee_status"}`. `/api/end` is the same.
 

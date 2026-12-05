@@ -86,6 +86,7 @@ class Session:
         self.leaving = False    # timed out waiting for answers, or stopped
         self.stopped = False    # the organizer pressed Stop LiveMinutes (Bridge.stop): nothing is kept after that
         self.finished = False   # the end of the meeting was handled (Bridge.on_bot_state "ended"): only once
+        self.final_notes = None  # the last notes update after the end (an asyncio task): approving waits for it
         self.sent_texts = set()  # our own chat messages, which come back through the chat webhook
 
         # live notes (notes.py): summary + action items from the LLM, None until the first audio

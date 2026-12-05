@@ -89,13 +89,13 @@ function start(ctx) {
   const avatars = h("div", { class: "avatars hide-narrow", attrs: { role: "group", "aria-label": "People in the meeting" } });
   const shareBtn = h("button", { class: "btn btn--sm", type: "button", attrs: { "aria-label": "Share" }, on: { click: () => ctx.snap && shareDialog(ctx) } }, icon("share-2", { size: 14 }), h("span", { class: "hide-phone", text: "Share" }));
   // Organizer only: Stop LiveMinutes. The bot leaves the call and the session ends the same way as when the meeting
-  // ends (one last notes update, minutes kept). People can still edit and approve until the minutes lock.
+  // ends (one last notes update, minutes kept). Then people can approve, and edit until the minutes lock.
   const stopBtn = h("button", { class: "btn btn--sm btn--danger", type: "button", hidden: true, attrs: { "aria-label": "Stop LiveMinutes" }, on: { click: () => stopLiveMinutes() } },
     icon("square", { size: 13 }), h("span", { class: "hide-phone", text: "Stop LiveMinutes" }));
   function stopLiveMinutes() {
     if (stopBtn.hidden) return;
     dialog({ title: "Stop LiveMinutes?", iconName: "square", iconKind: "danger", size: "sm",
-      description: "The bot leaves the meeting now and stops transcribing, the same as when the meeting ends. Nothing said after this is kept and the live notes stop updating. Everyone can still edit and approve the minutes until they lock.",
+      description: "The bot leaves the meeting now and stops transcribing, the same as when the meeting ends. Nothing said after this is kept and the live notes stop updating. Then everyone can approve the minutes, and edit them until they lock.",
       actions: [{ label: "Cancel", autofocus: true }, { label: "Stop LiveMinutes", danger: true, icon: "square", run: async (close) => {
         try {
           const r = await ctx.api.post("/stop", {});

@@ -4,16 +4,24 @@
 // Every attendee (who said yes to recording) approves for themselves. The approval closes when the last one
 // approves ("everyone"), when the 7-day edit window ends ("auto"), or when the organizer closes it ("organizer").
 // A closed approval locks the minutes. It records only the people who really approved.
+// Approving (and the organizer's Force approve) waits until the meeting has ended and its last notes update is
+// done: session.approve_wait is "live" or "final_notes" until then (ui/routes.py approval_wait).
 
 import { displayName, firstName } from "./util.js";
 
 const list = (names, short = false) => names.map(short ? firstName : displayName).join(", ");
 
+/** Why the minutes can't be approved yet (session.approve_wait), as a short hint. */
+export const APPROVE_HINT = {
+  live: "You can approve once the meeting ends",
+  final_notes: "You can approve once the final notes are written",
+};
+
 /**
- * The approval of `m` (session.minutes) as {state, title, label, icon, locked}.
+ * The approval of `m` (session.minutes) as {state, title, label, icon, locked}; `wait` is session.approve_wait.
  * state: "open" | "everyone" (all approved) | "partial" (closed with some) | "none" (closed with nobody).
  */
-export function approvalState(m) {
+export function approvalState(m, wait = null) {
   m = m || {};
   const c = m.closed;
   if (c) {
@@ -30,11 +38,11 @@ export function approvalState(m) {
   }
   const attendees = m.attendees || [];
   const approved = (m.approvals || []).map((a) => a.name);
-  if (!attendees.length) return { state: "open", title: "Meeting minutes", label: "Draft · not approved yet", icon: "scroll-text", locked: false };
+  const open = { state: "open", title: "Meeting minutes", icon: "scroll-text", locked: false };
+  if (wait && APPROVE_HINT[wait] && !approved.length) return { ...open, label: `Draft · ${APPROVE_HINT[wait].replace(/^./, (c) => c.toLowerCase())}` };
+  if (!attendees.length) return { ...open, label: "Draft · not approved yet" };
   const waiting = m.waiting || attendees.filter((n) => !approved.includes(n));
-  return { state: "open", title: "Meeting minutes", icon: "scroll-text", locked: false,
-    // everyone approved while the meeting still runs: it closes at the end (someone may still join and say yes)
-    label: `Approved by ${approved.length} of ${attendees.length} · ${waiting.length ? `waiting for ${list(waiting, true)}` : "closes when the meeting ends"}` };
+  return { ...open, label: `Approved by ${approved.length} of ${attendees.length}${waiting.length ? ` · waiting for ${list(waiting, true)}` : ""}` };
 }
 
 /** Who approved and who didn't, in full names (the minutes bar's tooltip, the print view). */
@@ -59,8 +67,8 @@ export function clearedNote(m, me) {
 }
 
 /** The whole approval in one sentence, the same words as the Markdown export (ui/export.py approval_status).
- *  when(ms) -> "Dec 5, 2026 at 3:14 PM". */
-export function approvalSentence(m, when) {
+ *  when(ms) -> "Dec 5, 2026 at 3:14 PM"; wait: session.approve_wait. */
+export function approvalSentence(m, when, wait = null) {
   m = m || {};
   const c = m.closed;
   if (c) {
@@ -83,9 +91,11 @@ export function approvalSentence(m, when) {
   const approvals = (m.approvals || []).map((a) => a.name);
   const attendees = m.attendees || [];
   let out = "Draft, not approved yet.";
-  if (attendees.length) {
+  if (wait === "live" && !approvals.length) out += " The minutes can be approved once the meeting ends.";
+  else if (wait === "final_notes" && !approvals.length) out += " The minutes can be approved once the final notes are written.";
+  else if (attendees.length) {
     out += ` Approved by ${approvals.length} of ${attendees.length}${approvals.length ? ` (${list(approvals)})` : ""}`;
-    out += (m.waiting || []).length ? `; waiting for ${list(m.waiting)}.` : "; it closes when the meeting ends.";
+    out += (m.waiting || []).length ? `; waiting for ${list(m.waiting)}.` : ".";
   }
   const cleared = m.cleared || [];
   if (cleared.length) {

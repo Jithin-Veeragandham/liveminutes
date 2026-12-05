@@ -273,13 +273,17 @@ organizer counts only if they are one of them.
 - Two people approving at the same moment both count. The version check (`content_version`) refuses an approval
   only when the summary, action items or title changed since that person loaded them.
 - The minutes bar shows the count and who is missing: "Approved by 2 of 4 · waiting for Priya, Daniel".
+- **Only after the meeting.** Nobody can approve (or Force approve) while the meeting runs, or while its last
+  notes update after the end is still being written. The bar says "Draft · you can approve once the meeting ends"
+  and has no Approve or Force approve button. Once the meeting ends or the organizer presses **Stop LiveMinutes**,
+  approving opens. This way an early approval can't freeze the minutes before everything said is in them.
 
 **How the approval closes.** It closes exactly once, in one of the ways below (one `close` line in the edit log).
 A closed approval **locks** the minutes: every edit, undo, add or delete is refused (HTTP 409, `"state": "locked"`).
 
 | `closed` | When | The minutes bar says | Hook |
 |---|---|---|---|
-| `"everyone"` | The last attendee approves after the meeting ended. If everyone approved while the meeting was still running, it closes the moment the meeting ends: until then someone may still join and say yes, and they must approve too. | **Approved by everyone** (green) | `minutes_approved`, with every attendee |
+| `"everyone"` | The last attendee approves. Everyone who said yes during the meeting counts, late joiners too. | **Approved by everyone** (green) | `minutes_approved`, with every attendee |
 | `"auto"` | The 7-day edit window ends (`VIEW_ACCESS_DAYS` after the meeting ended), with whoever had approved by then. It is checked when the meeting is opened or changed, and every minute for every meeting, so it happens even if nobody opens it. | **Approved by 3 of 4 · closed automatically** | `minutes_approved`, with those who approved |
 | `"organizer"` | The organizer presses **Force approve** (a confirm dialog with an optional reason). It closes at once with whoever has approved so far. Nobody is ever recorded as approving who didn't. | **Closed by organizer · approved by 1 of 4** | `minutes_approved`, with those who approved |
 | `"auto"` or `"organizer"` with nobody approved | As above, before anyone approved | **Not approved** | **None**: nothing was approved, so there's nothing to index |
@@ -305,10 +309,16 @@ automatic close, or once the edit window has ended, the approval is final.
 | `{"withdraw": true}` | an attendee | withdraws their own approval |
 | `{"close": true, "reason": "…", "content_version": "…"}` | organizer only | Force approve: closes now with whoever has approved |
 
-Other refusals: 403 `not_attendee` (only attendees approve), 403 `organizer_only` (only the organizer closes),
-409 `locked` (the approval is closed).
+Other refusals:
+- 409 `meeting_live`: the meeting is still running ("You can approve the minutes once the meeting ends.");
+- 409 `notes_finishing`: it ended, but its last notes update is still being written (a few seconds);
+- 403 `not_attendee` (only attendees approve), 403 `organizer_only` (only the organizer closes);
+- 409 `locked`: the approval is closed.
 
-The knowledge base must index **only approved minutes**, never live drafts or Demo meetings. The UI fires these hooks from [`1_ingestion/ui/routes.py`](../1_ingestion/ui/routes.py) (`approval_closed`, `approval_reopened`, `close_if_due`, `fire_hook`) and [`ui/__init__.py`](../1_ingestion/ui/__init__.py) (`meeting_ended`, `meeting_deleted`):
+The snapshot's `session.approve_wait` says the same: `null` when the minutes can be approved, else `"live"` or
+`"final_notes"`.
+
+The knowledge base must index **only approved minutes**, never live drafts or Demo meetings. The UI fires these hooks from [`1_ingestion/ui/routes.py`](../1_ingestion/ui/routes.py) (`approval_closed`, `approval_reopened`, `close_if_due`, `fire_hook`) and [`ui/__init__.py`](../1_ingestion/ui/__init__.py) (`meeting_deleted`):
 
 | Event | Hook called | Notes |
 |---|---|---|

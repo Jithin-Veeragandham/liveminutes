@@ -22,14 +22,14 @@ Protecting people's work from later LLM runs (docs/INTEGRATION.md, "Rules that p
 
 Approving the minutes (docs/INTEGRATION.md section 4; the routes are in ui/routes.py, approve):
   - Everyone = the attendees, the people who said yes to recording. Each approves separately: an op "signoff"
-    line (after {"by", "ms"}; null = withdrawn). Approving twice adds nothing.
+    line (after {"by", "ms"}; null = withdrawn). Approving twice adds nothing. Approving (and closing) is only
+    possible once the meeting has ended and its last notes update is done (ui/routes.py approval_wait).
   - A person's edit (a summary item, an action item or the title) clears every approval given before it: those
     people are listed in "cleared" until they approve again, and the minutes show "changed after approval".
     That is the only thing that sets it: the live notes can't (see the freeze above).
   - The approval closes once, with an op "close" line on field "approved": after {"how", "ms", "by",
     "approved_by", "attendees", "missing", "reason"}, plus "record" (what the knowledge base gets) if anyone
-    approved. how: "everyone" (the last attendee approved; if that was while the meeting still ran, it closes when
-    the meeting ends: ui/routes.py close_if_due), "auto" (the edit window ended: whoever had approved
+    approved. how: "everyone" (the last attendee approved), "auto" (the edit window ended: whoever had approved
     by then; nobody = "Not approved", no record) or "organizer" (closed early by the organizer, with whoever had
     approved so far: nobody is recorded as approving who didn't). Closed minutes are locked: edits are refused.
   - Withdrawing an approval after the close (allowed for "everyone" and "organizer" closes, while the edit window
@@ -425,11 +425,10 @@ class EditLog:
                                            undo_of=change))
 
     # ---------- approving the minutes (module doc; the rules for who and when are in ui/routes.py) ----------
-    async def approve(self, get_state, who, role, content_version=None, make_record=None, can_close=True):
+    async def approve(self, get_state, who, role, content_version=None, make_record=None):
         """`who` (an attendee) approves the minutes as they are now. Closes the approval ("everyone") if that was
-        the last attendee, unless can_close is False (the meeting still runs: someone may still join and say yes;
-        it closes when the meeting ends, ui/routes.py close_if_due). Returns the new lines ([] if they had
-        approved already)."""
+        the last attendee. Only after the meeting ended (ui/routes.py approval_wait). Returns the new lines ([] if
+        they had approved already)."""
         async with self._lock():
             st = get_state()
             minutes = st["minutes"]
@@ -447,7 +446,7 @@ class EditLog:
                                      "actions": [item_record(i) for i in st["actions"]]}
             self._append(rows)
             st = get_state()
-            if can_close and not st["minutes"]["waiting"]:   # the last one (or no consent list: this one is everyone)
+            if not st["minutes"]["waiting"]:   # the last one (or no consent list: this one is everyone)
                 rows += self._close(st, who, role, "everyone", make_record)
             return rows
 
@@ -506,10 +505,6 @@ class EditLog:
                 "minutes_version": minutes["version"] + 1,
                 "summary": [item_record(i) for i in st["summary"]], "actions": [item_record(i) for i in st["actions"]]}
         return self._append(rows)
-
-    def has_approvals(self):
-        """Whether anyone ever approved (cheap: from the log alone)."""
-        return any(e.get("field") == "signoff" for e in self.entries)
 
     def is_closed(self):
         """Whether the approval is closed now, from the log alone (cheap: no items are built)."""

@@ -41,9 +41,9 @@ def _names(names):
     return ", ".join(esc(n) for n in names)
 
 
-def approval_status(minutes, when):
+def approval_status(minutes, when, wait=None):
     """The minutes' approval in one sentence (export, and the same words as the page's minutes bar and print view).
-    when(ms) -> "Dec 5, 2026 at 3:14 PM"."""
+    when(ms) -> "Dec 5, 2026 at 3:14 PM"; wait: session.approve_wait ("live", "final_notes" or None)."""
     c = minutes.get("closed")
     if c:
         names, of = c.get("approved_by") or [], len(c.get("attendees") or []) or len(c.get("approved_by") or [])
@@ -64,11 +64,14 @@ def approval_status(minutes, when):
     approvals = [a["name"] for a in minutes.get("approvals") or []]
     attendees = minutes.get("attendees") or []
     out = "Draft, not approved yet."
-    if attendees:
+    if wait == "live" and not approvals:
+        out += " The minutes can be approved once the meeting ends."
+    elif wait == "final_notes" and not approvals:
+        out += " The minutes can be approved once the final notes are written."
+    elif attendees:
         out += f" Approved by {len(approvals)} of {len(attendees)}"
         out += f" ({_names(approvals)})" if approvals else ""
-        out += f"; waiting for {_names(minutes.get('waiting') or [])}." if minutes.get("waiting") else \
-            "; it closes when the meeting ends."
+        out += f"; waiting for {_names(minutes.get('waiting') or [])}." if minutes.get("waiting") else "."
     cleared = minutes.get("cleared") or []
     if cleared:
         by = cleared[-1].get("by")
@@ -95,7 +98,8 @@ def markdown(snap, tz_offset_min=0, exported_ms=None):
 
     attendees = [p["name"] for p in snap["people"] if p.get("decision") == "yes"]
     out.append(f"**Attendees:** {', '.join(esc(n) for n in attendees) or 'none recorded'}  ")
-    status = approval_status(minutes, lambda ms: f"{_when(ms, tz, '%b %d, %Y').replace(' 0', ' ')} at {_clock(ms, tz)}")
+    status = approval_status(minutes, lambda ms: f"{_when(ms, tz, '%b %d, %Y').replace(' 0', ' ')} at {_clock(ms, tz)}",
+                             session.get("approve_wait"))
     out.append(f"**Status:** {status}")
     out.append("")
 

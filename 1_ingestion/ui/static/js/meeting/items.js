@@ -8,7 +8,7 @@ import { h, clear, append, displayName, firstName, ago, dueLabel, mmss, wordDiff
 import { icon } from "../icons.js";
 import { avatar, empty, toast, menu, dialog, drawer, confirmDialog, tooltip, iconButton, skeletonLines } from "../ui.js";
 import { notesStatus } from "./notes.js";
-import { approvalState, approvalPeople, clearedNote } from "../approval.js";
+import { approvalState, approvalPeople, clearedNote, APPROVE_HINT } from "../approval.js";
 
 const FIELD_LABELS = { text: "Text", owner: "Owner", due: "Due", status: "Status", deleted: "Deleted", title: "Title", approved: "Minutes approval", signoff: "Their approval" };
 const STATUS_LABEL = { pending: "Pending", approved: "Approved", done: "Done", draft: "Draft" };
@@ -514,20 +514,25 @@ export function itemsView(ctx) {
   const minutesBar = h("div", { class: "minutes-bar", attrs: { role: "region", "aria-label": "Minutes" } });
   let lockedBefore = null;
 
-  /** Who I am to the approval: an attendee who can approve, has approved, can withdraw; the organizer can close. */
+  /** Who I am to the approval: an attendee who can approve, has approved, can withdraw; the organizer can close.
+   *  wait: why nobody can approve yet (the meeting still runs, or its final notes are being written), or null. */
   function myApproval() {
     const m = (ctx.snap && ctx.snap.session.minutes) || {};
+    const wait = (ctx.snap && ctx.snap.session.approve_wait) || null;
     const me = ctx.myName();
     const attendees = m.attendees || [];
     const mine = !!me && (m.approvals || []).some((a) => a.name === me);
     const isAttendee = !!me && (attendees.length ? attendees.includes(me) : ctx.consented().includes(me));
     const end = ctx.snap && ctx.snap.session.window_end_ms;
     const windowOpen = !(end && ctx.now() >= end) && !(m.closed && m.closed.how === "auto");
+    const couldApprove = !m.closed && !mine && (isAttendee || (!ctx.isOrg && !ctx.canApprove()));   // view only: asks for a name
     return {
-      m, mine,
-      canApprove: !m.closed && !mine && (isAttendee || (!ctx.isOrg && !ctx.canApprove())),   // view only: asks for a name
+      m, mine, wait,
+      canApprove: couldApprove && !wait,
       canWithdraw: mine && windowOpen && ctx.canApprove(),
-      canClose: ctx.isOrg && !m.closed,
+      canClose: ctx.isOrg && !m.closed && !wait,
+      // not yet: the bar's label says when, and ⌘K has a hint instead of the commands
+      later: !!wait && !m.closed && (couldApprove || ctx.isOrg),
     };
   }
 
@@ -535,7 +540,7 @@ export function itemsView(ctx) {
     if (!ctx.snap) return;
     const a = myApproval();
     const m = a.m;
-    const st = approvalState(m);
+    const st = approvalState(m, a.wait);
     const note = clearedNote(m, ctx.myName());
     clear(minutesBar);
     minutesBar.dataset.state = st.state;
@@ -569,7 +574,10 @@ export function itemsView(ctx) {
       toast("The minutes changed just now. Have a look, then approve again.", { kind: "warning", timeout: 6000 });
       ctx.refresh && ctx.refresh().catch(() => {});
     } else if (err.state === "locked") lockedNow(err);
-    else toast(err.message, { kind: "error" });
+    else if (err.state === "meeting_live" || err.state === "notes_finishing") {   // the page was behind: show the hint
+      toast(err.message, { kind: "info" });
+      ctx.refresh && ctx.refresh().catch(() => {});
+    } else toast(err.message, { kind: "error" });
   }
 
   async function approve() {
@@ -577,7 +585,7 @@ export function itemsView(ctx) {
     const m = ctx.snap.session.minutes || {};
     const ok = await confirmDialog({
       title: "Approve the minutes?", iconName: "badge-check",
-      description: `You approve them as they are now, as ${displayName(ctx.myName())}. ${m.frozen_ms ? "" : "From now on the live notes won't change them. "}If someone edits them before everyone has approved, you'll be asked to approve again. When every attendee has approved, the minutes lock.`,
+      description: `You approve them as they are now, as ${displayName(ctx.myName())}. If someone edits them before everyone has approved, you'll be asked to approve again. When every attendee has approved, the minutes lock.`,
       confirm: "Approve",
     });
     if (!ok) return;
@@ -637,6 +645,7 @@ export function itemsView(ctx) {
       a.canApprove ? { group: "Minutes", label: "Approve minutes", icon: "badge-check", keywords: "sign off approve", run: approve } : null,
       a.canWithdraw ? { group: "Minutes", label: "Withdraw my approval", icon: "undo-2", keywords: "unapprove", run: withdraw } : null,
       a.canClose ? { group: "Minutes", label: "Force approve: close the approval now", icon: "lock", keywords: "force approve close lock", run: closeApproval } : null,
+      a.later ? { group: "Minutes", label: `Approve minutes: ${APPROVE_HINT[a.wait].replace(/^./, (c) => c.toLowerCase())}`, icon: "hourglass", keywords: "approve sign off force close", run: () => toast(`${APPROVE_HINT[a.wait]}.`, { kind: "info" }) } : null,
     ].filter(Boolean);
   }
 
@@ -645,6 +654,7 @@ export function itemsView(ctx) {
     if (a.canApprove) return approve();
     if (a.canWithdraw) return withdraw();
     if (a.canClose) return closeApproval();
+    if (a.later) { toast(`${APPROVE_HINT[a.wait]}.`, { kind: "info" }); return null; }
     toast(`${approvalState(a.m).label}.`, { kind: "info" });
     return null;
   }

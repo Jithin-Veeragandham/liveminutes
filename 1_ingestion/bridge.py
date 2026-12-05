@@ -193,6 +193,8 @@ class Bridge:
             task = asyncio.create_task(self.notes.finish(s))   # last notes update with the final lines
             self.tasks.add(task)
             task.add_done_callback(self.tasks.discard)
+            s.final_notes = task   # the minutes can be approved once it's done (ui/routes.py approval_wait)
+            task.add_done_callback(lambda _: s.touch())   # open pages show the Approve button then
 
     async def on_join_leave(self, s, data):
         uuid, name, kind = data.get("participant_uuid"), data.get("participant_name"), data.get("event_type")

@@ -78,6 +78,25 @@ def window_end_ms(m):
     return access.expires_ms(m.sid, m.live)
 
 
+# Why the minutes can't be approved yet (approving and Force approve; withdrawing is always allowed).
+APPROVE_WAIT = {
+    "live": "You can approve the minutes once the meeting ends.",
+    "final_notes": "The final notes are still being written. You can approve the minutes in a moment.",
+}
+
+
+def approval_wait(m):
+    """None if the minutes can be approved now, else why not ("live" or "final_notes", see APPROVE_WAIT).
+    Approving freezes the minutes against later LLM updates, so it waits until nothing more can come in: the
+    meeting has ended (or LiveMinutes was stopped) and its last notes update is done (Bridge.on_bot_state)."""
+    if m.live:
+        return "live"
+    final = getattr(m.s, "final_notes", None) if m.s is not None else None
+    if final is not None and not final.done():
+        return "final_notes"
+    return None
+
+
 def record_base(m, st=None, summary=None, actions=None):
     """The meeting part of an approved record (editlog adds the approval, the summary and the action items)."""
     if st is None:
@@ -106,34 +125,22 @@ def state_of(m):
 
 
 def close_if_due(m, now=None):
-    """Close the approval of a meeting that isn't running any more, if it's due: when the edit window has ended
-    (with whoever approved by then: "auto"), or when every attendee approved while the meeting still ran (it
-    waits for the end, as someone may still join and say yes: "everyone"). Idempotent. Returns the new log lines
-    ([] if nothing to do). Called when the meeting ends, on every page build and write, and every minute for all
-    meetings (start_background), so it happens even when nobody has the meeting open."""
+    """Close the approval automatically if the meeting's edit window has ended ("auto": with whoever approved by
+    then). Idempotent. Returns the new log lines ([] if nothing to do). Called on every page build and write, and
+    every minute for all meetings (start_background), so it happens even when nobody has the meeting open."""
     if m.live or m.declined or not m.folder.is_dir():
         return []
     log_ = editlog.get(m.sid)
     if log_.is_closed():
         return []
     end = window_end_ms(m)
-    get_state = lambda: state_of(m)[2]   # noqa: E731
-    if end is not None and (now or access.now_ms()) >= end:
-        rows = log_.close_now(get_state, "LiveMinutes", "system", "auto", lambda: record_base(m))
-        if rows:
-            after = rows[0]["after"]
-            log.info("minutes %s: the edit window ended; approval closed automatically (approved by %s of %s)",
-                     m.sid, len(after["approved_by"]), len(after["attendees"]))
-    elif log_.has_approvals():
-        minutes = get_state()["minutes"]
-        if not minutes["approvals"] or minutes["waiting"]:
-            return []
-        rows = log_.close_now(get_state, "LiveMinutes", "system", "everyone", lambda: record_base(m))
-        if rows:
-            log.info("minutes %s: every attendee approved during the meeting; approval closed now it ended", m.sid)
-    else:
+    if end is None or (now or access.now_ms()) < end:
         return []
+    rows = log_.close_now(lambda: state_of(m)[2], "LiveMinutes", "system", "auto", lambda: record_base(m))
     if rows:
+        after = rows[0]["after"]
+        log.info("minutes %s: the edit window ended; approval closed automatically (approved by %s of %s)",
+                 m.sid, len(after["approved_by"]), len(after["attendees"]))
         try:
             approval_closed(m.sid, rows)
         except RuntimeError:   # no event loop (a script): the knowledge base rebuilds from all_approved_minutes()
@@ -274,6 +281,8 @@ def setup(app, bridge):
                 "started_ms": m.started_ms(), "ended_ms": m.ended_ms(), "server_ms": access.now_ms(),
                 "expires_ms": access.expires_ms(m.sid, m.live) if record else None,
                 "window_end_ms": window_end_ms(m),   # the edit window: the approval closes by itself then
+                # null: the minutes can be approved now; "live" / "final_notes": not yet (approval_wait)
+                "approve_wait": approval_wait(m),
                 "shared": record is not None, "minutes": st["minutes"],
                 "share": {"url": url, "public": public, "code": access.pretty(code) if code else None,
                           # posted | no_public_url (recording started without a tunnel: nothing posted)
@@ -562,7 +571,9 @@ def setup(app, bridge):
           {"content_version"}               the caller (an attendee) approves the minutes as they saw them
           {"withdraw": true}                 the caller takes their approval back (reopens a closed approval)
           {"close": true, "reason"?, "content_version"}   organizer only: close now with whoever has approved
-        Every attendee approves separately; when the last one does, the approval closes ("everyone")."""
+        Every attendee approves separately; when the last one does, the approval closes ("everyone").
+        Approving and closing wait until the meeting has ended and its last notes update is done (approval_wait):
+        409 "meeting_live" / "notes_finishing" before that."""
         m = meeting(request)
         v = viewer_for(request, m)
         editable(m, v, request)
@@ -572,9 +583,15 @@ def setup(app, bridge):
         make_record = lambda: record_base(m)  # noqa: E731
         version = body.get("content_version")
 
+        def not_yet():
+            wait = approval_wait(m)
+            if wait:
+                raise fail(409, "meeting_live" if wait == "live" else "notes_finishing", APPROVE_WAIT[wait])
+
         if body.get("close") or body.get("force"):      # the organizer closes the approval early
             if v.role != "organizer":
                 raise fail(403, "organizer_only", "Only the organizer can close the approval.")
+            not_yet()
             reason = " ".join(str(body.get("reason") or "").split())[:300]
             rows = await guarded(log_.close(get_state, v.name, v.role, "organizer", make_record, reason, version))
             if rows:
@@ -600,9 +617,8 @@ def setup(app, bridge):
                 log.info("minutes %s: %s withdrew their approval; the approval is open again", m.sid, v.name)
                 approval_reopened(m.sid)
             return edited(m, v, rows)
-        # while the meeting runs, the approval doesn't close: someone may still join and say yes (close_if_due
-        # closes it when the meeting ends, if everyone approved by then)
-        rows = await guarded(log_.approve(get_state, v.name, v.role, version, make_record, can_close=not m.live))
+        not_yet()
+        rows = await guarded(log_.approve(get_state, v.name, v.role, version, make_record))
         if any(r.get("op") == "close" for r in rows):
             log.info("minutes %s: every attendee approved; approval closed", m.sid)
             approval_closed(m.sid, rows)

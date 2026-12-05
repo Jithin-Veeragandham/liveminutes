@@ -269,9 +269,12 @@ async def test_cross_site_writes_are_refused(env):
 # ================= the edit log =================
 
 async def end_meeting(b, s):
-    """The meeting ends as Attendee reports it. The approval closes only after the meeting (someone may still join)."""
+    """The meeting ends as Attendee reports it, and its last notes update is done: the minutes can be approved now
+    (they can't while the meeting runs)."""
     s.state = "ended"
     await b.on_bot_state(s, {"old_state": "joined_recording", "new_state": "ended"})
+    if s.final_notes is not None:
+        await s.final_notes
 
 
 async def approve_all(client, csrf, sid=SID):
@@ -364,6 +367,7 @@ async def test_add_delete_and_restore_an_action_item(env):
 
 async def test_approve_items_and_minutes(env):
     b, client, s, code = env
+    await end_meeting(b, s)                      # the minutes are approved after the meeting
     csrf = await join(client, code, "Ann Lee")
     item = (await (await edit(client, csrf, "a1", 1, status="approved")).json())["item"]
     assert item["approved_by"] == "Ann Lee"
@@ -736,7 +740,8 @@ async def test_an_llm_rerun_never_overwrites_what_a_person_edited_or_approved(en
 
 
 async def test_approving_freezes_the_minutes_against_later_llm_updates(env, monkeypatch):
-    _, client, _, code = env
+    b, client, s, code = env
+    await end_meeting(b, s)
     gen = [{"id": "s1", "text": "Approved wording", "type": "point", "source_line_ids": [], "version": 1}]
     fake_summary(monkeypatch, gen)
     csrf = await join(client, code, "Ann Lee")
@@ -822,6 +827,7 @@ async def test_background_adapter_starts_with_the_bridge(aiohttp_client, monkeyp
 
 async def test_minutes_are_approved_once_every_attendee_approves(env):
     b, client, s, code = env
+    await end_meeting(b, s)
     csrf = await join(client, code, "Ann Lee")
     minutes = (await (await client.post(f"/m/{SID}/api/approve", json={}, headers={"X-CSRF-Token": csrf})).json())["minutes"]
     assert minutes["approved"] is None and [x["name"] for x in minutes["approvals"]] == ["Ann Lee"]
@@ -835,7 +841,6 @@ async def test_minutes_are_approved_once_every_attendee_approves(env):
     await edit(client, csrf, "s2", 1, text="Changed")
     snap = await (await client.get(f"/m/{SID}/api/snapshot")).json()
     assert snap["session"]["minutes"]["approvals"] == [] and snap["session"]["minutes"]["changed_since"]
-    await end_meeting(b, s)
     await client.post(f"/live/{SID}/api/approve", json={}, headers=org)
     minutes = (await (await client.post(f"/m/{SID}/api/approve", json={}, headers={"X-CSRF-Token": csrf})).json())["minutes"]
     assert minutes["approved"]["how"] == "everyone" and minutes["approved"]["approved_by"] == ["Bob Stone", "Ann Lee"]
@@ -852,7 +857,8 @@ async def test_only_attendees_approve_and_only_the_organizer_forces(env):
 
 
 async def test_organizer_closing_the_approval_is_recorded(env, monkeypatch, caplog):
-    _, client, _, code = env
+    b, client, s, code = env
+    await end_meeting(b, s)
     calls = []
     monkeypatch.setattr(adapters, "minutes_approved", lambda sid, record: calls.append(record))
     csrf = await join(client, code, "Ann Lee")

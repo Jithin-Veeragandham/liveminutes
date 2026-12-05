@@ -100,6 +100,9 @@ def test_two_participants_live_edit_conflict_undo_approve_export_print(browser, 
     for page in (maya, dan, org):
         expect(card(page, "with the three sync status states")).to_be_visible()
 
+    # the minutes can be approved once the meeting has ended
+    for page in (maya, dan, org):
+        expect(page.locator(".state-chip")).to_contain_text("Ended", timeout=60_000)
     # Maya approves the minutes: 1 of 4. Then the organizer closes the approval (Force approve), with a reason;
     # everyone sees it, and only Maya is recorded as approving
     maya.get_by_role("button", name="Approve minutes").click()

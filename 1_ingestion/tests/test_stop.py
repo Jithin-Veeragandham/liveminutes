@@ -1,6 +1,6 @@
 """The organizer's Stop LiveMinutes button (Bridge.stop, POST /live/<id>/api/stop): the bot leaves, the session ends
-the same way as when the meeting ends, nothing is transcribed or summarized after that, and people can still edit
-and approve the minutes until they lock.
+the same way as when the meeting ends, nothing is transcribed or summarized after that, and people can approve the
+minutes (not before) and edit them until they lock.
 
 Run from the repo root:  .venv/bin/python -m pytest 1_ingestion/tests/test_stop.py
 """
@@ -131,6 +131,7 @@ async def test_editing_and_approving_still_work_after_stop(env, monkeypatch):
     calls = []
     monkeypatch.setattr(adapters, "minutes_approved", lambda sid, record: calls.append(record))
     assert (await stop(client)).status == 200
+    await s.final_notes                                 # the last notes update: approving waits for it
     csrf = await join(client, code, "Ann Lee")
     items = (await snap(client))["summary"]["items"]
     first = items[0]
@@ -142,6 +143,21 @@ async def test_editing_and_approving_still_work_after_stop(env, monkeypatch):
     assert len(calls) == 1 and calls[0]["approved_by"] == ["Bob Stone", "Ann Lee"]
     r = await edit(client, csrf, first["id"], first["version"] + 1, text="Too late")
     assert r.status == 409 and (await r.json())["state"] == "locked"
+
+
+async def test_approving_is_refused_until_stop(env):
+    b, client, s, code = env
+    csrf = await join(client, code, "Ann Lee")
+    assert (await snap(client))["session"]["approve_wait"] == "live"
+    r = await client.post(f"/m/{SID}/api/approve", json={}, headers={"X-CSRF-Token": csrf})
+    assert r.status == 409 and (await r.json())["state"] == "meeting_live"
+    r = await client.post(f"/live/{SID}/api/approve", json={"close": True}, headers=ORG)      # nor Force approve
+    assert r.status == 409 and (await r.json())["state"] == "meeting_live"
+    assert (await stop(client)).status == 200
+    await s.final_notes                                 # the last notes update (with the lines said before Stop)
+    assert (await snap(client))["session"]["approve_wait"] is None
+    r = await client.post(f"/m/{SID}/api/approve", json={}, headers={"X-CSRF-Token": csrf})
+    assert r.status == 200 and [a["name"] for a in (await r.json())["minutes"]["approvals"]] == ["Ann Lee"]
 
 
 async def test_stopping_a_demo_stops_its_script(aiohttp_client):

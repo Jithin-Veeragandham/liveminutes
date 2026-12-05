@@ -148,7 +148,7 @@ export function buildPrint(ctx) {
       h("dt", { text: "Date" }), h("dd", { text: when || "—" }),
       h("dt", { text: "Platform" }), h("dd", { text: s.platform === "teams" ? "Microsoft Teams" : "Google Meet" }),
       h("dt", { text: "Attendees" }), h("dd", { text: attendees.join(", ") || "—" }),
-      h("dt", { text: "Status" }), h("dd", { text: approvalSentence(m, (ms) => `${dateLong(ms)} at ${clock(ms)}`) })),
+      h("dt", { text: "Status" }), h("dd", { text: approvalSentence(m, (ms) => `${dateLong(ms)} at ${clock(ms)}`, s.approve_wait) })),
     sample ? h("div", { class: "pm-note", text: sample }) : null,
     h("section", { class: "pm-section" }, h("h2", { text: "Summary" }),
       points.length ? h("ul", {}, points.map((i) => h("li", {}, i.text, src(i)))) : h("p", { text: "Nothing yet." })),
