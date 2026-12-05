@@ -1,7 +1,7 @@
 // The right-hand rail: Ask (past meetings, sample data for now), People (consent + who's online),
 // and for the organizer the whole Edit log and the bot's Activity (+ Bot logs).
 
-import { h, clear, displayName, ago, clock, debounce } from "../util.js";
+import { h, clear, displayName, ago, clockSec, debounce } from "../util.js";
 import { icon } from "../icons.js";
 import { avatar, empty, toast, drawer, skeletonLines, iconButton, menu } from "../ui.js";
 import { diffRow, opVerb, fieldValue } from "./items.js";
@@ -181,7 +181,7 @@ export function activityView(ctx) {
     h("div", { class: "panel-head" }, icon("activity", { size: 16, cls: "head-icon" }), h("h2", { id: "h-activity", text: "Activity" }), h("span", { class: "spacer" }), logsBtn),
     body);
   function row(a) {
-    return h("li", { class: `k-${a.kind}` }, h("time", { text: a.time || clock(a.ms) }), icon(ACT_ICON[a.kind] || "info", { size: 14 }), h("span", { class: "a-text", text: a.text }));
+    return h("li", { class: `k-${a.kind}` }, h("time", { text: a.ms ? clockSec(a.ms) : a.time }), icon(ACT_ICON[a.kind] || "info", { size: 14 }), h("span", { class: "a-text", text: a.text }));
   }
   function render(change) {
     if (!ctx.snap) return;

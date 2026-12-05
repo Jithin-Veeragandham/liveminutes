@@ -103,6 +103,11 @@ export function clock(ms) {
   return ms ? new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "";
 }
 
+/** Like clock(), with seconds: for logs. In the viewer's own time zone (the server's strings are in its zone). */
+export function clockSec(ms) {
+  return ms ? new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }) : "";
+}
+
 export function dateLong(ms) {
   return ms ? new Date(ms).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "";
 }
