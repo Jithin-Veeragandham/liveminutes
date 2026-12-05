@@ -23,7 +23,8 @@ swapon --show | grep -q $DATA/swapfile || swapon $DATA/swapfile
 # ---- 2. Docker + Ops Agent ----
 mkdir -p /etc/docker
 cat > /etc/docker/daemon.json <<'EOF'
-{"data-root": "/mnt/data/docker", "log-driver": "gcplogs", "log-opts": {"gcp-meta-name": "liveminutes"}}
+{"data-root": "/mnt/data/docker", "log-driver": "gcplogs", "log-opts": {"gcp-meta-name": "liveminutes"},
+ "features": {"containerd-snapshotter": false}}
 EOF
 if ! command -v docker >/dev/null; then
   log "installing docker"
@@ -35,6 +36,14 @@ if ! command -v docker >/dev/null; then
     > /etc/apt/sources.list.d/docker.list
   apt-get update -qq
   apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
+fi
+# Docker 29 keeps images in containerd's store (/var/lib/containerd, on the small boot disk) unless the classic
+# store is chosen above; then everything is under data-root on the data disk. Restart if the setting changed.
+if ! docker info --format '{{.DockerRootDir}}' 2>/dev/null | grep -q /mnt/data/docker \
+   || docker info 2>/dev/null | grep -q "io.containerd.snapshotter"; then
+  systemctl restart docker
+  rm -rf /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs /var/lib/containerd/io.containerd.content.v1.content
+  systemctl restart containerd docker
 fi
 systemctl enable --now docker
 if ! systemctl is-active --quiet google-cloud-ops-agent; then

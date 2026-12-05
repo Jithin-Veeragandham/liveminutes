@@ -84,6 +84,9 @@ if [ ! -f $STATE/bootstrapped ]; then
   log "Attendee is set up"
 fi
 
+# The bridge runs as uid 10001 and reads its TLS key (made by make_certs.sh as root).
+chown 10001 $REPO/1_ingestion/certs/server.key $REPO/1_ingestion/certs/server.crt
+
 # ---- build + start ----
 dc build liveminutes-bridge
 dc up -d --remove-orphans

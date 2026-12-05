@@ -142,8 +142,8 @@ resource "google_compute_instance" "vm" {
   metadata = {
     enable-oslogin = "TRUE"
     lm-host        = local.host
+    startup-script = file("${path.module}/../vm/startup.sh") # in metadata (not metadata_startup_script): updates without recreating the VM
   }
-  metadata_startup_script = file("${path.module}/../vm/startup.sh")
 
   service_account {
     email  = google_service_account.vm.email
