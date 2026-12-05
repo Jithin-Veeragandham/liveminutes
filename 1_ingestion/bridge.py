@@ -179,7 +179,7 @@ class Bridge:
             names = [p.name for p in s.present()]
             s.consent_log("asked", people=names)
             await self.say(s, consent_message(names, teams=s.is_teams()))
-        if new == "joined_recording" and self.live_url and not s.link_posted:
+        if new == "joined_recording" and self.live_url and settings.ORGANIZER_LINK_IN_CHAT and not s.link_posted:
             s.link_posted = True
             # One line of plain text, so it is safe on Teams (typed key by key) and Meet alike.
             await self.say(s, f"Live transcript (organizer's computer only): {self.live_url}/live/{s.bot_id}")

@@ -27,6 +27,9 @@ WEBHOOK_PORT = 8776     # webhooks from Attendee + the live view, plain http://
 CERT_DIR = HERE / "certs"         # made by make_certs.sh
 SESSIONS_DIR = HERE / "sessions"  # one folder per bot: transcript.txt, pieces.jsonl, consent.jsonl, ...
 LIVE_VIEW_URL = "http://localhost:8776"  # posted in the meeting chat as <url>/live/<bot_id>; "" = don't post
+# Also post the organizer's own link (<LIVE_VIEW_URL>/live/<bot_id>) in the chat. The cloud turns it off: there the
+# participants' link is the site, and a signed-in organizer who opens it goes on to their view (deploy/vm/Caddyfile).
+ORGANIZER_LINK_IN_CHAT = os.environ.get("ORGANIZER_LINK_IN_CHAT", "1") != "0"
 # The bridge as the bot (inside Docker) reaches it. Used by the live view's "Send bot" tab, like send_bot.sh.
 # Bridge running on your own machine instead of in Docker: BRIDGE_HOST=host.docker.internal
 BRIDGE_HOST = os.environ.get("BRIDGE_HOST", "liveminutes-bridge")

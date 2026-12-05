@@ -124,7 +124,9 @@ resource "google_compute_instance" "vm" {
     lm-region            = var.region
     lm-max-launchers     = tostring(var.max_launchers)
     lm-bots-per-launcher = tostring(var.bots_per_launcher)
-    startup-script       = file("${path.module}/../vm/startup.sh") # in metadata (not metadata_startup_script): updates without recreating the VM
+    lm-down-alert        = google_monitoring_alert_policy.down.name # turned off while the VM sleeps on purpose
+    startup-script       = file("${path.module}/../vm/startup.sh")  # in metadata (not metadata_startup_script): updates without recreating the VM
+    shutdown-script      = file("${path.module}/../vm/shutdown.sh")
   }
 
   service_account {
@@ -137,6 +139,8 @@ resource "google_compute_instance" "vm" {
     on_host_maintenance = "MIGRATE"
   }
 
+  resource_policies = google_compute_resource_policy.schedule[*].id # the nightly sleep (schedule.tf)
+
   allow_stopping_for_update = true
-  depends_on                = [google_project_iam_member.vm]
+  depends_on                = [google_project_iam_member.vm, google_project_iam_member.schedule_agent]
 }

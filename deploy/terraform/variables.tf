@@ -14,7 +14,7 @@ variable "zone" {
 
 variable "machine_type" {
   type        = string
-  default     = "e2-medium" # 2 vCPU, 4 GB: the Chrome bot needs ~2 GB, the rest ~0.8 GB
+  default     = "e2-standard-2" # 2 full vCPU, 8 GB. e2-medium (shared, ~1 core sustained) hung Teams' first page load for 120 s
   description = "e2-micro (free tier, 1 GB) is too small for the meeting bot."
 }
 
@@ -78,4 +78,26 @@ variable "max_launchers" {
   type        = number
   default     = 3
   description = "The scaler never runs more bot servers than this (cost cap)."
+}
+
+# ---- nightly sleep (schedule.tf) ----
+variable "schedule_enabled" {
+  type        = bool
+  default     = true
+  description = "Stop the main VM every night (sleep_cron) and start it again (wake_cron)."
+}
+
+variable "sleep_cron" {
+  type    = string
+  default = "0 0 * * *" # midnight
+}
+
+variable "wake_cron" {
+  type    = string
+  default = "0 10 * * *" # 10 am
+}
+
+variable "schedule_time_zone" {
+  type    = string
+  default = "America/New_York" # Eastern, follows daylight saving
 }

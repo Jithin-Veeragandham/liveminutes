@@ -52,6 +52,9 @@ resource "google_monitoring_alert_policy" "down" {
       }
     }
   }
+  lifecycle {
+    ignore_changes = [enabled] # the VM turns it off while it sleeps on purpose (deploy/vm/shutdown.sh)
+  }
   documentation {
     content = "https://${local.host}/health is failing. Check: deploy/scripts/status.sh, then Logs Explorer (deploy/README.md, Logs)."
   }

@@ -15,7 +15,7 @@ starts a deploy, from a computer or from GitHub.
 | **Site** | `https://liveminutes.duckdns.org` (`terraform output url`; without `domain` set, `https://<ip>.sslip.io`) |
 | **Organizer pages** (`/live`, Send bot, Share, End) | Google sign-in, only for the accounts in `allowed_emails` |
 | **Participant pages** (`/m/<meeting>`) | Public; protected by each meeting's access code, as on a laptop |
-| **Cost** | ~$43/month base from the free-trial credit (main VM ~$24, Cloud SQL ~$10, disks ~$2, IP ~$3.6, registry ~$0.5), plus ~$0.07/hour per bot server while one runs (only when 2+ meetings run at once) |
+| **Cost** | ~$68/month base from the free-trial credit (main VM ~$49, Cloud SQL ~$10, disks ~$2, IP ~$3.6, registry ~$0.5), plus ~$0.07/hour per bot server while one runs (only when 2+ meetings run at once) |
 | **Capacity** | 1 meeting on the main VM, plus 2 per bot server, up to 3 bot servers: 7 meetings at once (`max_launchers`, `bots_per_launcher`) |
 
 ## Contents
@@ -70,7 +70,7 @@ deploy/
                        └─ everything else  ──▶ oauth2-proxy: signed in and allowed?
                                                  yes ─▶ bridge :8776 + X-LM-Organizer-Secret  (organizer)
                                                  no  ─▶ Google sign-in page
- ┌───────────── main VM (e2-medium) ─────────────┐        ┌──── bot servers (0-3, autoscaled) ────┐
+ ┌───────────── main VM (e2-standard-2) ───────────┐        ┌──── bot servers (0-3, autoscaled) ────┐
  │ bridge ◀── wss audio / webhooks ──────────────┼────────┤ launcher → bot containers (Chrome)   │
  │ Attendee app, scheduler, worker               │        │ 2 meetings each (e2-standard-2)      │
  │ Redis (queue) ◀───────────────────────────────┼────────┤                                      │
@@ -82,7 +82,7 @@ deploy/
  bridge ──▶ Groq (speech to text), Gemini (live notes; free or paid key per meeting)
 ```
 
-- **Main VM** (`e2-medium`: 2 vCPUs, 4 GB), Debian 12, in `us-central1-a`.
+- **Main VM** (`e2-standard-2`: 2 vCPUs, 8 GB; e2-medium was too slow for Teams in Chrome), Debian 12, in `us-central1-a`.
   - **Memory:** one meeting bot (~2 GB) plus the rest of the stack (~1 GB). A 2 GB swap file absorbs peaks.
 - **Where the data lives**, all kept when a VM is rebuilt:
   - **Cloud SQL** (`liveminutes-db`, Postgres 15, private IP only): Attendee's database (bots, accounts, API

@@ -90,6 +90,16 @@ rm -f /etc/systemd/system/liveminutes-backup.*
 systemctl daemon-reload
 [ -f $DATA/app/repo/deploy/vm/scaler.py ] && systemctl enable --now liveminutes-scaler.service || true
 
+# ---- 3c. the "is down" alert: back on (shutdown.sh turns it off when the VM stops on purpose) ----
+md() { curl -sf -H Metadata-Flavor:Google "http://metadata.google.internal/computeMetadata/v1/$1"; }
+ALERT=$(md instance/attributes/lm-down-alert || true)
+if [ -n "$ALERT" ]; then
+  TOKEN=$(md instance/service-accounts/default/token | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+  curl -sf -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+    "https://monitoring.googleapis.com/v3/$ALERT?updateMask=enabled" -d '{"enabled": true}' >/dev/null \
+    && log "down alert on" || log "could not turn the down alert on"
+fi
+
 # ---- 4. the app ----
 if [ -f $DATA/app/repo/deploy/vm/up.sh ]; then
   log "starting the app"

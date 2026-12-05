@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "status: what runs (commit, notes engine, health, memory). stop/start: the VM (data and IP are kept)"
+        description: "status: what runs (commit, notes engine, health, memory). wake: start the VM outside its hours and wait for the site. stop/start: the VM (data and IP are kept)"
         type: choice
-        options: [status, stop, start]
+        options: [status, wake, stop, start]
         default: status
 
 permissions:
@@ -30,4 +30,8 @@ jobs:
           GCP_PROJECT: ${{ vars.GCP_PROJECT }}
           ACTION: ${{ inputs.action }}
         run: |
-          if [ "$ACTION" = status ]; then bash deploy/scripts/status.sh; else bash deploy/scripts/vm.sh "$ACTION"; fi
+          case "$ACTION" in
+            status) bash deploy/scripts/status.sh ;;
+            wake)   bash deploy/scripts/wake.sh ;;
+            *)      bash deploy/scripts/vm.sh "$ACTION" ;;
+          esac

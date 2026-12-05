@@ -64,6 +64,7 @@ services:
   liveminutes-bridge:
     environment:
       - BRIDGE_HOST=${CONTROL_HOST}  # bots and webhooks reach the bridge by this name; its certificate includes it
+      - ORGANIZER_LINK_IN_CHAT=0     # one link in the chat: organizers who open it while signed in get their view
     ports:
       - "${INTERNAL_IP}:8775:8775"   # audio from bots (wss)
       - "${INTERNAL_IP}:8776:8776"   # webhooks
