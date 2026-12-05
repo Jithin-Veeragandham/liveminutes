@@ -3,8 +3,8 @@
 Same interface as the LLM summarizer (2_summarization/llm/summarizer.py: update(notes, chunk, part, total,
 context) -> Notes, as_transcript(lines)), so notes.py runs either one the same way. Each update re-reads the
 whole meeting so far:
-  summary       TextRank (2_summarization/baselines/textrank.py) with the tuned settings
-                (2_summarization/tuning/results/textrank_best.json, full mode: live, the meeting so far is
+  summary       TextRank (2_summarization/baselines/textrank.py) with the tuned, length-capped settings
+                (2_summarization/tuning/results/textrank_best_capped.json, full mode: live, the meeting so far is
                 re-ranked every update, which is what full mode on the transcript so far means)
   action items  the phrase rules (3_action_items/baselines/rules.py) with their dev-tuned settings
 Deterministic: the same transcript always gives the same notes. No API calls, no key, no quota.
@@ -16,8 +16,10 @@ from datetime import date
 import settings
 
 NAME = "baseline:TextRank + rules"
-# Tuned TextRank (textrank_best.json): 1.5 x the AMI train split's average human summary length (160 words).
-TEXTRANK = {"words": 240, "min_line_words": 16, "clean": True, "speaker_names": True}
+# Tuned TextRank, capped at the human length (textrank_best_capped.json, full mode): words_scale 1.0 x the AMI train
+# split's average human summary length (160 words). The uncapped best (1.5 x, 240 words) scored higher on ROUGE only
+# by writing longer summaries; this is the setting the results report as the tuned baseline.
+TEXTRANK = {"words": 160, "min_line_words": 16, "clean": True, "speaker_names": True}
 
 
 def load(name, path):

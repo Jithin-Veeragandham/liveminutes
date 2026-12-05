@@ -38,6 +38,9 @@ MODELS = [
     ("TextRank default (baseline)", "live 120s", lambda r: r["model"] == "textrank" and tag(r) == "default" and chunk(r) == 120),
     ("TextRank tuned", "full", lambda r: r["model"] == "textrank" and tag(r) == "tuned" and r["mode"] == "full"),
     ("TextRank tuned", "live 120s", lambda r: r["model"] == "textrank" and tag(r) == "tuned" and r["mode"] == "recursive" and chunk(r) == 120),
+    # Capped at the human summary length (words_scale 1.0): the baseline notes engine (1_ingestion/notes_baseline.py)
+    ("TextRank tuned, capped", "full", lambda r: r["model"] == "textrank" and tag(r) == "capped" and r["mode"] == "full"),
+    ("TextRank tuned, capped", "live 120s", lambda r: r["model"] == "textrank" and tag(r) == "capped" and r["mode"] == "recursive" and chunk(r) == 120),
     ("BART tuned", "full", lambda r: r["model"] == "bart" and tag(r) == "tuned" and r["mode"] == "full"),
     ("BART tuned", "live 120s", lambda r: r["model"] == "bart" and tag(r) == "every120s"),
     ("BART tuned", "live 180s", lambda r: r["model"] == "bart" and tag(r) == "tuned" and r["mode"] == "recursive"),
