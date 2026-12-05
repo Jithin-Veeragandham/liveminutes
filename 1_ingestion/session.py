@@ -83,7 +83,9 @@ class Session:
         self.recording = not consent_required  # THE GATE: audio is only kept while this is True
         self.prompted = False   # consent request sent
         self.declined = False   # someone said no
-        self.leaving = False    # timed out waiting for answers
+        self.leaving = False    # timed out waiting for answers, or stopped
+        self.stopped = False    # the organizer pressed Stop LiveMinutes (Bridge.stop): nothing is kept after that
+        self.finished = False   # the end of the meeting was handled (Bridge.on_bot_state "ended"): only once
         self.sent_texts = set()  # our own chat messages, which come back through the chat webhook
 
         # live notes (notes.py): summary + action items from the LLM, None until the first audio

@@ -106,17 +106,27 @@ def mark_ended(sid, ms=None):
         _write_record(sid, record)
 
 
+# The meeting's own files, written while it runs. Not the edit log or other files the UI writes later: editing the
+# minutes must not move the end of the edit window.
+MEETING_FILES = ("pieces.jsonl", "transcript.txt", "events.jsonl", "consent.jsonl", "notes.json", "demo.json")
+
+
 def expires_ms(sid, live):
-    """When the code stops working: VIEW_ACCESS_DAYS after the meeting ended. None while it runs.
-    A meeting that is not running and never got an "ended" event (the bridge restarted) counts as
-    ended at its last file change."""
+    """When the code stops working, which is also the end of the edit window (the minutes' approval closes then,
+    ui/routes.py): VIEW_ACCESS_DAYS after the meeting ended. None while it runs. The end is the "ended" event
+    (access.json, else meta.json). A meeting that is not running and never got one (the bridge restarted)
+    counts as ended at the last change to its own files."""
     if live:
         return None
-    record = read_record(sid) or {}
-    ended = record.get("ended_ms")
+    ended = (read_record(sid) or {}).get("ended_ms")
+    if not ended:
+        try:
+            ended = json.loads((settings.SESSIONS_DIR / sid / "meta.json").read_text()).get("ended_ms")
+        except (OSError, ValueError):
+            ended = None
     if not ended:
         folder = settings.SESSIONS_DIR / sid
-        times = [p.stat().st_mtime for p in folder.iterdir()] if folder.is_dir() else []
+        times = [(folder / n).stat().st_mtime for n in MEETING_FILES if (folder / n).exists()]
         ended = int(max(times, default=time.time()) * 1000)
     return int(ended + settings.VIEW_ACCESS_DAYS * 86_400_000)
 

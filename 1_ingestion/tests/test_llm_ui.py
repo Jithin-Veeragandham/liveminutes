@@ -15,7 +15,7 @@ import notes
 import settings
 import ui
 from session import now_ms
-from tests.test_ui import Bridge, approve_all, clean, consented_meeting, edit, join  # noqa: F401  (clean: autouse fixture)
+from tests.test_ui import Bridge, approve_all, clean, consented_meeting, edit, end_meeting, join  # noqa: F401  (clean: autouse)
 from ui import adapters, demo, live_notes
 
 SID = "bot_ui_test"
@@ -154,21 +154,60 @@ async def test_edited_approved_and_deleted_items_survive_later_llm_runs(llm_env)
     assert "llm-a4" in acts                                             # new items still come in
 
 
-async def test_approved_minutes_stay_frozen_until_the_approval_is_undone(llm_env):
+def shown(d):
+    """What a reader sees: every summary point and action item, as text, owner and due date, in order."""
+    return ([(i["id"], i["text"], i["type"]) for i in d["summary"]["items"]],
+            [(i["id"], i["text"], i["owner"], i["due"]) for i in d["actions"]["items"]])
+
+
+async def test_llm_updates_after_an_approval_change_nothing_and_set_no_flag(llm_env):
     b, client, s, code = llm_env
     await update(b, s)
     csrf = await join(client, code, "Ann Lee")
-    r = await approve_all(client, csrf)
-    change = (await r.json())["change"]
-    approved = {i["id"]: i["text"] for i in (await snap(client))["summary"]["items"]}
+    before = await snap(client)
+    r = await client.post(f"/m/{SID}/api/approve", json={"content_version": before["session"]["minutes"]["content_version"]},
+                          headers={"X-CSRF-Token": csrf})
+    assert r.status == 200
+    approved = await snap(client)
+    assert shown(approved) == shown(before)
+    # the LLM rewrites points, changes owners and due dates, and adds a point and an action item
+    await update(b, s, [(T0 + 60_000, T0 + 63_000, "Ann Lee", "I'll draft the launch email.")])
+    assert b.notes.provider.calls == 2
+    d = await snap(client)
+    assert shown(d) == shown(approved)                                  # nothing changed
+    m = d["session"]["minutes"]
+    assert not m["changed_since"] and m["cleared"] == [] and [a["name"] for a in m["approvals"]] == ["Ann Lee"]
+    assert m["content_version"] == approved["session"]["minutes"]["content_version"]   # Bob's approval still fits
+    # Bob approves too (everyone now, but the meeting still runs: it closes at the end); more updates change nothing
+    minutes = (await (await approve_all(client, csrf)).json())["minutes"]
+    assert minutes["waiting"] == [] and not minutes["locked"]
+    await update(b, s, [(T0 + 70_000, T0 + 72_000, "Bob Stone", "Also, the budget is now 3,000 euros.")])
+    d = await snap(client)
+    assert shown(d) == shown(approved) and not d["session"]["minutes"]["changed_since"]
+    # the meeting ends: the last notes update comes, the approval closes, the minutes lock, still unchanged
+    await end_meeting(b, s)
+    for _ in range(50):
+        if b.notes.provider.calls == 4:
+            break
+        await asyncio.sleep(0.02)
+    d = await snap(client)
+    assert d["session"]["minutes"]["locked"] and d["session"]["minutes"]["approved"]["approved_by"] == ["Ann Lee", "Bob Stone"]
+    assert shown(d) == shown(approved) and not d["session"]["minutes"]["changed_since"]
+
+
+async def test_withdrawing_keeps_the_minutes_as_first_approved(llm_env):
+    b, client, s, code = llm_env
+    await update(b, s)
+    csrf = await join(client, code, "Ann Lee")
+    approved = await snap(client)
+    await client.post(f"/m/{SID}/api/approve", json={}, headers={"X-CSRF-Token": csrf})
+    await client.post(f"/m/{SID}/api/approve", json={"withdraw": True}, headers={"X-CSRF-Token": csrf})
     await update(b, s, [(T0 + 60_000, T0 + 63_000, "Ann Lee", "I'll draft the launch email.")])
     d = await snap(client)
-    now = {i["id"]: i["text"] for i in d["summary"]["items"]}
-    assert all(now[k] == v for k, v in approved.items())                # as approved, not the LLM's rewrite
-    assert d["session"]["minutes"]["changed_since"]                     # the LLM's new point is flagged
-    await client.post(f"/m/{SID}/api/undo", json={"item": "minutes", "change": change}, headers={"X-CSRF-Token": csrf})
-    after = {i["id"]: i["text"] for i in (await snap(client))["summary"]["items"]}
-    assert after["llm-s3"].endswith("now 2,000 euros.")                 # not approved any more: live again
+    assert shown(d) == shown(approved) and d["session"]["minutes"]["approvals"] == []
+    assert not d["session"]["minutes"]["changed_since"]
+    # people can still edit them by hand
+    assert (await edit(client, csrf, "llm-s3", 1, text="Budget: 2,000 euros.")).status == 200
 
 
 async def test_status_line_with_countdown_and_latency_for_the_organizer_only(llm_env):

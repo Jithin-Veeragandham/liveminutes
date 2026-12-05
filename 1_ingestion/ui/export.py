@@ -37,6 +37,46 @@ def _mmss(seconds):
     return f"{s // 60:02d}:{s % 60:02d}"
 
 
+def _names(names):
+    return ", ".join(esc(n) for n in names)
+
+
+def approval_status(minutes, when):
+    """The minutes' approval in one sentence (export, and the same words as the page's minutes bar and print view).
+    when(ms) -> "Dec 5, 2026 at 3:14 PM"."""
+    c = minutes.get("closed")
+    if c:
+        names, of = c.get("approved_by") or [], len(c.get("attendees") or []) or len(c.get("approved_by") or [])
+        missing = f" Not approved by {_names(c['missing'])}." if c.get("missing") and names else ""
+        reason = f" Reason: {esc(c['reason'])}" if c.get("reason") else ""
+        on = when(c["ms"]) if c.get("ms") else ""
+        if c["how"] == "everyone":
+            return f"Approved by everyone ({_names(names)}), {on}."
+        if c["how"] == "auto":
+            if not names:
+                return f"Not approved: nobody approved before the edit window ended ({on})."
+            return f"Approved by {len(names)} of {of} ({_names(names)}), closed automatically when the edit window ended ({on}).{missing}"
+        if c["how"] == "organizer":
+            if not names:
+                return f"Closed by the organizer ({esc(c.get('by') or 'Organizer')}) {on}: not approved, nobody had approved.{reason}"
+            return f"Closed by the organizer ({esc(c.get('by') or 'Organizer')}) {on}, approved by {len(names)} of {of} ({_names(names)}).{missing}{reason}"
+        return f"Approved by {_names(names)} {on}."   # an older log: one person's approval
+    approvals = [a["name"] for a in minutes.get("approvals") or []]
+    attendees = minutes.get("attendees") or []
+    out = "Draft, not approved yet."
+    if attendees:
+        out += f" Approved by {len(approvals)} of {len(attendees)}"
+        out += f" ({_names(approvals)})" if approvals else ""
+        out += f"; waiting for {_names(minutes.get('waiting') or [])}." if minutes.get("waiting") else \
+            "; it closes when the meeting ends."
+    cleared = minutes.get("cleared") or []
+    if cleared:
+        by = cleared[-1].get("by")
+        out += (f" Changed after approval: {esc(by)} edited the minutes, so the approval{'s' if len(cleared) > 1 else ''} of "
+                f"{_names([c['name'] for c in cleared])} {'were' if len(cleared) > 1 else 'was'} cleared.")
+    return out
+
+
 def markdown(snap, tz_offset_min=0, exported_ms=None):
     tz = _tz(tz_offset_min)
     session, minutes = snap["session"], snap["session"]["minutes"]
@@ -55,24 +95,7 @@ def markdown(snap, tz_offset_min=0, exported_ms=None):
 
     attendees = [p["name"] for p in snap["people"] if p.get("decision") == "yes"]
     out.append(f"**Attendees:** {', '.join(esc(n) for n in attendees) or 'none recorded'}  ")
-    if minutes.get("approved"):
-        a = minutes["approved"]
-        on = f"on {_when(a['ms'], tz, '%b %d, %Y').replace(' 0', ' ')} at {_clock(a['ms'], tz)}"
-        if a.get("mode") == "everyone":
-            status = f"Approved by every attendee ({', '.join(esc(n) for n in a.get('signed', []))}), {on}"
-        elif a.get("mode") == "forced":
-            status = f"Approved for everyone by the organizer ({esc(a['by'])}) {on}"
-            if a.get("missing"):
-                status += f"; not approved by {', '.join(esc(n) for n in a['missing'])}"
-            if a.get("reason"):
-                status += f". Reason: {esc(a['reason'])}"
-        else:
-            status = f"Approved by {esc(a['by'])} {on}"
-        if minutes.get("changed_since"):
-            status += " (edited after approval)"
-    else:
-        done = [x["name"] for x in minutes.get("signoffs", [])]
-        status = "Draft, not approved yet" + (f" (approved so far by {', '.join(esc(n) for n in done)})" if done else "")
+    status = approval_status(minutes, lambda ms: f"{_when(ms, tz, '%b %d, %Y').replace(' 0', ' ')} at {_clock(ms, tz)}")
     out.append(f"**Status:** {status}")
     out.append("")
 

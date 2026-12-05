@@ -12,6 +12,7 @@ import { itemsView } from "./meeting/items.js";
 import { askView, peopleView, editLogView, activityView, consentText } from "./meeting/rail.js";
 import { shareDialog, copyLink, copyCode, exportMarkdown, printMinutes } from "./meeting/share.js";
 import { loadAccount, accountItems } from "./account.js";
+import { approvalState } from "./approval.js";
 
 const cfg = JSON.parse(document.getElementById("lm-config").textContent);
 const root = document.getElementById("root");
@@ -87,18 +88,21 @@ function start(ctx) {
   const conn = h("span", { class: "conn row", hidden: true, attrs: { role: "status" } });
   const avatars = h("div", { class: "avatars hide-narrow", attrs: { role: "group", "aria-label": "People in the meeting" } });
   const shareBtn = h("button", { class: "btn btn--sm", type: "button", attrs: { "aria-label": "Share" }, on: { click: () => ctx.snap && shareDialog(ctx) } }, icon("share-2", { size: 14 }), h("span", { class: "hide-phone", text: "Share" }));
-  // Organizer only: the bot leaves the call and the meeting ends as usual (last notes update, minutes kept).
-  const endBtn = h("button", { class: "btn btn--sm btn--danger", type: "button", hidden: true, attrs: { "aria-label": "End meeting" }, on: { click: () => endMeeting() } },
-    icon("log-out", { size: 14 }), h("span", { class: "hide-phone", text: "End" }));
-  function endMeeting() {
-    dialog({ title: "End the meeting?", iconName: "log-out", iconKind: "danger",
-      description: "The bot leaves the call and stops transcribing. The transcript, notes and minutes are kept, and participants can still open them.",
-      actions: [{ label: "Cancel", autofocus: true }, { label: "End meeting", danger: true, icon: "log-out", run: async (close) => {
+  // Organizer only: Stop LiveMinutes. The bot leaves the call and the session ends the same way as when the meeting
+  // ends (one last notes update, minutes kept). People can still edit and approve until the minutes lock.
+  const stopBtn = h("button", { class: "btn btn--sm btn--danger", type: "button", hidden: true, attrs: { "aria-label": "Stop LiveMinutes" }, on: { click: () => stopLiveMinutes() } },
+    icon("square", { size: 13 }), h("span", { class: "hide-phone", text: "Stop LiveMinutes" }));
+  function stopLiveMinutes() {
+    if (stopBtn.hidden) return;
+    dialog({ title: "Stop LiveMinutes?", iconName: "square", iconKind: "danger", size: "sm",
+      description: "The bot leaves the meeting now and stops transcribing, the same as when the meeting ends. Nothing said after this is kept and the live notes stop updating. Everyone can still edit and approve the minutes until they lock.",
+      actions: [{ label: "Cancel", autofocus: true }, { label: "Stop LiveMinutes", danger: true, icon: "square", run: async (close) => {
         try {
-          await ctx.api.post("/end", {});
+          const r = await ctx.api.post("/stop", {});
           close();
-          endBtn.hidden = true;
-          toast("Ending the meeting: the bot is leaving the call.", { kind: "success" });
+          stopBtn.hidden = true;
+          toast(r.bot_left ? "LiveMinutes stopped: the bot left the meeting." : "LiveMinutes stopped. The bot didn't confirm it left; check the call.", { kind: r.bot_left ? "success" : "warning" });
+          ctx.refresh && ctx.refresh().catch(() => {});
         } catch (err) { close(); toast(err.message, { kind: "error" }); }
       } }] });
   }
@@ -114,7 +118,7 @@ function start(ctx) {
     h("div", { class: "title-block" }, platformEl, h("div", { class: "title-stack" }, h("div", { class: "row", style: { gap: "6px", minWidth: "0" } }, titleEl, demoChip), subEl, phoneSub)),
     h("div", { class: "header-status hide-phone" }, livePill, stateChip, elapsed),
     conn,
-    h("div", { class: "header-end" }, avatars, endBtn, shareBtn, cmdBtn, themeBtn, meBtn));
+    h("div", { class: "header-end" }, avatars, stopBtn, shareBtn, cmdBtn, themeBtn, meBtn));
 
   const banners = h("div");
   const colA = h("div", { class: "col col--transcript" });
@@ -241,7 +245,7 @@ function start(ctx) {
     const live = s.status === "recording" && (ctx.conn === "live" || ctx.conn === "polling");
     livePill.hidden = !live;
     stateChip.hidden = live;
-    endBtn.hidden = !(isOrg && !s.demo && ["joining", "paused", "recording"].includes(s.status));
+    stopBtn.hidden = !(isOrg && ["joining", "paused", "recording"].includes(s.status));
     const st = {
       joining: ["Joining", "", "loader-circle"], paused: [s.waiting.length ? `Paused · waiting for ${s.waiting.map(firstName).join(", ")}` : "Paused", "chip--warning", "pause"],
       ended: ["Ended", "", "circle-check"], declined: ["Stopped · notes deleted", "chip--danger", "ban"], recording: ["Recording", "chip--danger", "circle-dot"],
@@ -295,7 +299,8 @@ function start(ctx) {
     if (ctx.conn === "reconnecting" || ctx.conn === "offline")
       add("warning", "wifi-off", ctx.conn === "offline" ? "You're offline. The page catches up as soon as you're back." : "Connection lost. Reconnecting…");
     if (s.status === "declined") add("danger", "ban", "Recording was stopped because someone said no. The bridge deleted the transcript and the notes.");
-    else if (s.status === "ended" && s.expires_ms) add("info", "circle-check", `This meeting has ended. The notes stay open for editing until ${new Date(s.expires_ms).toLocaleDateString(undefined, { month: "short", day: "numeric" })}.`);
+    else if (s.status === "ended" && ctx.locked()) add("info", "lock", `This meeting has ended. The minutes are locked: ${approvalState(s.minutes).label.replace(/^./, (c) => c.toLowerCase())}.`);
+    else if (s.status === "ended" && s.expires_ms) add("info", "circle-check", `This meeting has ended. The minutes can be edited and approved until ${new Date(s.expires_ms).toLocaleDateString(undefined, { month: "short", day: "numeric" })}; then the approval closes on its own.`);
     if (!isOrg && !ctx.me().name && s.status !== "declined")
       add("info", "eye", "You're viewing only. Pick your name to edit the summary and action items.", h("button", { class: "btn btn--sm", type: "button", text: "Pick my name", on: { click: switchName } }));
     if (isOrg && !s.demo && s.status !== "declined") {
@@ -421,6 +426,9 @@ function start(ctx) {
   });
   ctx.on("export", () => exportMarkdown(ctx));
   ctx.on("print", () => printMinutes(ctx));
+  ctx.on("lock", () => renderHeader());   // the minutes locked or reopened: renaming the meeting follows
+  // the organizer picked whom to record their edits (and approval) as: the header and the minutes bar follow
+  ctx.on("me", () => { renderMe(); I.render(); });
   ctx.refresh = async () => { const snap = await ctx.api.get("/snapshot"); handle("snapshot", snap); };
 
   // ---------- palette + shortcuts ----------
@@ -435,8 +443,9 @@ function start(ctx) {
       { group: "Actions", label: "Search the transcript", icon: "search", hint: "/", run: () => { showPanel("transcript"); T.focusSearch(); } },
       ...(ctx.canEdit() ? [
         { group: "Actions", label: "Add an action item", icon: "plus", keywords: "new task todo", run: () => { showPanel("actions"); I.addNew(); } },
-        { group: "Actions", label: "Approve minutes", icon: "badge-check", run: () => I.approveMinutes() },
       ] : []),
+      ...I.approvalCommands(),
+      ...(isOrg && !stopBtn.hidden ? [{ group: "Meeting", label: "Stop LiveMinutes", icon: "square", keywords: "end leave bot stop", run: stopLiveMinutes }] : []),
       { group: "Actions", label: "Export minutes (Markdown)", icon: "download", keywords: "download md", run: () => exportMarkdown(ctx) },
       { group: "Actions", label: "Print or save as PDF", icon: "printer", keywords: "pdf print minutes", run: () => printMinutes(ctx) },
       { group: "Share", label: "Copy link", icon: "link", run: () => copyLink(ctx) },

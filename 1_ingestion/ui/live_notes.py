@@ -15,19 +15,26 @@ This module turns each new version of those notes into contract items, once per 
              counts if only one person has it). No match: "" and the text ends with "(owner said: X)".
   due        "by Friday", "tomorrow", "tonight", "November 21", ISO dates: a YYYY-MM-DD date counted from the
              meeting's day. Phrases that name no day ("next meeting") stay in due_text and due is "".
-  sources    the LLM gives none. A new action item is mapped to the lines of the update it first appeared in (the
-             lines sent that time, plus the context lines resent with them), then to the 1-2 lines there that share
-             the most words with the task. A summary point: the 1-3 lines of the whole meeting that share the most
-             words with it. Matched items keep their lines.
+  sources    the LLM gives none, so each item gets the one transcript line it most likely came from (best_lines):
+             the line sharing the most rare words with it (light stemming, idf weights). Lines of the update an
+             action item first came with count 3 times, and lines said by or naming its owner 1.6 times. Weak
+             matches get no line at all, so the page shows no chip rather than a wrong one (an action item needs 2
+             shared words covering 20% of its weight, a summary point 3 words and 15%). An item is matched again
+             when the LLM rewords it (or its owner changes), or while it has no line; otherwise it keeps its line.
+             On the held-out synthetic meetings' gold evidence lines this cut the action items with a wrong chip
+             from 40% to 7%, and the summary points from 66% to 13% (docs/UI.md, "Source chips";
+             tests/test_source_chips.py).
 
 Kept in sessions/<meeting>/llm_items.json (ids, counters, which lines were sent), so a bridge restart keeps the ids.
 """
 import difflib
 import json
+import math
 import re
 from datetime import date, datetime, timedelta
 
 STATE_FILE = "llm_items.json"
+MATCHER = 2              # best_lines version; items saved by an older one are matched again (rematch)
 SUMMARY_MATCH = 0.5      # similarity needed to be "the same point" as an item of the last update
 ACTION_MATCH = 0.5
 CONTEXT_LINES = 6        # lines of the previous update resent as context (llm_summarizer: context_lines)
@@ -149,16 +156,79 @@ def line_ms(line):
     return int(line["id"][1:]) if line["id"][1:].isdigit() else 0
 
 
-def best_lines(text, lines, k):
-    """Ids of the k lines that share the most words with text (at least 2 shared words), in time order."""
-    want = words(text)
+def stem(word):
+    """A light stem, so "testers", "tester" and "testing" match, and "shipped" matches "ship"."""
+    for suffixes in ((("ies", "y"), ("ied", "y"), ("ing", ""), ("ed", ""), ("es", ""), ("s", "")),
+                     (("er", ""), ("ly", ""))):
+        for suffix, repl in suffixes:
+            if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+                word = word[:len(word) - len(suffix)] + repl
+                break
+    if len(word) > 3 and word[-1] == word[-2] and word[-1] not in "lsz":
+        word = word[:-1]             # shipp -> ship, plann -> plan
+    if len(word) > 3 and word.endswith("e"):
+        word = word[:-1]             # agree / agreed, note / notes
+    return word
+
+
+def terms(text):
+    return {stem(w) for w in re.findall(r"[a-z0-9]+", (text or "").lower()) if w not in STOP and len(w) > 2}
+
+
+# How sure a source line must be (tuned on the synthetic meetings' gold evidence lines, train and dev splits only;
+# docs/UI.md "Source chips"). Below this the item gets no chip: no chip is better than one that points at the
+# wrong line.
+SUMMARY_SOURCE = {"min_shared": 3, "min_cover": 0.15}
+ACTION_SOURCE = {"min_shared": 2, "min_cover": 0.2}
+PREFER = 3.0        # lines of the update the item first appeared in count 3 times (that's when it was said)
+OWNER = 1.6         # a line said by the action item's owner, or naming them, counts 1.6 times
+
+
+def best_lines(text, lines, k=1, prefer=(), owner="", min_shared=2, min_cover=0.0):
+    """Ids of the (at most k) transcript lines `text` most likely came from, in time order; [] if no line is a
+    sure enough match. A line's score is the sum of the weights of the words it shares with text, where a word
+    said in few lines of the meeting weighs more than one said everywhere (idf). Words are lightly stemmed.
+    A line needs `min_shared` shared words and must cover `min_cover` of text's weight. Lines in `prefer` (the
+    update the item came with) and lines said by or naming `owner` count more. More than one line only on a tie."""
+    want = terms(text)
+    if not want or not lines:
+        return []
+    per_line = [(line, terms(line["text"])) for line in lines]
+    df = {}
+    for _, ts in per_line:
+        for w in ts:
+            df[w] = df.get(w, 0) + 1
+    n = len(per_line)
+    weight = {w: math.log((n + 1) / (df.get(w, 0) + 0.5)) for w in want}
+    total = sum(weight.values())
+    prefer = set(prefer)
+    owner_words = {t for t in tokens(owner) if len(t) > 2 and t not in STOP}
     scored = []
-    for line in lines:
-        shared = len(want & words(line["text"]))
-        if shared >= 2:
-            scored.append((shared, -line["start"], line))
-    top = sorted(scored, key=lambda x: (x[0], x[1]), reverse=True)[:k]
-    return [l["id"] for _, _, l in sorted(top, key=lambda x: x[2]["start"])]
+    for line, ts in per_line:
+        shared = want & ts
+        if len(shared) < min_shared:
+            continue
+        score = sum(weight[w] for w in shared)
+        if score < min_cover * total:
+            continue
+        if line["id"] in prefer:
+            score *= PREFER
+        if owner_words and (owner_words & set(tokens(line.get("speaker"))) or owner_words & set(tokens(line["text"]))):
+            score *= OWNER
+        scored.append((score, line["start"], line))
+    if not scored:
+        return []
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    top = [line for score, _, line in scored if score >= scored[0][0] * 0.999][:k]
+    return [line["id"] for line in sorted(top, key=lambda line: line["start"])]
+
+
+def summary_lines(text, lines):
+    return best_lines(text, lines, 1, **SUMMARY_SOURCE)
+
+
+def action_lines(task, lines, prefer=(), owner=""):
+    return best_lines(task, lines, 1, prefer=prefer, owner=owner, **ACTION_SOURCE)
 
 
 # ================= the book: one meeting's items =================
@@ -171,10 +241,11 @@ class Book:
         self.summary, self.actions = d.get("summary", []), d.get("actions", [])
         self.seen = list(d.get("seen", []))        # ids of the lines already sent to the LLM, in order
         self.updated_ms = d.get("updated_ms")
+        self.matcher = d.get("matcher", 1)         # which best_lines matched the sources (MATCHER)
 
     def to_dict(self):
         return {"key": self.key, "next_s": self.next_s, "next_a": self.next_a, "summary": self.summary,
-                "actions": self.actions, "seen": self.seen, "updated_ms": self.updated_ms}
+                "actions": self.actions, "seen": self.seen, "updated_ms": self.updated_ms, "matcher": self.matcher}
 
     @staticmethod
     def public(items):
@@ -228,11 +299,32 @@ def current(meeting):
     book = load(meeting)
     if book.key != key:
         rebuild(book, meeting, notes, sent_until)
-        book.key, book.updated_ms = key, updated_ms
-        if meeting.folder.is_dir():
-            (meeting.folder / STATE_FILE).write_text(json.dumps(book.to_dict()))
+        book.key, book.updated_ms, book.matcher = key, updated_ms, MATCHER
+        save(book, meeting)
+    elif book.matcher != MATCHER:
+        rematch(book, meeting)
+        save(book, meeting)
     remap(book, meeting)
     return book
+
+
+def save(book, meeting):
+    if meeting.folder.is_dir():
+        (meeting.folder / STATE_FILE).write_text(json.dumps(book.to_dict()))
+
+
+def rematch(book, meeting):
+    """Items an older version matched to lines (saved in llm_items.json): match them again, once, with today's
+    best_lines, over the lines the LLM had seen."""
+    seen = set(book.seen)
+    lines = [l for l in meeting.lines() if l["id"] in seen] or meeting.lines()
+    for item in book.summary:
+        item["source_line_ids"] = summary_lines(item["text"], lines)
+    for item in book.actions:
+        item["source_line_ids"] = action_lines(item.get("_task", item["text"]), lines, item.get("_window", ()),
+                                               item.get("owner", ""))
+    book.matcher = MATCHER
+    book._rows = None
 
 
 def remap(book, meeting):
@@ -245,12 +337,15 @@ def remap(book, meeting):
     from ui.meeting import merge_rows
     line_of = {start: f"t{line[0]}" for line in merge_rows(rows) for start in line[4]}
     for item in book.summary + book.actions:
-        ids = []
-        for lid in item.get("source_line_ids", []):
-            new = line_of.get(int(lid[1:])) if lid[1:].isdigit() else None
-            if new and new not in ids:
-                ids.append(new)
-        item["source_line_ids"] = ids
+        for key in ("source_line_ids", "_window"):
+            if key not in item:
+                continue
+            ids = []
+            for lid in item[key]:
+                new = line_of.get(int(lid[1:])) if lid[1:].isdigit() else None
+                if new and new not in ids:
+                    ids.append(new)
+            item[key] = ids
     book._rows = len(rows)
 
 
@@ -277,7 +372,7 @@ def rebuild(book, meeting, notes, sent_until):
         out.append({"id": old["id"], "type": "decision" if DECISION.search(text) else "point", "text": text,
                     "version": old["version"] + 1 if changed else old["version"],
                     "source_line_ids": old["source_line_ids"] if not changed and old["source_line_ids"]
-                    else best_lines(text, sent, 3)})
+                    else summary_lines(text, sent)})
     book.summary = out
 
     # action items
@@ -287,8 +382,8 @@ def rebuild(book, meeting, notes, sent_until):
     for n, a in enumerate(raw):
         old = book.actions[pairs[n]] if n in pairs else None
         if old is None:
-            old = {"id": f"llm-a{book.next_a}", "version": 0,
-                   "source_line_ids": best_lines(a["task"], window, 2) or best_lines(a["task"], sent, 2)}
+            # the update it first came with: when it was most likely said (kept, for when the LLM rewords it)
+            old = {"id": f"llm-a{book.next_a}", "version": 0, "source_line_ids": [], "_window": [l["id"] for l in window]}
             book.next_a += 1
         owner_said, due_text = (a.get("owner") or "").strip(), (a.get("due") or "").strip()
         owner = match_owner(owner_said, names) or ""
@@ -297,7 +392,11 @@ def rebuild(book, meeting, notes, sent_until):
             text = f"{text} (owner said: {owner_said})"   # someone not in the meeting, or not matched
         item = {"id": old["id"], "text": text[:300], "owner": owner, "due": resolve_due(due_text, day),
                 "due_text": due_text, "status": "pending", "source_line_ids": old["source_line_ids"],
-                "_task": a["task"]}
+                "_task": a["task"], "_window": old.get("_window") or [l["id"] for l in window]}
+        if not item["source_line_ids"] or old.get("_task") != a["task"] or old.get("owner") != owner:
+            # new, reworded, or not found yet: look again (the lines it came with count most)
+            said_by = owner or ("" if " ".join(tokens(owner_said)) in NOBODY else owner_said)
+            item["source_line_ids"] = action_lines(a["task"], sent, item["_window"], said_by)
         same = all(old.get(k) == item[k] for k in ("text", "owner", "due", "due_text"))
         item["version"] = old["version"] if same else old["version"] + 1
         out.append(item)

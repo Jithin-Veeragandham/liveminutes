@@ -142,7 +142,7 @@ class Bridge:
         trigger, data = payload.get("trigger"), payload.get("data", {})
         s = self.session(payload.get("bot_id", "unknown_bot"))
         s.bot_name = (payload.get("bot_metadata") or {}).get("bot_name") or s.bot_name  # set by send_bot.sh
-        if not s.declined:
+        if not s.declined and not s.events.closed:   # closed: the session ended (Stop), Attendee is still reporting
             s.events.write(json.dumps({"recv_ms": now_ms(), **payload}) + "\n")
             s.events.flush()
 
@@ -183,7 +183,8 @@ class Bridge:
             s.link_posted = True
             # One line of plain text, so it is safe on Teams (typed key by key) and Meet alike.
             await self.say(s, f"Live transcript (organizer's computer only): {self.live_url}/live/{s.bot_id}")
-        if new == "ended":
+        if new == "ended" and not s.finished:   # only once: after Stop, Attendee still reports "ended" later
+            s.finished = True
             ui.meeting_ended(s)  # the access code expires VIEW_ACCESS_DAYS from now
             if s.declined:
                 status = await self.attendee(s, "delete_data")
@@ -272,6 +273,28 @@ class Bridge:
             self.drop_audio(s)
         s.consent_log("paused", reason=reason)
         await self.attendee(s, "pause_recording")
+
+    async def stop(self, s, by="the organizer"):
+        """The organizer's Stop LiveMinutes button: end the session now, the same way as when the meeting ends
+        (on_bot_state "ended": the access window starts, one last notes update with the lines said before Stop,
+        transcript and minutes kept). Audio is no longer kept from this moment: pieces still queued or being
+        transcribed are dropped, so no transcript line and no notes update comes after that last one.
+        Returns Attendee's HTTP status for "leave" (0 = no answer; Demo: 200). The session ends either way."""
+        if s.stopped or s.finished or s.declined:
+            return 200
+        s.stopped = s.leaving = True
+        s.recording = False
+        self.drop_audio(s)
+        s.consent_log("stopped", by=by)
+        s.note("state", f"Stopped by {by}: LiveMinutes is leaving the meeting")
+        status = await self.attendee(s, "leave")
+        if s.demo:
+            from ui import demo
+            demo.stop(s.bot_id)
+        old, s.state = s.state, "ended"
+        await self.on_bot_state(s, {"old_state": old, "new_state": "ended"})
+        s.touch()
+        return status
 
     async def decline(self, s, name):
         """Someone said no: stop, leave, delete."""
@@ -465,7 +488,7 @@ class Bridge:
             return 0, str(e), {}
 
     async def transcribe(self, s, piece):
-        if s.declined:
+        if s.declined or s.stopped:
             return
         speaker = s.speakers[piece.uuid]
         s.n += 1
@@ -476,8 +499,8 @@ class Bridge:
         for attempt in range(1, 5):  # first try + 3 retries
             sent_ms = now_ms()
             status, body, headers = await self.upload(wav, speaker.prompt)
-            if s.declined:
-                return  # someone said no during the upload: keep nothing
+            if s.declined or s.stopped or s.finished:
+                return  # someone said no, the organizer stopped LiveMinutes or the meeting ended meanwhile: keep nothing
             if status not in (429, 500, 502, 503, 0) or attempt == 4:
                 break
             wait = float(headers.get("retry-after") or 2 * attempt)
@@ -498,7 +521,7 @@ class Bridge:
             label_wait_ms = max(0, settings.LABEL_GRACE_MS - (now_ms() - piece.speech_end_ms)) if text else 0
             if label_wait_ms:
                 await asyncio.sleep(label_wait_ms / 1000)
-                if s.declined:
+                if s.declined or s.stopped:
                     return
             self.label_if_due(s, piece, force=True)
 
