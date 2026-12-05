@@ -33,8 +33,11 @@ imeta() { curl -fsS -H "Metadata-Flavor: Google" "http://metadata.google.interna
 publish_secret() {
   local sum; sum=$(sha256sum "$2" | cut -c1-16)
   [ "$(cat "$STATE/$1.sha" 2>/dev/null)" = "$sum" ] && return 0
-  gcloud secrets versions add "liveminutes-$1" --data-file="$2" >/dev/null && echo "$sum" > "$STATE/$1.sha"
-  log "secret $1 updated"
+  if gcloud secrets versions add "liveminutes-$1" --data-file="$2" >/dev/null; then
+    echo "$sum" > "$STATE/$1.sha"; log "secret $1 updated"
+  else
+    log "could not store secret $1"; return 1
+  fi
 }
 
 # ---- the code ----
@@ -120,7 +123,7 @@ fi
 chown 10001 certs/server.key certs/server.crt
 # Bots trust our CA through the code folder they mount (SSL_CERT_FILE=/attendee/local-ca/ca-bundle.pem).
 mkdir -p attendee/local-ca && install -m 644 certs/container/ca-bundle.pem attendee/local-ca/ca-bundle.pem
-publish_secret bridge-ca-bundle attendee/local-ca/ca-bundle.pem
+publish_secret bridge-ca-bundle certs/ca.crt   # our CA only (Secret Manager holds 64 KB); bot servers add the system CAs
 publish_secret attendee-env attendee/.env
 
 # ---- once: Attendee's database from the local Postgres container to Cloud SQL ----

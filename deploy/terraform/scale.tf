@@ -150,7 +150,7 @@ resource "google_secret_manager_secret_version" "redis" {
   secret_data = random_password.redis.result
 }
 
-# attendee-env (Attendee's own keys) and bridge-ca-bundle (trust for the bridge's certificate) are written by
+# attendee-env (Attendee's own keys) and bridge-ca-bundle (our CA certificate, which signed the bridge's) are written by
 # deploy/vm/up.sh on the main VM, which made them.
 resource "google_secret_manager_secret_iam_member" "vm_scale_read" {
   for_each  = google_secret_manager_secret.scale

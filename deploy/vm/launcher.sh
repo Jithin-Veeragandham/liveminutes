@@ -42,7 +42,9 @@ fi
 # ---- 2. settings ----
 secret attendee-env > "$CODE/.env"
 mkdir -p "$CODE/local-ca"
-secret bridge-ca-bundle > "$CODE/local-ca/ca-bundle.pem"
+# The bots trust the system CAs (for Meet, Teams, ...) plus ours, which signed the bridge's certificate.
+docker run --rm --entrypoint cat "$IMG" /etc/ssl/certs/ca-certificates.crt > "$CODE/local-ca/ca-bundle.pem"
+secret bridge-ca-bundle >> "$CODE/local-ca/ca-bundle.pem"
 umask 077
 cat > "$HOME/worker.env" <<EOF
 DJANGO_SETTINGS_MODULE=attendee.settings.liveminutes_cloud
