@@ -22,11 +22,12 @@ if [[ ! -f ca.crt ]]; then
     -keyout ca.key -out ca.crt 2>/dev/null
 fi
 
-cat > server.ext <<'EOF'
+SAN="DNS:liveminutes-bridge,DNS:host.docker.internal,DNS:host.lima.internal,DNS:localhost,IP:127.0.0.1,IP:192.168.5.2"
+cat > server.ext <<EOF
 basicConstraints=CA:FALSE
 keyUsage=digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
-subjectAltName=DNS:liveminutes-bridge,DNS:host.docker.internal,DNS:host.lima.internal,DNS:localhost,IP:127.0.0.1,IP:192.168.5.2${CERT_EXTRA_SAN:+,$CERT_EXTRA_SAN}
+subjectAltName=$SAN${CERT_EXTRA_SAN:+,$CERT_EXTRA_SAN}
 EOF
 openssl req -newkey rsa:2048 -nodes -sha256 -subj "/CN=host.docker.internal" \
   -keyout server.key -out server.csr 2>/dev/null
