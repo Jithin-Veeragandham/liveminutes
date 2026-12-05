@@ -25,6 +25,9 @@ resource "google_monitoring_uptime_check_config" "health" {
   content_matchers {
     content = "ok"
   }
+  lifecycle {
+    create_before_destroy = true # a new host makes a new check; the alert must move to it before the old one goes
+  }
 }
 
 resource "google_monitoring_alert_policy" "down" {
