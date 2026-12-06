@@ -19,10 +19,11 @@ This module turns each new version of those notes into contract items, once per 
              the line sharing the most rare words with it (light stemming, idf weights). Lines of the update an
              action item first came with count 3 times, and lines said by or naming its owner 1.6 times. Weak
              matches get no line at all, so the page shows no chip rather than a wrong one (an action item needs 2
-             shared words covering 20% of its weight, a summary point 3 words and 15%). An item is matched again
+             shared words covering 20% of its weight, a summary point 2 words and 15%; how they were chosen:
+             tools/tune_source_chips.py). An item is matched again
              when the LLM rewords it (or its owner changes), or while it has no line; otherwise it keeps its line.
              On the held-out synthetic meetings' gold evidence lines this cut the action items with a wrong chip
-             from 40% to 7%, and the summary points from 66% to 13% (docs/UI.md, "Source chips";
+             from 40% to 7%, and the summary points from 66% to 16% (docs/UI.md, "Source chips";
              tests/test_source_chips.py).
 
 Kept in sessions/<meeting>/llm_items.json (ids, counters, which lines were sent), so a bridge restart keeps the ids.
@@ -34,7 +35,8 @@ import re
 from datetime import date, datetime, timedelta
 
 STATE_FILE = "llm_items.json"
-MATCHER = 2              # best_lines version; items saved by an older one are matched again (rematch)
+MATCHER = 3              # best_lines version; items saved by an older one are matched again (rematch)
+                         # 2: weighted words and thresholds; 3: a summary point needs 2 shared words, not 3
 SUMMARY_MATCH = 0.5      # similarity needed to be "the same point" as an item of the last update
 ACTION_MATCH = 0.5
 CONTEXT_LINES = 6        # lines of the previous update resent as context (llm_summarizer: context_lines)
@@ -175,10 +177,11 @@ def terms(text):
     return {stem(w) for w in re.findall(r"[a-z0-9]+", (text or "").lower()) if w not in STOP and len(w) > 2}
 
 
-# How sure a source line must be (tuned on the synthetic meetings' gold evidence lines, train and dev splits only;
+# How sure a source line must be, chosen on the synthetic meetings' gold evidence lines (tools/tune_source_chips.py,
 # docs/UI.md "Source chips"). Below this the item gets no chip: no chip is better than one that points at the
-# wrong line.
-SUMMARY_SOURCE = {"min_shared": 3, "min_cover": 0.15}
+# wrong line. Summary points: dev split, the best (all right) - 2 x (some wrong) among the settings that give at
+# least 90% of the points a chip. Action items: the first search, on the train and dev splits together.
+SUMMARY_SOURCE = {"min_shared": 2, "min_cover": 0.15}
 ACTION_SOURCE = {"min_shared": 2, "min_cover": 0.2}
 PREFER = 3.0        # lines of the update the item first appeared in count 3 times (that's when it was said)
 OWNER = 1.6         # a line said by the action item's owner, or naming them, counts 1.6 times
@@ -315,12 +318,13 @@ def save(book, meeting):
 
 def rematch(book, meeting):
     """Items an older version matched to lines (saved in llm_items.json): match them again, once, with today's
-    best_lines, over the lines the LLM had seen."""
+    best_lines, over the lines the LLM had seen. From version 2 only the summary points changed, so action items
+    saved by version 2 keep their lines."""
     seen = set(book.seen)
     lines = [l for l in meeting.lines() if l["id"] in seen] or meeting.lines()
     for item in book.summary:
         item["source_line_ids"] = summary_lines(item["text"], lines)
-    for item in book.actions:
+    for item in book.actions if book.matcher < 2 else ():
         item["source_line_ids"] = action_lines(item.get("_task", item["text"]), lines, item.get("_window", ()),
                                                item.get("owner", ""))
     book.matcher = MATCHER

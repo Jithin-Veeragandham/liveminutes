@@ -136,18 +136,41 @@ Each summary point and action item has a chip like `03:13`. Clicking it scrolls 
 - **Words:** each line scores the words it shares with the item. Words are lightly stemmed ("testers" = "tester"), and a word said in few lines of the meeting counts more than one said all the time (idf).
 - **Action items:** lines from the update the item first appeared in count 3 times (that's when it was said). Lines said by the owner, or naming them, count 1.6 times.
 - **One chip:** the best line only (more only on an exact tie).
-- **No chip rather than a wrong one:** an action item needs 2 shared words covering 20% of its weight, a summary point 3 words and 15%. Below that the item shows no chip.
-- **Kept or matched again:** an item keeps its line, unless the LLM rewords it, its owner changes, or it has no line yet; then it's matched again. Notes saved by the older matcher are matched again once.
+- **No chip rather than a wrong one:** an action item needs 2 shared words covering 20% of its weight, a summary point 2 words and 15%. Below that the item shows no chip.
+- **Kept or matched again:** an item keeps its line, unless the LLM rewords it, its owner changes, or it has no line yet; then it's matched again. Notes saved by an older matcher are matched again once (from the version before the summary threshold change, only their summary points).
 - **Never a dead chip:** an id that isn't a transcript line any more is dropped, not shown.
 
-**How well it works.** Measured on the synthetic meetings' gold evidence lines (`5_data/synthetic`, each action item and fact fed in as the LLM's notes, one update per 30 s). The thresholds were tuned on the train and dev splits; these are the held-out test split:
+**How well it works.** Measured on the synthetic meetings' gold evidence lines (`5_data/synthetic`, each action item and fact fed in as the LLM's notes, one update per 30 s), on the held-out test split. "Before" is the old word-overlap matcher, which showed up to 2 or 3 chips per item:
 
-| | Items | Every chip right, before → now | A wrong chip, before → now |
-|---|---|---|---|
-| Action items | 116 | 54% → 89% | 40% → 7% |
-| Summary points | 382 | 31% → 77% | 66% → 13% |
+| | Items | No chip, before → now | Every chip right, before → now | A wrong chip, before → now |
+|---|---|---|---|---|
+| Action items | 116 | 6% → 4% | 54% → 89% | 40% → 7% |
+| Summary points | 382 | 3% → 3% | 31% → 82% | 66% → 16% |
 
-The rest have no chip. `tests/test_source_chips.py` checks this, plus a transcript where every item's line is known and the Demo meeting's chips.
+`tests/test_source_chips.py` checks this, plus a transcript where every item's line is known and the Demo meeting's chips.
+
+**How the thresholds are chosen.** [`tools/tune_source_chips.py`](../1_ingestion/tools/tune_source_chips.py) replays the synthetic meetings through the page's own code (`live_notes.rebuild`) and scores each threshold pair on a grid: 1 to 4 shared words, 5% to 40% of the item's word weight.
+- **Objective:** (every chip right) − 2 × (a wrong chip), so a wrong chip counts twice as bad as no chip.
+- **Constraint:** only settings that give at least 90% of the items a chip.
+- **Split:** chosen on dev. The test split is looked at once, after choosing (`--check test`).
+
+- **Summary points: 2 words, 15%**, the script's dev pick (dev: 6.8% no chip, 81.2% right, 12.0% wrong).
+  - The first version used 3 words. That left too many points without a chip: 15.6% on dev and 10.2% on test (76.7% right, 13.1% wrong on test).
+  - Lowering it to 2 words gives more points a chip and more right chips. The cost is a few more wrong chips on test (13.1% → 15.7%).
+- **Action items: 2 words, 20%**, kept from the first search. That search:
+  - ran on the train and dev splits together, with no 90% rule;
+  - used an earlier replay that is not in the repo;
+  - also set the 3× and 1.6× weights and one chip per item.
+
+  This script does not reproduce that choice:
+
+  | Run | Pick | No chip | Right | Wrong |
+  |---|---|---|---|---|
+  | Today's setting, train + dev | 2 words, 20% | 2.1% | 86.8% | 11.1% |
+  | Script, train + dev, no 90% rule | 2 words, 30% | 8.5% | 84.9% | 6.6% |
+  | Script, dev alone | 1 word, 30% | 9.9% | 86.8% | 3.3% |
+
+  Neither script pick was applied. Action items are left as they are, and they already give 96% of items a chip on test.
 
 ### 3.3 Approving the minutes
 

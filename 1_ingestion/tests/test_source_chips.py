@@ -5,9 +5,7 @@ Run from the repo root:  .venv/bin/python -m pytest 1_ingestion/tests/test_sourc
 """
 
 import asyncio
-import glob
 import json
-from pathlib import Path
 
 import pytest
 from aiohttp import web
@@ -18,9 +16,8 @@ import ui
 from tests.test_llm_ui import T0, ScriptedLLM, snap, update
 from tests.test_ui import Bridge, clean, consented_meeting  # noqa: F401  (clean: autouse fixture)
 from ui import adapters, demo, hub, live_notes
-from ui.meeting import Meeting, merge_rows
+from ui.meeting import Meeting
 
-ROOT = Path(__file__).resolve().parents[2]
 
 # A meeting where we know which line each item came from. Ann and Bob take turns, so every line is its own line.
 SAID = [
@@ -186,80 +183,32 @@ async def test_demo_chips_point_at_the_script_lines(aiohttp_client):
 
 # ================= the synthetic meetings' gold evidence lines (held-out test split) =================
 
-class GoldMeeting:
-    def __init__(self, rows, names):
-        self.sid, self.folder, self.s, self._rows, self.names = "gold", Path("/nonexistent"), None, rows, names
-
-    def rows(self):
-        return list(self._rows)
-
-    def started_ms(self):
-        return T0
-
-    def consented(self):
-        return self.names
-
-    def lines(self):
-        return [{"id": f"t{s}", "speaker": w, "start": round((s - T0) / 1000, 1), "text": t}
-                for s, e, w, t, _ in merge_rows(self._rows)]
-
-
-def gold_chip_scores(split="test"):
-    """Feed the gold action items and Q&A facts to live_notes.rebuild as the LLM's notes, one update per 30 s of
-    meeting (each item from the update its evidence was said in), and score the chips at the end."""
-    series = json.loads((ROOT / "5_data/synthetic/data/splits/synthetic_splits.json").read_text())["series"]
-    tot = {"actions": [0, 0, 0], "summary": [0, 0, 0]}    # items, all chips right (and at least one), some chip wrong
-    for path in sorted(glob.glob(str(ROOT / "5_data/synthetic/data/raw/meetings/SY*.json"))):
-        d = json.loads(Path(path).read_text())
-        if series[d["series_id"]]["split"] != split:
-            continue
-        names = {p["label"]: p["name"] for p in d["participants"]}
-        seg = {x["id"]: x for x in d["segments"]}
-        rows = [(T0 + int(x["start"] * 1000), T0 + int(x["end"] * 1000), names.get(x["speaker"], x["speaker"]), x["text"])
-                for x in d["segments"]]
-        line_of = {start: f"t{line[0]}" for line in merge_rows(rows) for start in line[4]}
-        gold = {}
-        acts, facts = [], []
-        for a in d["action_items"]:
-            ev = [e for e in a.get("evidence_segments") or [] if e in seg]
-            if ev:
-                task = live_notes.sentences(a["description"])[0]
-                acts.append((min(seg[e]["start"] for e in ev), task, names.get(a.get("owner"), "")))
-                gold[task] = {line_of[T0 + int(seg[e]["start"] * 1000)] for e in ev}
-        for q in d["qa_facts"]:
-            ev = [e for e in q.get("evidence_segments") or [] if e in seg]
-            if ev:
-                fact = " ".join(q["fact"].split()).rstrip(".") + "."
-                facts.append((max(seg[e]["start"] for e in ev), fact))
-                gold[fact] = {line_of[T0 + int(seg[e]["start"] * 1000)] for e in ev}
-        m, book = GoldMeeting(rows, list(names.values())), live_notes.Book()
-        end, t = max(x["end"] for x in d["segments"]), 30
-        while True:
-            upto = min(t, end + 1)
-            live_notes.rebuild(book, m, {"summary": " ".join(f for ms, f in facts if ms <= upto),
-                                         "action_items": [{"task": x, "owner": o, "due": ""}
-                                                          for ms, x, o in acts if ms <= upto]},
-                               T0 + int(upto * 1000))
-            if upto > end:
-                break
-            t += 30
-        for kind, items, key in (("actions", book.actions, "_task"), ("summary", book.summary, "text")):
-            for item in items:
-                want = gold.get(item[key])
-                if want is None:
-                    continue
-                got = set(item["source_line_ids"])
-                tot[kind][0] += 1
-                tot[kind][1] += bool(got) and got <= want
-                tot[kind][2] += bool(got - want)
-    return {k: {"n": n, "right": right / n, "wrong": wrong / n} for k, (n, right, wrong) in tot.items()}
-
-
 def test_chips_on_the_synthetic_meetings_gold_evidence():
-    """The held-out split (the thresholds were tuned on train and dev). Before this matcher: 54% of action items
-    had only right chips and 40% had a wrong one; summary points 31% and 66%."""
-    scores = gold_chip_scores("test")
+    """The held-out split; the thresholds were chosen on dev (summary points) and train + dev (action items) with
+    tools/tune_source_chips.py. Before this matcher: action items 6% no chip, 54% only right chips, 40% a wrong
+    one; summary points 3%, 31% and 66%."""
+    from tools.tune_source_chips import gold_chip_scores
+    scores = gold_chip_scores(["test"])
     acts, points = scores["actions"], scores["summary"]
     assert acts["n"] > 100 and points["n"] > 300
-    assert acts["right"] >= 0.85 and acts["wrong"] <= 0.08, acts
-    assert points["right"] >= 0.72 and points["wrong"] <= 0.15, points
+    assert acts["right"] >= 0.85 and acts["wrong"] <= 0.08 and acts["none"] <= 0.10, acts
+    assert points["right"] >= 0.78 and points["wrong"] <= 0.18 and points["none"] <= 0.10, points
+
+
+async def test_summary_points_are_matched_again_when_saved_by_matcher_2(chips_env):
+    """Matcher 3 only changed the summary points' threshold: a book saved by matcher 2 matches its summary points
+    again, and its action items keep their lines."""
+    b, client, s, _ = chips_env
+    await update(b, s, said(4))
+    await update(b, s, said(8, 5))
+    await snap(client)
+    book = live_notes._books[s.bot_id]
+    for item in book.summary + book.actions:
+        item["source_line_ids"] = [L[1]]
+    book.matcher = 2
+    live_notes.save(book, Meeting(b, s.bot_id))
+    live_notes._books.clear()                     # a bridge restart: read back from llm_items.json
+    points, acts = chips(await snap(client))
+    assert points["Testers loved the faster search."] == [L[2]]               # matched again
+    assert acts["Send the beta notes to the testers"] == [L[1]]               # kept as saved
+    assert json.loads((s.dir / live_notes.STATE_FILE).read_text())["matcher"] == live_notes.MATCHER
