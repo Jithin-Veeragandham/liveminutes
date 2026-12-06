@@ -18,7 +18,8 @@ Check your code against the contract:  .venv/bin/python -m pytest 1_ingestion/te
 Summary and action items come from the LLM's live notes (Jithin's notes.py + 2_summarization/llm/summarizer.py,
 turned into items by ui/live_notes.py) when the bridge has an LLM key. Without one (or for a finished meeting
 that has no notes), they are sample data (ui/fixtures/), labelled "Sample data" in the page. Demo meetings get
-them from their script (labelled Demo). Ask is still sample data until the knowledge base is plugged in. `meeting` is a ui.meeting.Meeting: .sid, .lines(),
+them from their script (labelled Demo), except while the notes run on the baseline engine (the rollback): then
+a Demo shows the baseline's notes, like a real meeting would (_baseline_demo). Ask is still sample data until the knowledge base is plugged in. `meeting` is a ui.meeting.Meeting: .sid, .lines(),
 .rows(), .people(), .consented(), .live, .demo, .line_id_for(start_ms).
 
 Edits are NOT the adapters' job: people's edits live in the edit log (ui/editlog.py) and are applied on
@@ -70,8 +71,26 @@ def _llm_waiting(meeting):
     return bool(job and job.enabled and s is not None and not s.declined)
 
 
+def _baseline_demo(meeting):
+    """A Demo meeting while the notes run on the baseline engine (the rollback, notes_baseline.py) that has its
+    notes, or will (still live): it shows them instead of the script, so a Demo shows what the rollback does
+    (owners unclear, the rules' lines as sources). Back on the LLM, Demo meetings show their script again."""
+    job = notes_job()
+    if not (meeting.demo and job is not None and job.enabled and job.engine == "baseline"):
+        return False
+    return meeting.live or live_notes.source_of(meeting) is not None
+
+
+BASELINE_DEMO_NOTE = ("Demo meeting, notes from the baseline engine (the rollback: TextRank + rules). Every action "
+                      "item's owner is unclear: assign it at review.")
+
+
 def summary_source(meeting):
     """Summary items: {"id", "text", "source_line_ids", "version", "type": "point" | "decision"}."""
+    if _baseline_demo(meeting):
+        book = live_notes.current(meeting)
+        return {"items": live_notes.Book.public(book.summary) if book else [], "sample": True, "label": "Demo",
+                "note": BASELINE_DEMO_NOTE}
     if meeting.demo:
         d = demo.state(meeting.sid)
         return {"items": _resolve(meeting, d.get("keys", {}), d.get("summary", [])), "sample": True, "label": "Demo",
@@ -84,7 +103,12 @@ def summary_source(meeting):
 
 
 def actions_source(meeting):
-    """Action items: {"id", "text", "owner", "due" (YYYY-MM-DD or ""), "status", "source_line_ids", "version"}."""
+    """Action items: {"id", "text", "owner", "due" (YYYY-MM-DD or ""), "status", "source_line_ids", "version"}.
+    The baseline's items also carry owner_unclear (true) and owner_hint (the rules' guess), docs/UI_CONTRACT.md."""
+    if _baseline_demo(meeting):
+        book = live_notes.current(meeting)
+        return {"items": live_notes.Book.public(book.actions) if book else [], "sample": True, "label": "Demo",
+                "note": BASELINE_DEMO_NOTE}
     if meeting.demo:
         d = demo.state(meeting.sid)
         return {"items": _resolve(meeting, d.get("keys", {}), d.get("actions", [])), "sample": True, "label": "Demo",

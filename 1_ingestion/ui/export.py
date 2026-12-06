@@ -132,7 +132,7 @@ def markdown(snap, tz_offset_min=0, exported_ms=None):
                     due = date.fromisoformat(a["due"]).strftime("%a, %b %d").replace(" 0", " ")
                 except ValueError:
                     due = esc(a["due"])
-            out.append(f"| {n} | {esc(a['text'])} | {esc(a.get('owner')) or 'Unassigned'} | {due or '-'} | "
+            out.append(f"| {n} | {esc(a['text'])} | {esc(a.get('owner')) or ('Owner unclear' if a.get('owner_unclear') else 'Unassigned')} | {due or '-'} | "
                        f"{STATUS_WORDS.get(a.get('status'), esc(a.get('status')))} |")
     else:
         out.append("- (none)")

@@ -14,6 +14,15 @@ const FIELD_LABELS = { text: "Text", owner: "Owner", due: "Due", status: "Status
 const STATUS_LABEL = { pending: "Pending", approved: "Approved", done: "Done", draft: "Draft" };
 const KIND_LABEL = { summary: "Summary item", action: "Action item", meeting: "Meeting title", minutes: "Minutes" };
 
+/** The baseline (the rollback) leaves every action item's owner to people: "Owner unclear", with the rules' guess
+ * as a hint. Assigning it is the normal edit. Null when the item has an owner or isn't marked. */
+export function ownerUnclear(item) {
+  if (item.owner || !item.owner_unclear) return null;
+  const hint = item.owner_hint ? displayName(item.owner_hint) : "";
+  return h("span", { class: "owner owner--unclear", title: `Owner unclear: assign it at review (Edit).${hint ? ` The rules guessed ${hint}.` : ""}` },
+    icon("user", { size: 13 }), "Owner unclear", hint ? h("span", { class: "owner-hint", text: `· guess: ${hint}` }) : null);
+}
+
 export function fieldValue(field, v) {
   if (v === null || v === undefined || v === "") return field === "owner" ? "Unassigned" : field === "due" ? "No date" : "—";
   if (field === "status") return STATUS_LABEL[v] || v;
@@ -222,7 +231,7 @@ export function itemsView(ctx) {
     setTimeout(grow, 0);
     const extra = [];
     if (kind === "action") {
-      const owner = h("select", { class: "select", attrs: { "aria-label": "Owner" } }, h("option", { value: "", text: "Unassigned" }),
+      const owner = h("select", { class: "select", attrs: { "aria-label": "Owner" } }, h("option", { value: "", text: item.owner_unclear ? "Owner unclear" : "Unassigned" }),
         [...new Set([...ctx.consented(), d.owner].filter(Boolean))].map((n) => h("option", { value: n, text: displayName(n) })));
       owner.value = d.owner || "";
       owner.addEventListener("change", () => { d.owner = owner.value; });
@@ -466,7 +475,7 @@ export function itemsView(ctx) {
       iconButton("history", "History", () => history(item), { sm: true, size: 14 }),
       iconButton("more", "More", (e) => actionsMenu(e.currentTarget, item), { sm: true, size: 14 })),
     editing ? editForm(item, "action") : h("div", { class: "item-meta" },
-      item.owner ? h("span", { class: "owner" }, avatar(item.owner, { size: "xs" }), displayName(item.owner)) : h("span", { class: "owner owner--none" }, icon("user", { size: 13 }), "Unassigned"),
+      item.owner ? h("span", { class: "owner" }, avatar(item.owner, { size: "xs" }), displayName(item.owner)) : ownerUnclear(item) || h("span", { class: "owner owner--none" }, icon("user", { size: 13 }), "Unassigned"),
       item.due ? h("span", { class: `due ${due.overdue && !done ? "due--overdue" : ""}` }, icon("calendar", { size: 13 }), due.overdue && !done ? `Overdue · ${due.text}` : due.text)
         : item.due_text ? h("span", { class: "due", title: "Due, as it was said (no date)" }, icon("calendar", { size: 13 }), item.due_text[0].toUpperCase() + item.due_text.slice(1)) : null,
       h("span", { class: `chip ${item.status === "approved" ? "chip--success" : item.status === "done" ? "chip--accent" : ""}`, text: STATUS_LABEL[item.status] || item.status }),

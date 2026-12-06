@@ -54,8 +54,8 @@ class EngineTest(unittest.TestCase):
         self.assertTrue(st.notes.summary)
         tasks = [a.task.lower() for a in st.notes.action_items]
         self.assertTrue(any("budget" in t for t in tasks), tasks)
-        owners = {a.owner for a in st.notes.action_items}
-        self.assertIn("Sam", owners)
+        self.assertTrue(all(a.owner == "" and a.owner_unclear for a in st.notes.action_items))   # owners: people
+        self.assertIn("Sam", {a.owner_hint for a in st.notes.action_items})                    # the rules' guess
         saved = json.loads((self.s.dir / "notes.json").read_text())
         self.assertEqual(saved["engine"], "baseline")
         self.assertEqual(saved["model"], "baseline:TextRank + rules")

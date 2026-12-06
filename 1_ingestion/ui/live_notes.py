@@ -25,6 +25,10 @@ This module turns each new version of those notes into contract items, once per 
              On the held-out synthetic meetings' gold evidence lines this cut the action items with a wrong chip
              from 40% to 7%, and the summary points from 66% to 16% (docs/UI.md, "Source chips";
              tests/test_source_chips.py).
+  the baseline (the rollback, notes_baseline.py: TextRank + the phrase rules) marks every action item "owner
+             unclear": owner "" with owner_unclear true, and the rules' guess as owner_hint (a consented name if
+             it matches one). Its source lines are the ones the rules found the item in (evidence_lines), not
+             a guess. People assign the owner at review with the normal edit, which the edit log records.
 
 Kept in sessions/<meeting>/llm_items.json (ids, counters, which lines were sent), so a bridge restart keeps the ids.
 """
@@ -234,6 +238,20 @@ def action_lines(task, lines, prefer=(), owner=""):
     return best_lines(task, lines, 1, prefer=prefer, owner=owner, **ACTION_SOURCE)
 
 
+def evidence_lines(evidence, lines):
+    """The page lines holding the transcript lines a baseline item was found in ([{"start", "speaker", "text"}]):
+    same speaker, the line's text contains it (a page line can be several merged pieces), nearest in time."""
+    out = []
+    for ev in evidence or ():
+        said = " ".join(str(ev.get("text") or "").split())
+        found = [l for l in lines if l["speaker"] == ev.get("speaker") and said and said in " ".join(l["text"].split())]
+        if found:
+            best = min(found, key=lambda l: abs(l["start"] - (ev.get("start") or 0)))["id"]
+            if best not in out:
+                out.append(best)
+    return out
+
+
 # ================= the book: one meeting's items =================
 
 class Book:
@@ -397,7 +415,11 @@ def rebuild(book, meeting, notes, sent_until):
         item = {"id": old["id"], "text": text[:300], "owner": owner, "due": resolve_due(due_text, day),
                 "due_text": due_text, "status": "pending", "source_line_ids": old["source_line_ids"],
                 "_task": a["task"], "_window": old.get("_window") or [l["id"] for l in window]}
-        if not item["source_line_ids"] or old.get("_task") != a["task"] or old.get("owner") != owner:
+        if a.get("owner_unclear"):   # the baseline's rules: the lines they found it in, the owner left to people
+            hint = (a.get("owner_hint") or "").strip()
+            item.update(owner_unclear=True, owner_hint=match_owner(hint, names) or hint,
+                        source_line_ids=evidence_lines(a.get("evidence"), lines))
+        elif not item["source_line_ids"] or old.get("_task") != a["task"] or old.get("owner") != owner:
             # new, reworded, or not found yet: look again (the lines it came with count most)
             said_by = owner or ("" if " ".join(tokens(owner_said)) in NOBODY else owner_said)
             item["source_line_ids"] = action_lines(a["task"], sent, item["_window"], said_by)
