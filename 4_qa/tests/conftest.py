@@ -17,7 +17,7 @@ import pytest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 for folder in ["4_qa", "4_qa/knowledge", "4_qa/retrieval", "4_qa/retrieval/bm25", "4_qa/retrieval/vector",
-               "4_qa/retrieval/two_stage", "5_data/ami", "6_evaluation/qa"]:
+               "4_qa/retrieval/two_stage", "4_qa/answer", "5_data/ami", "6_evaluation/qa"]:
     sys.path.insert(0, os.path.join(REPO, folder))
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")

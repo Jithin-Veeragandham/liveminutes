@@ -645,6 +645,13 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1
 .source-card { display: flex; flex-direction: column; gap: 2px; padding: 6px 9px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); font-size: var(--fs-2xs); max-width: 100%; }
 .source-card strong { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--text); }
 .source-card span { color: var(--text-3); }
+.bubble--a .confidence { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--s-2); }
+.source-card { flex: 1 1 100%; }
+.source-card .source-quote { color: var(--text-2); font-style: italic; }
+.source-card .source-approved { color: var(--text-2); }
+.source-card .source-why { color: var(--text-3); }
+.source-card .source-trace summary { cursor: pointer; color: var(--text-3); font-size: var(--fs-2xs); }
+.source-card .btn--xs { align-self: flex-start; padding: 2px 8px; font-size: var(--fs-2xs); min-height: 0; }
 .typing { display: inline-flex; gap: 4px; padding: 12px 14px; }
 .typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); animation: typing 1.1s var(--ease) infinite; }
 .typing span:nth-child(2) { animation-delay: 0.15s; }

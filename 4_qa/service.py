@@ -1,0 +1,155 @@
+"""The knowledge base as the meeting app uses it: index approved minutes, forget unapproved ones, answer questions.
+
+Used by 1_ingestion/ui/adapters.py (minutes_approved / minutes_unapproved / ask_source / background):
+
+    kb = KnowledgeBase(lookup=ui.approved_minutes)     # lookup(meeting_id) -> approved record in effect now, or None
+    kb.sync(meeting_id)                                 # after any approval change: index it, re-index it, or drop it
+    kb.ask(question, context_lines=[...])               # -> answer, confidence, citations
+
+Only approved minutes are ever indexed, and the approval in effect NOW decides, not the hook that fired:
+  - sync() ignores what the hook passed and re-reads lookup(meeting_id) under a per-meeting lock. Hooks run in
+    background threads and can finish out of order (approve, then a quick withdraw); whichever sync runs last
+    reads the final state, so the index always ends up matching the edit log.
+  - The indexed version is keyed by the approval's time (approved_ms): a repeated hook for the same approval
+    does nothing, and a newer approval (minutes changed, everyone approved again) replaces the old one whole.
+  - Demo meetings and sample data are never indexed. A meeting that is no longer approved (withdrawn, undone,
+    or deleted because someone said no) is removed, and ask() re-checks each cited meeting before answering.
+  - Embedding (the slow part) runs outside the store lock; questions keep being answered meanwhile.
+"""
+import os
+import sys
+import threading
+from collections import defaultdict
+from datetime import datetime, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+for folder in ["", "knowledge", "retrieval", "retrieval/bm25", "retrieval/two_stage", "answer"]:
+    p = os.path.join(HERE, folder)
+    if p not in sys.path:
+        sys.path.insert(0, p)
+import qa_settings as S  # noqa: E402
+from compose_answer import compose  # noqa: E402
+from confidence import Confidence  # noqa: E402
+from indexer import index_meeting  # noqa: E402
+from store import MemoryStore  # noqa: E402
+from transcript import MeetingInput, Utterance, mmss  # noqa: E402
+from two_stage import TwoStageRetriever  # noqa: E402
+
+
+class _Capture:
+    """Stands in for the store while a meeting is prepared, so the slow part (embedding) holds no lock."""
+    def put_meeting(self, *args):
+        self.args = args
+
+
+def when(ms):
+    """Epoch ms -> aware datetime in this computer's timezone."""
+    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).astimezone()
+
+
+def meeting_from_record(record):
+    """An approved minutes record (docs/INTEGRATION.md section 4) -> the knowledge base's MeetingInput.
+    Each utterance keeps its transcript line id (uid), so every chunk can be traced back to the exact lines."""
+    utterances = [Utterance(start=float(t["start"]), end=float(t["end"]) if t.get("end") is not None else None,
+                            speaker=t["speaker"] or "Unknown", text=t["text"], uid=t["id"])
+                  for t in record.get("transcript", []) if (t.get("text") or "").strip()]
+    started = record.get("started_ms") or record.get("approved_ms")
+    return MeetingInput(meeting_id=record["meeting_id"], started_at=when(started), utterances=utterances,
+                        title=record.get("title") or "", attendees=list(record.get("attendees") or []),
+                        source={"kind": "approved_minutes", "approved_ms": record.get("approved_ms"),
+                                "approval": (record.get("approval") or {}).get("mode")})
+
+
+def approved_items(record):
+    """The approved summary points, decisions and action items, with the transcript lines they came from."""
+    out = [{"id": i["id"], "kind": i.get("type", "point"), "text": i["text"], "owner": "", "due": "",
+            "line_ids": i.get("source_line_ids", [])} for i in record.get("summary", [])]
+    out += [{"id": i["id"], "kind": "action", "text": i["text"], "owner": i.get("owner", ""), "due": i.get("due", ""),
+             "line_ids": i.get("source_line_ids", [])} for i in record.get("actions", [])]
+    return out
+
+
+def minutes_summary(record):
+    """The card's summary: the approved summary itself (people checked it), decisions first."""
+    items = sorted(record.get("summary", []), key=lambda i: i.get("type") != "decision")
+    return " ".join(i["text"] for i in items)
+
+
+class KnowledgeBase:
+    def __init__(self, lookup, embedder, store=None, cfg=None, log=None):
+        self.lookup, self.embedder, self.log = lookup, embedder, log
+        self.store = store or MemoryStore()
+        self.cfg = cfg or S.RETRIEVAL
+        self.retriever = TwoStageRetriever(self.store, embedder, self.cfg)
+        self.confidence = Confidence()
+        self.indexed = {}            # meeting id -> approved_ms of the version in the index
+        self.meta, self.items = {}, {}
+        self._lock = threading.RLock()                    # the store and the dicts above
+        self._meeting_locks = defaultdict(threading.Lock)  # one sync at a time per meeting
+
+    # ---------- writes
+    def sync(self, meeting_id):
+        """Make the index match the approval in effect now. Returns "indexed" | "unchanged" | "removed" | "absent"."""
+        with self._meeting_locks[meeting_id]:
+            record = self.lookup(meeting_id)
+            if not record or record.get("demo") or record.get("sample"):
+                return self._remove(meeting_id)
+            version = record.get("approved_ms")
+            if self.indexed.get(meeting_id) == version:
+                return "unchanged"
+            meeting = meeting_from_record(record)
+            if not meeting.utterances:
+                return self._remove(meeting_id)
+            cap = _Capture()
+            summary = minutes_summary(record)
+            index_meeting(cap, self.embedder, meeting, (lambda _u: summary) if summary else None, S.CHUNKING, S.CARD)
+            with self._lock:
+                if self.lookup(meeting_id) is None:       # withdrawn while we were embedding: keep nothing
+                    return self._remove(meeting_id)
+                self.store.put_meeting(*cap.args)
+                self.indexed[meeting_id] = version
+                self.items[meeting_id] = approved_items(record)
+                self.meta[meeting_id] = {"title": meeting.title or "Untitled meeting",
+                                         "date": meeting.started_at.strftime("%Y-%m-%d"),
+                                         "label": f"{meeting.started_at:%b} {meeting.started_at.day}"}
+            if self.log:
+                self.log.info("knowledge base: indexed %s (approval %s, %s)", meeting_id, version,
+                              (record.get("approval") or {}).get("mode"))
+            return "indexed"
+
+    def _remove(self, meeting_id):
+        with self._lock:
+            gone = self.store.delete_meeting(meeting_id)
+            for d in (self.indexed, self.meta, self.items):
+                d.pop(meeting_id, None)
+        if gone and self.log:
+            self.log.info("knowledge base: removed %s", meeting_id)
+        return "removed" if gone else "absent"
+
+    def rebuild(self, records):
+        """Start-up: index every approved record (the hooks have no retry, so the edit logs are the truth)."""
+        done = 0
+        for r in records:
+            done += self.sync(r["meeting_id"]) == "indexed"
+        return done
+
+    # ---------- reads
+    def ask(self, question, context_lines=None, now=None, k=5):
+        """-> {"answer", "confidence", "citations", "debug"}. context_lines: the live meeting's latest lines."""
+        with self._lock:
+            context = [f"[{mmss(l['start'])}] {l['speaker']}: {l['text']}" for l in (context_lines or [])]
+            results = self.retriever.retrieve(question, k=k * 2, now=now or datetime.now().astimezone(),
+                                              context=context or None)
+            debug = self.retriever.last_debug
+            results = [r for r in results if self.lookup(r["meeting_id"]) is not None][:k]   # still approved?
+            for r in results:
+                r["line_ids"] = list(self.store.chunk(r["chunk_id"]).utterance_uids)
+            conf = self.confidence.score(question, results)
+            out = compose(question, results, dict(self.meta), dict(self.items), conf)
+        out["debug"] = {"candidates": debug.get("candidates"), "meetings": debug.get("meetings"),
+                        "notes": debug.get("notes"), "ms": debug.get("ms")}
+        return out
+
+    def size(self):
+        with self._lock:
+            return len(self.indexed)

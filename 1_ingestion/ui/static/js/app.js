@@ -226,6 +226,15 @@ function start(ctx) {
   }
   ctx.on("show-panel", showPanel);
   ctx.on("goto-line", ({ id }) => { showPanel("transcript"); setTimeout(() => T.selectLine(id, { scroll: true, flash: true }), 30); });
+  // "Open meeting" on an Ask citation links to /live/<id>#line=<line id>: jump there once the transcript is in.
+  const wantedLine = new URLSearchParams(location.hash.slice(1)).get("line");
+  if (wantedLine) {
+    let tries = 0;
+    const timer = setInterval(() => {
+      if (ctx.lineIndex.has(wantedLine)) { clearInterval(timer); ctx.emit("goto-line", { id: wantedLine }); }
+      else if (++tries > 40) clearInterval(timer);
+    }, 250);
+  }
   addEventListener("resize", () => layout());
   layout(true);
 

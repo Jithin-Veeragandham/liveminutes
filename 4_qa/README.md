@@ -4,9 +4,10 @@ During a meeting, someone asks *"what price did we pick for the starter plan?"*.
 moments in **earlier meetings** that answer it and returns them with the meeting name and a `[mm:ss]`
 timestamp.
 
-What exists today is **retrieval** (finding the right moments). The step where an LLM reads those moments
-and writes a one-paragraph answer (`answer/`) is not built yet. Once it is, the whole thing is a RAG
-(retrieval-augmented generation) system.
+It finds the moments, then answers from them with a confidence score and numbered citations (`answer/`): the
+answer quotes the best line, or the approved minutes item said there. In the meeting app it indexes **approved
+minutes only** (`service.py`, wired in by `1_ingestion/ui/knowledge.py`). An LLM that rewrites the answer
+from the same citations would make it a full RAG (retrieval-augmented generation) system.
 
 Benchmark numbers and full design notes: [`docs/QA.md`](../docs/QA.md).
 
@@ -43,6 +44,7 @@ WHEN SOMEONE ASKS  (ask.py)
 | `qa_settings.py` | Every setting in one place: chunk size, embedding model + pinned version, all retrieval weights, DB location. |
 | `index_meeting.py` | Command line: adds one finished meeting (an ingestion session folder) to the knowledge base. |
 | `ask.py` | Command line: asks a question and prints the best moments from past meetings with citations. |
+| `service.py` | The knowledge base as the meeting app uses it: indexes approved minutes only (re-reading the approval in effect on every hook), answers with confidence and citations. |
 | `README.md` | This file. |
 
 ### `knowledge/`: turning a meeting into searchable pieces
@@ -53,7 +55,7 @@ WHEN SOMEONE ASKS  (ask.py)
 | `chunking.py` | Splits a meeting into ~60-second chunks (220-word cap; a tiny last chunk is merged into the one before). |
 | `items.py` | Finds decisions ("we agreed…") and action items ("I'll…") with phrase rules and guesses each owner. |
 | `cards.py` | Builds a meeting card (title, date, attendees, topic words, TextRank summary, decisions/actions). |
-| `embed.py` | Loads the `bge-small-en-v1.5` model and turns text into 384-number unit vectors. |
+| `embed.py` | Loads the `bge-small-en-v1.5` model and turns text into 384-number unit vectors; `NoEmbedder` = keywords only (no torch). |
 | `store.py` | The knowledge base itself: `PgStore` (Postgres + pgvector) and `MemoryStore` (numpy, saved to a folder), same methods. |
 | `indexer.py` | Runs the whole "meeting ends" pipeline: chunk → items → card → embed → save. |
 
@@ -70,9 +72,11 @@ WHEN SOMEONE ASKS  (ask.py)
 ### `answer/`
 | File | What it does |
 |---|---|
-| `.gitkeep` | Placeholder for the LLM that will write the final answer from the retrieved moments (not built). |
+| `compose_answer.py` | The answer text (the best matching line, or the approved item said there) and numbered citations: meeting, time, quote, why it was picked, chunk and transcript line ids. |
+| `confidence.py` | Confidence score: chance the cited moments contain the answer, a logistic regression over the search's own signals. |
+| `confidence_weights.json` | Its fitted weights (dev question sets) and calibration on test (`6_evaluation/qa/kb_benchmark.py --fit`). |
 
-### `tests/` (80 tests)
+### `tests/` (93 tests)
 | File | What it does |
 |---|---|
 | `conftest.py` | Test setup: import paths, the fake embedder, the real model, the throwaway-Postgres fixture. |
@@ -81,6 +85,7 @@ WHEN SOMEONE ASKS  (ask.py)
 | `test_store.py` | `MemoryStore` and `PgStore` give identical results (save, load, replace, delete, search, filters). |
 | `test_scenarios.py` | End to end: 16 realistic questions over 7 meetings, the right moment must be in the top 3. |
 | `test_ami_benchmark.py` | The AMI benchmark builder: questions, gold answers, no leakage. |
+| `test_service.py` | Approval-driven updates (out-of-order and concurrent hooks, withdrawals, newer versions, demo/sample skipped), citations traceable to transcript lines, confidence, keyword-only mode. |
 | `fixtures/scenarios.json` | The 7 test meetings and 16 labelled questions (written by Claude, not human-reviewed yet). |
 
 ### Related files outside this folder
@@ -89,6 +94,9 @@ WHEN SOMEONE ASKS  (ask.py)
 | `../6_evaluation/qa/ami_qa.py` | Turns AMI's human summaries into questions with known correct moments. |
 | `../6_evaluation/qa/run.py` | Runs the AMI benchmark for BM25 / vector / hybrid / two-stage and logs the results. |
 | `../6_evaluation/qa/tune.py` | Tries weight combinations on the AMI **dev** split only. |
+| `../5_data/qa/` | Question sets with answers and evidence: AMI dev/eval, synthetic dev/test with Storyboard B tags. |
+| `../6_evaluation/qa/kb_benchmark.py` | Scores the knowledge base on those sets (team and corpus scope, by B group) and fits the confidence score. |
+| `../1_ingestion/ui/knowledge.py` | The bridge's side: starts the knowledge base, feeds it the approval hooks, answers the Ask panel. |
 | `../6_evaluation/qa/chunk_ablation.py` | Compares chunk sizes (30 s to 4 min, and 60 s + neighbours); results in `docs/QA.md` 4.5. |
 | `../6_evaluation/qa/qa_metrics.py` | hit@k, recall@k, MRR, nDCG@10, latency. |
 | `../docs/QA.md` | Full reference: architecture, commands, benchmark results, known gaps. |
@@ -121,7 +129,7 @@ score += IDF(word) × (tf × (k1 + 1)) / (tf + k1 × (1 − b + b × chunk_lengt
 ```
 
 - **tf** = how many times the word appears in this chunk (more is better, with diminishing returns, controlled by `k1 = 1.5`).
-- **IDF** = how rare the word is across all chunks. A word in every chunk is worth ~0; a word in one chunk is worth a lot.
+- **IDF** = how rare the word is across all chunks: log(1 + (N − n + 0.5)/(n + 0.5)) for a word in n of N chunks (Lucene's form, always positive). A word in every chunk is worth little; a word in one chunk is worth a lot.
 - **length normalisation** (`b = 0.75`): long chunks don't win just by having more words.
 
 Before scoring, text is lowercased, common words ("the", "did", "we", "um") are removed and words are
@@ -228,7 +236,7 @@ with pgvector works locally (`brew install postgresql@18 pgvector`) and on AWS R
 | `transformers` | 5.20.2 | Loading and running the bge-small embedding model |
 | `torch` | 2.14.1 | Runs the model (CPU / MPS / CUDA) |
 | `numpy` | 2.5.4 | Vectors, cosine via matrix multiply, `MemoryStore` |
-| `rank-bm25` | 0.2.2 | BM25 Okapi scoring |
+| `rank-bm25` | 0.2.2 | BM25 Okapi scoring (with Lucene's IDF, `bm25.py`) |
 | `nltk` | 3.10.3 | Porter stemmer only |
 | `summa` | 1.2.0 | TextRank summary for meeting cards (via `2_summarization/baselines/textrank.py`) |
 | `psycopg` + `psycopg-binary` | 3.3.9 | Talking to Postgres |
@@ -251,14 +259,18 @@ each split into 4 chunks (8 chunks in total).
 
 **Step 2: BM25 tokens.** `['price', 'pick', 'starter', 'plan']`
 
-| Word | IDF | Appears in | Why |
-|---|---|---|---|
-| price | 0.0 | 4 of 8 chunks | Every pricing-sync chunk header says "pricing" → too common to help |
-| plan | 0.0 | 4 of 8 chunks | Too common |
-| starter | 1.61 | `bot_demo1#0001` only | Rare → strong signal |
-| pick | 1.61 | `bot_demo2#0002` only | Matches "**picking** a template": a false match |
+| Word | IDF (rank-bm25, used for this run) | IDF now (Lucene) | Appears in | Why |
+|---|---|---|---|---|
+| price | 0.0 | 0.69 | 4 of 8 chunks | Every pricing-sync chunk header says "pricing" → common |
+| plan | 0.0 | 0.69 | 4 of 8 chunks | Common |
+| starter | 1.61 | 1.79 | `bot_demo1#0001` only | Rare → strong signal |
+| pick | 1.61 | 1.79 | `bot_demo2#0002` only | Matches "**picking** a template": a false match |
 
-BM25 result: `bot_demo1#0001` (2.15), `bot_demo2#0002` (1.66). Only these two contain a useful word.
+BM25 result (this run): `bot_demo1#0001` (2.15), `bot_demo2#0002` (1.66). Only these two contain a useful word.
+**Since 2026-12-05** BM25 uses Lucene's IDF, log(1 + (N − n + 0.5)/(n + 0.5)), which is never 0: with rank-bm25's
+IDF a word in half the chunks counts 0 (above, "price" and "plan"), and a knowledge base of one or two meetings
+returned nothing at all. Common words now count a little, so the BM25 scores and the lower ranks of this example
+would differ; the steps are the same. (The demo meetings are gone, so the example wasn't re-run.)
 
 **Step 3: embed the question.**
 ```
@@ -326,16 +338,18 @@ LIVEMINUTES_TEST_DB_URL=postgresql://... .venv/bin/python -m pytest 4_qa/tests  
 
 | Where we search | BM25 | Vector | Hybrid | Two-stage |
 |---|---|---|---|---|
-| The team's own meetings (real use) | 77% | 62% | **79%** | **79%** |
-| 20 meetings from 5 teams | **58%** | 38% | 50% | 49% |
-| All 138 meetings | **38%** | 19% | 30% | 29% |
+| The team's own meetings (real use) | 76% | 62% | **79%** | **78%** |
+| 20 meetings from 5 teams | **56%** | 38% | 49% | 48% |
+| All 138 meetings | **36%** | 19% | 31% | 30% |
 
+Natural questions (`5_data/qa/`, test split, team's meetings): AMI 73% (two-stage), synthetic 94%; Storyboard B
+groups, right moment in the top 3: Time 93%, People 85%, Intent 98% (docs/QA.md 4.8).
 Our 16 scenario questions (dates, people, "last time", live context): two-stage finds the right moment in
 the top 3 for **16/16**; plain hybrid finds it for 15/16.
 
 ## 9. Not built yet
 
-- The answer LLM with citations (`answer/`).
-- Indexing automatically when the meeting bot finishes.
+- An LLM that rewrites the extractive answer from the same citations (`answer/`).
+- The embedding model inside the bridge's Docker image (it runs keyword-only there today).
 - A stronger meaning search: a bigger embedding model or a reranker (`retrieval/reranker/`).
 - A human-reviewed question set to tune the hand-set weights.

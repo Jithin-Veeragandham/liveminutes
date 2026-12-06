@@ -49,22 +49,22 @@ AMI's human summaries (abstract / decisions / actions / problems) are linked sen
 
 ## 4.4 Results (eval split, 332 queries, k = 10)
 
-Re-run on commit `ebb5884` (rebased on main after PR #19, 2026-12-04): every number below reproduced exactly. Runs: `6_evaluation/qa/results/results_log.jsonl`.
+Re-run on 2026-12-05 after BM25 switched to Lucene's IDF (section 4.8). Runs: `6_evaluation/qa/results/results_log.jsonl` (`20261206T0133*`, `20261206T013700Z`). The earlier numbers, with rank-bm25's IDF, are in brackets: the new IDF costs up to 2 points here, the price of never scoring 0 in a small knowledge base.
 
 | Setting | Retriever | hit@1 | hit@5 | hit@10 | MRR | search p50 |
 |---|---|---|---|---|---|---|
-| 20 eval meetings | BM25 | 0.325 | **0.581** | 0.690 | **0.434** | 0.4 ms |
-| | vector | 0.172 | 0.380 | 0.479 | 0.263 | 17 ms |
-| | hybrid | 0.256 | 0.500 | 0.632 | 0.364 | 17 ms |
-| | two-stage | 0.250 | 0.494 | 0.626 | 0.358 | 18 ms |
-| Team's own 4 meetings (`--scope team`) | BM25 | 0.497 | 0.765 | 0.895 | 0.619 | 0.4 ms |
-| | hybrid | 0.464 | **0.789** | 0.879 | 0.597 | 12 ms |
-| | two-stage | 0.461 | **0.789** | 0.882 | 0.594 | 12 ms |
-| All 138 meetings (`--corpus all`) | BM25 | 0.181 | **0.380** | 0.455 | 0.264 | 2 ms |
-| | hybrid | 0.136 | 0.298 | 0.401 | 0.207 | 19 ms |
-| | two-stage | 0.130 | 0.292 | 0.395 | 0.201 | 30 ms |
+| 20 eval meetings | BM25 | 0.304 | **0.563** [0.581] | 0.678 | **0.417** | 0.4 ms |
+| | vector | 0.172 | 0.380 | 0.479 | 0.263 | 12 ms |
+| | hybrid | 0.250 | 0.485 [0.500] | 0.618 | 0.359 | 13 ms |
+| | two-stage | 0.244 | 0.479 [0.494] | 0.611 | 0.353 | 13 ms |
+| Team's own 4 meetings (`--scope team`) | BM25 | 0.506 | 0.759 [0.765] | 0.876 | 0.621 | 0.4 ms |
+| | hybrid | 0.449 | **0.786** [0.789] | 0.876 | 0.589 | 12 ms |
+| | two-stage | 0.446 | **0.783** [0.789] | 0.876 | 0.587 | 13 ms |
+| All 138 meetings (`--corpus all`) | BM25 | 0.181 | **0.364** [0.380] | 0.452 | 0.258 | 2 ms |
+| | hybrid | 0.145 | 0.307 [0.298] | 0.389 | 0.211 | 23 ms |
+| | two-stage | 0.139 | 0.301 [0.292] | 0.383 | 0.205 | 34 ms |
 
-**Scenario tests** (7 meetings, 16 questions about facts, dates, people, "last time" and live context): gold in top 3 for **16/16** with two-stage vs 15/16 with flat hybrid, on both stores. These questions were written by Claude and are not human-reviewed; treat them as tests, not a benchmark.
+**Scenario tests** (7 meetings, 16 questions about facts, dates, people, "last time" and live context): gold in top 3 for **16/16** with two-stage vs 15/16 with flat hybrid, on both stores (two-stage top 1: 12/16). These questions were written by Claude and are not human-reviewed; treat them as tests, not a benchmark.
 
 Findings:
 - Most AMI misses are another team's meeting (all teams design the same remote). Scoping to the team's own meetings is the largest gain (+29 points of hit@5).
@@ -94,9 +94,55 @@ Findings:
 - BM25 alone does gain hit@k with bigger chunks (eval hit@5 0.765 to 0.849 at 240 s): a long chunk contains more of the question's words. It still loses on the reading budget (hit@1000w 0.753 to 0.503).
 - **30 s wins the pre-set rule** (hit@1000w +5 points on both splits; half the reading) but loses 4-7 points of hit@1 and hit@5. **60 s + neighbours** has the best hit@k of all (eval hit@5 0.837) at 3x the reading. The default stays 60 s until we choose: 30 s if the answer LLM's context is tight, 60 s + neighbours if it is not.
 
-## 4.6 Known gaps / next
+## 4.6 In the meeting app: approved minutes only
 
-- Answer LLM with citations (`4_qa/answer/`); run `index_meeting` automatically when a session closes.
+The bridge runs the knowledge base in-process (`1_ingestion/ui/knowledge.py` → `4_qa/service.py`; in the Docker image `qa/`). It is fed only by the approval hooks (docs/INTEGRATION.md section 4):
+
+| Event in the app | What the knowledge base does |
+|---|---|
+| The last attendee approves (or the organizer approves for everyone) | `minutes_approved` → `sync(meeting)`: index the approved record (transcript, approved summary and action items) |
+| Minutes edited, then everyone approves again | the newer approval (later `approved_ms`) replaces the old version whole |
+| One attendee withdraws, an approval is undone, or someone says no (meeting deleted) | `minutes_unapproved` → `sync(meeting)`: removed |
+| Bridge starts | every approved record (`ui.all_approved_minutes()`) is indexed in a thread; hooks that fire meanwhile are queued, then synced |
+
+**Approvals can't overwrite each other.** The hooks run in background threads and can finish out of order. `sync()` never trusts the record a hook passed: under a per-meeting lock it re-reads the approval in effect now (`ui.approved_minutes`) and makes the index match it, keyed by `approved_ms`. So approve-then-withdraw ends removed whatever order the threads run in; a repeated hook does nothing; one meeting's approval never touches another's; a withdrawal that lands while a meeting is being embedded keeps nothing; and `ask()` re-checks every cited meeting before answering. On the app side, each attendee's sign-off is its own line in the edit log, so two people approving at the same moment both count (tested through the real API). Demo meetings and sample data are never indexed. Tests: `4_qa/tests/test_service.py` (13), `1_ingestion/tests/test_knowledge.py` (9).
+
+**Approved wording leads.** The meeting card's summary is the approved summary (people checked it), and when an approved summary or action item was said in the cited moment, the answer quotes it ("Ask legal about the store listing. Owner: Leo Martins. Due 2026-11-21. (approved minutes, Orbit launch sync (Nov 18)) [1]").
+
+**Without the embedding model** (the bridge image has no torch), `embed.make_embedder` falls back to `NoEmbedder` and two-stage runs on BM25 alone (`two_stage_kw` below); the bridge log says which. `LIVEMINUTES_KB=0` turns the knowledge base off (sample answers).
+
+## 4.7 Confidence score and citations
+
+Every answer carries a **confidence score**: the estimated chance that the cited moments (top 3) contain the answer (`4_qa/answer/confidence.py`). Features come from the search itself: share of the question's words found in the sources, the best moment's BM25 score, how close result 2 is to result 1, whether the top 3 agree on one meeting, and (with the model) the best cosine and whether keyword and meaning search agree. A logistic regression maps them to a probability, fitted on the dev question sets (`kb_benchmark.py --fit`) and checked on test:
+
+| Mode | Test answers | AUROC | Calibration error (ECE) | "high" (≥ 0.7): right in top 3 | "medium": right in top 3 |
+|---|---|---|---|---|---|
+| hybrid (with the model) | 741 | 0.72 | 0.04 | 83% (76% of answers) | 53% (24%) |
+| keywords only (bridge image) | 739 | 0.69 | 0.06 | 83% (54% of answers) | 58% (44%) |
+
+"low" (< 0.4) is rare (under 2% of answers, right 0-36% of the time); the answer then starts "Not sure; the closest match:". The Ask panel shows the label, the percentage, and a one-line reason ("67% of your question's key words appear in the sources; keyword and meaning search agree").
+
+**Citations** (`4_qa/answer/compose_answer.py`): up to 3, numbered `[1]`... Each has the meeting title and date, the time (`at`, `span`), the quoted line and speaker, **why it was picked** (matched words, its rank in the keyword and meaning searches), the approved item said there if any, and the trace: the knowledge-base `chunk_id` and the transcript `line_ids` it came from. In the Ask panel: "Show in transcript" (same meeting) or "Open meeting" (organizer; `/live/<id>#line=<line id>` jumps to the line).
+
+## 4.8 Question sets (AMI + synthetic) and Storyboard B
+
+`5_data/qa/` (README there): natural questions with answers and evidence, AMI dev/eval (347/332) and synthetic dev/test (413/409), synthetic rows tagged with the Storyboard B groups. `6_evaluation/qa/kb_benchmark.py` asks each question the day after its meeting, over the team's meetings up to it ("team"), or over every meeting of the split ("corpus"). Test split, hit@5 (two-stage team by group: hit@3):
+
+| | BM25 | hybrid | two-stage | two-stage, keywords only |
+|---|---|---|---|---|
+| AMI eval, team | 0.690 | **0.726** | **0.726** | 0.690 |
+| AMI eval, corpus | 0.319 | **0.349** | **0.349** | 0.319 |
+| synthetic test, team | 0.905 | **0.944** | 0.936 | 0.897 |
+| synthetic test, corpus | **0.785** | 0.751 | 0.746 | 0.770 |
+
+Storyboard B, synthetic test, two-stage team, right moment in the top 3: **Time 0.93** (46), **People 0.85** (53), **Intent 0.98** (45), not B 0.83 (276). By answer type: unagreed proposals 0.98, plan changes 1.00, decisions 0.89, action items 0.83, "last time" references 0.66, absences 0.70 (10).
+
+**What changed because of these sets (decided on dev):** the people filter kept only meetings the named person *attended*, so "what was Tom asked to do while he was away?" dropped exactly the meeting it was about (14 of the 16 synthetic dev questions where two-stage lost to hybrid). It now also counts people mentioned in a meeting. Synthetic test two-stage team hit@5 went 0.883 → 0.936, People 0.55 → 0.85, absences 0.10 → 0.70; AMI unchanged (AMI questions name no one). Both test runs are kept in `6_evaluation/qa/results/kb_benchmark/` (`test_20261206T012905Z` before, `test_20261206T013149Z` after). Also: BM25 now uses Lucene's always-positive IDF (`bm25.py`), because with rank_bm25's IDF a word in half the chunks scored 0, and a knowledge base of one or two meetings returned nothing.
+
+## 4.9 Known gaps / next
+
+- Answer LLM that rewrites the extractive answer from the same citations (`4_qa/answer/`).
+- The embedding model in the bridge image (torch is ~2 GB; an ONNX export of the same pinned bge-small revision needs only `onnxruntime`), or Postgres + pgvector on Cloud SQL for a shared index.
 - Stronger vector side: a larger embedding model or a cross-encoder / LightGBM reranker (`4_qa/retrieval/reranker/`).
 - Better card summaries (BART or LLM); LLM extraction of decisions/actions (Feature 2).
 - Human-reviewed live-question set (`5_data/synthetic/qa/`).

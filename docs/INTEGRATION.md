@@ -12,7 +12,7 @@ It assumes no other context. The JSON shapes are also in [UI_CONTRACT.md](UI_CON
   - Jithin's `notes.py` runs every 30 s, as he wrote it. `summary_source` / `actions_source` read its notes through [`ui/live_notes.py`](../1_ingestion/ui/live_notes.py) (stable ids, owners, dates, source lines). `background(bridge)` only keeps a reference to the bridge. Details: [UI.md section 3.1](UI.md#31-live-notes-from-the-llm).
   - It follows section 3: ids stay stable, edits and approvals are frozen. The contract test includes a meeting with LLM notes.
   - Packages: `requirements.txt` section 4 is the tests, section 5 the Anthropic SDK (offline runs only; the bridge image uses Gemini, which needs no package).
-- **Left:** the knowledge base (Ashmit): `ask_source`, `ask_info`, `minutes_approved`, `minutes_unapproved`, and start-up work in `background()` (sections 2.6 and 4).
+- **Done:** the knowledge base (Ashmit): `ask_source`, `ask_info`, `minutes_approved`, `minutes_unapproved` and its start-up in `background()` call [`ui/knowledge.py`](../1_ingestion/ui/knowledge.py) → `4_qa/service.py` (sections 2.6 and 4; details: [QA.md 4.6-4.7](QA.md#46-in-the-meeting-app-approved-minutes-only)). It indexes approved minutes only and re-reads the approval in effect on every hook, so hooks finishing out of order can't index a withdrawn or older version. Answers carry a confidence score and citations (optional fields, [UI_CONTRACT.md](UI_CONTRACT.md#ask_sourcequestion-meeting)). `LIVEMINUTES_KB=0` turns it off.
 
 **The short version:** you only replace functions in [`1_ingestion/ui/adapters.py`](../1_ingestion/ui/adapters.py), and add your own modules. Then you run one command that tells you whether your code fits:
 

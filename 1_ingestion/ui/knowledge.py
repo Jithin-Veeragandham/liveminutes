@@ -1,0 +1,123 @@
+"""The bridge's side of the knowledge base (Feature 3): starts it, feeds it approved minutes, answers questions.
+
+The knowledge base itself is 4_qa/service.py (in the Docker image: qa/service.py). This module only glues it to
+the meeting app, through the adapters (ui/adapters.py):
+  start()            from adapters.background(): load the embedding model and index every approved meeting
+                     (ui.all_approved_minutes()), in a thread. Hooks that fire meanwhile are queued, then synced.
+  sync(meeting_id)   from minutes_approved / minutes_unapproved: the knowledge base re-reads the approval in effect
+                     now (ui.approved_minutes), so the index always matches the edit log, whatever order hooks run in.
+  ask(question, m)   from ask_source: the answer, a confidence score, and citations (meeting, time, quoted line,
+                     why it was picked, the transcript line ids and knowledge-base chunk it came from).
+
+LIVEMINUTES_KB=0 in .env turns it off (the Ask panel then shows the sample answers). Without the embedding model
+(torch + transformers aren't in the bridge image) it searches by keywords only; the log says which.
+"""
+import asyncio
+import logging
+import os
+import sys
+import threading
+from pathlib import Path
+
+log = logging.getLogger("knowledge")
+ENABLED = os.environ.get("LIVEMINUTES_KB", "1") != "0"
+CONTEXT_LINES = 12          # the live meeting's latest lines, added to a question like "who was doing this?"
+SUGGESTIONS = ["What did we decide about the launch date?", "Who is following up with legal?",
+               "What did we agree last time about pricing?"]
+
+_kb = None
+_pending = set()            # meetings whose hook fired before the knowledge base was ready
+_lock = threading.Lock()
+
+
+def code_dir():
+    """4_qa/ in the repo, qa/ in the Docker image."""
+    app = Path(__file__).resolve().parent.parent
+    for folder in (app / "qa", app.parent / "4_qa"):
+        if (folder / "service.py").exists():
+            return folder
+    raise ImportError("knowledge base code (4_qa/service.py) not found")
+
+
+def service_module():
+    """Import 4_qa/service.py (it puts its own folders, knowledge/ retrieval/ answer/, on sys.path)."""
+    folder = str(code_dir())
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import service
+    return service
+
+
+def _load(embedder=None):
+    service = service_module()
+    import qa_settings
+    from embed import make_embedder
+
+    import ui
+    embedder = embedder or make_embedder(qa_settings.EMBEDDING, log)
+    kb = service.KnowledgeBase(ui.approved_minutes, embedder, log=log)
+    return kb, kb.rebuild(ui.all_approved_minutes())
+
+
+async def start(embedder=None):
+    """embedder: for tests (e.g. embed.NoEmbedder); default the real model, or keywords only without torch."""
+    global _kb
+    if not ENABLED:
+        log.info("knowledge base: off (LIVEMINUTES_KB=0)")
+        return
+    loop = asyncio.get_running_loop()
+    try:
+        kb, n = await loop.run_in_executor(None, _load, embedder)
+    except Exception:
+        log.exception("knowledge base: failed to start; the Ask panel keeps the sample answers")
+        return
+    with _lock:
+        _kb = kb
+        queued = sorted(_pending)
+        _pending.clear()
+    for mid in queued:
+        await loop.run_in_executor(None, kb.sync, mid)
+    log.info("knowledge base: ready, %d approved meetings indexed (%s search)", kb.size(),
+             "keyword + meaning" if getattr(kb.embedder, "version", "none") != "none" else "keyword-only")
+
+
+def stop():
+    """Forget the running knowledge base (tests; the bridge never stops it)."""
+    global _kb
+    with _lock:
+        _kb = None
+        _pending.clear()
+
+
+def ready():
+    return _kb is not None
+
+
+def sync(meeting_id):
+    with _lock:
+        kb = _kb
+        if kb is None:
+            if ENABLED:
+                _pending.add(meeting_id)
+            return "pending" if ENABLED else "off"
+    return kb.sync(meeting_id)
+
+
+def ask(question, meeting=None):
+    lines = meeting.lines()[-CONTEXT_LINES:] if meeting is not None and getattr(meeting, "live", False) else []
+    out = _kb.ask(question, context_lines=lines)
+    sources = [{"id": c["meeting_id"], "title": c["title"], "date": c["date"], "snippet": c["quote"],
+                "n": c["n"], "at": c["at"], "span": c["span"], "speaker": c["speaker"], "why": c["why"],
+                "chunk_id": c["chunk_id"], "line_ids": c["line_ids"],
+                "approved_item": (c["approved_item"] or {}).get("text")}
+               for c in out["citations"]]
+    conf = out["confidence"]
+    return {"question": question, "answer": out["answer"], "source_meetings": sources, "sample": False,
+            "confidence": {k: conf[k] for k in ("score", "label", "explanation")} if conf else None}
+
+
+def info():
+    n = _kb.size()
+    note = (f"Answers come only from approved minutes ({n} meeting{'s' if n != 1 else ''} so far)." if n else
+            "No approved minutes yet: answers appear once a meeting's minutes are approved by everyone.")
+    return {"sample": False, "note": note, "suggestions": SUGGESTIONS}

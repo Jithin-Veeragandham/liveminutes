@@ -19,7 +19,8 @@ Summary and action items come from the LLM's live notes (Jithin's notes.py + 2_s
 turned into items by ui/live_notes.py) when the bridge has an LLM key. Without one (or for a finished meeting
 that has no notes), they are sample data (ui/fixtures/), labelled "Sample data" in the page. Demo meetings get
 them from their script (labelled Demo), except while the notes run on the baseline engine (the rollback): then
-a Demo shows the baseline's notes, like a real meeting would (_baseline_demo). Ask is still sample data until the knowledge base is plugged in. `meeting` is a ui.meeting.Meeting: .sid, .lines(),
+a Demo shows the baseline's notes, like a real meeting would (_baseline_demo). Ask answers from the knowledge base of
+approved minutes (ui/knowledge.py, code in 4_qa/), with sample answers while it starts. `meeting` is a ui.meeting.Meeting: .sid, .lines(),
 .rows(), .people(), .consented(), .live, .demo, .line_id_for(start_ms).
 
 Edits are NOT the adapters' job: people's edits live in the edit log (ui/editlog.py) and are applied on
@@ -31,7 +32,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from ui import demo, live_notes
+from ui import demo, knowledge, live_notes
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SAMPLE_NOTE = ("Sample data: the live summarizer isn't connected yet, so these items are examples, "
@@ -120,9 +121,8 @@ def actions_source(meeting):
             "label": "Sample data", "note": SAMPLE_NOTE}
 
 
-def ask_source(question, meeting=None):
-    """An answer about past meetings: {"question", "answer", "source_meetings": [{"id", "title", "date",
-    "snippet"}], "sample": bool}. Today: the best keyword match among invented sample answers."""
+def _sample_answer(question):
+    """The sample answers (invented past meetings), while the knowledge base is off or still starting."""
     data = fixture("sample_answers.json")
     words = {w.strip("?.,!").lower() for w in question.split()}
     best, score = None, 0
@@ -135,29 +135,42 @@ def ask_source(question, meeting=None):
             "sample": True, "note": SAMPLE_ASK_NOTE}
 
 
+def ask_source(question, meeting=None):
+    """An answer about past meetings, from the knowledge base of approved minutes (ui/knowledge.py):
+    {"question", "answer", "source_meetings": [{"id", "title", "date", "snippet", "at", "why", ...}],
+     "confidence": {"score", "label", "explanation"}, "sample": false}. Sample answers until it is ready."""
+    if not knowledge.ready():
+        return _sample_answer(question)
+    return knowledge.ask(question, meeting)
+
+
 def ask_info():
     """What the Ask panel shows before any question: {"sample": bool, "note": str, "suggestions": [str]}.
-    "sample": true shows the "Preview · sample data" label and the note. Set it to false with the real knowledge base."""
+    "sample": true shows the "Preview · sample data" label and the note."""
+    if knowledge.ready():
+        return knowledge.info()
     return {"sample": True, "note": SAMPLE_ASK_NOTE, "suggestions": list(fixture("sample_answers.json").get("suggestions", []))}
 
 
 def minutes_approved(meeting_id, record):
     """A meeting's minutes were approved: the approval closed with at least one attendee's approval (everyone
-    approved, the 7-day edit window ended, or the organizer closed it). Called once per close. Index `record`,
-    replacing any earlier version of this meeting. record["approved_by"] is the list of the people who approved,
-    record["closed"] how it closed ("everyone" | "auto" | "organizer"); see docs/INTEGRATION.md section 4.
-    Skip it if record["demo"] or record["sample"] is true. Today: nothing (no knowledge base yet)."""
-    return None
+    approved, the 7-day edit window ended, or the organizer closed it). Called once per close; see
+    docs/INTEGRATION.md section 4. The knowledge base re-reads the approval in effect now (ui.approved_minutes)
+    rather than trusting `record`, so hooks that finish out of order can't index a withdrawn or older version.
+    Demo meetings and sample data are skipped."""
+    return knowledge.sync(meeting_id)
 
 
 def minutes_unapproved(meeting_id):
     """The minutes aren't approved any more: someone withdrew their approval after the close (it reopens), or the
     meeting was deleted (someone said no). Remove it from the index."""
-    return None
+    return knowledge.sync(meeting_id)
 
 
 async def background(bridge):
     """Started with the bridge. The LLM job itself (notes.LiveNotes.watch, every 30 s) is started by bridge.main();
-    here we only keep a reference so the adapters can see whether it is on. Ashmit's start-up work can go here too."""
+    here we keep a reference so the adapters can see whether it is on, and start the knowledge base (load the
+    embedding model, index every approved meeting) in a thread."""
     global BRIDGE
     BRIDGE = bridge
+    await knowledge.start()
