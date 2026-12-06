@@ -36,3 +36,29 @@ class Embedder:
     def query(self, text):
         """(dim,) float32, unit length."""
         return self._encode([self.cfg["query_prefix"] + text])[0]
+
+
+class NoEmbedder:
+    """Keyword-only mode, for where the embedding stack (torch + transformers) isn't installed, e.g. the bridge's
+    Docker image. Passages get zero vectors (stored but never searched); query() returns None, which the two-stage
+    retriever reads as "BM25 only". Answers still work; the meaning half of the search is off."""
+    version = "none"
+
+    def __init__(self, dim):
+        self.dim = dim
+
+    def passages(self, texts):
+        return np.zeros((len(list(texts)), self.dim), dtype=np.float32)
+
+    def query(self, text):
+        return None
+
+
+def make_embedder(cfg, log=None):
+    """The real embedder if torch + transformers (and the model files) are available, else NoEmbedder."""
+    try:
+        return Embedder(cfg)
+    except Exception as e:  # ImportError without torch; OSError without the model files and no network
+        if log:
+            log.warning("knowledge base: no embedding model (%s: %s), searching by keywords only", type(e).__name__, e)
+        return NoEmbedder(cfg["dim"])
