@@ -204,8 +204,10 @@ class LiveNotes:
 
     async def maybe_update(self, s, final=False):
         """Send the new lines if an update is due. final=True (the meeting ended): send what's left now."""
-        if not self.enabled or s.declined or s.t0_ms is None or getattr(s, "demo", False):   # Demo: scripted notes
+        if not self.enabled or s.declined or s.t0_ms is None:
             return
+        if getattr(s, "demo", False) and self.engine == "llm":   # Demo: scripted notes. The baseline (rollback) runs
+            return                                               # on a Demo like on a real meeting: no API calls
         if getattr(s, "finished", False) and not final:   # the meeting ended (or was stopped): finish() did the last
             return
         st = self.state(s)
@@ -246,7 +248,11 @@ class LiveNotes:
                     self.calls.append(now_ms())
                 while self.calls and self.calls[0] < now_ms() - 86_400_000:
                     self.calls.popleft()
-                notes = await asyncio.to_thread(st.summarizer.update, st.notes or self.mod.Notes(), chunk, st.part + 1,
+                before_notes = st.notes or self.mod.Notes()
+                if self.engine == "llm" and any(hasattr(a, "owner_hint") for a in before_notes.action_items):
+                    import notes_baseline        # back on the LLM after the baseline: it reads task, owner, due only
+                    before_notes = notes_baseline.plain(before_notes, self.mod)
+                notes = await asyncio.to_thread(st.summarizer.update, before_notes, chunk, st.part + 1,
                                                 None, st.context)
         except SystemExit as e:          # no API key, or it was rejected: stop the notes (the page says why;
                                          # notes_engine.sh baseline turns them back on without a key)

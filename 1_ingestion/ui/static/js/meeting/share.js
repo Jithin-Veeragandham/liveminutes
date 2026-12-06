@@ -158,7 +158,7 @@ export function buildPrint(ctx) {
       ctx.snap.actions.items.length ? h("table", { class: "pm-table" },
         h("thead", {}, h("tr", {}, ["#", "Task", "Owner", "Due", "Status"].map((t) => h("th", { text: t })))),
         h("tbody", {}, ctx.snap.actions.items.map((a, n) => h("tr", {},
-          h("td", { text: String(n + 1) }), h("td", { text: a.text }), h("td", { text: a.owner ? displayName(a.owner) : "Unassigned" }),
+          h("td", { text: String(n + 1) }), h("td", { text: a.text }), h("td", { text: a.owner ? displayName(a.owner) : a.owner_unclear ? "Owner unclear" : "Unassigned" }),
           h("td", { text: a.due ? dueLabel(a.due).text : "—" }), h("td", { text: { pending: "Pending", approved: "Approved", done: "Done" }[a.status] || a.status }))))) : h("p", { text: "None." })),
     h("section", { class: "pm-section" }, h("h2", { text: "Edit history" }),
       h("p", { text: ctx.snap.log.changes ? `${ctx.snap.log.changes} change${ctx.snap.log.changes === 1 ? "" : "s"} by ${ctx.snap.log.people.map(displayName).join(", ")}. Every change (who, when, before and after) is kept in the meeting's edit log.` : "No edits: these are the notes as generated." })),

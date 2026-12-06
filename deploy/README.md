@@ -175,10 +175,14 @@ There are two independent ways back.
    meeting's live notes come from the deterministic baselines from its next update, meetings in progress
    included:
    - **Summary:** tuned TextRank over the meeting so far.
-   - **Action items:** the phrase rules.
+   - **Action items:** the phrase rules, as the Week 7 card's fallback says. Every item shows the lines the rules
+     found it in (its source chips) and **Owner unclear** (the rules' guess is shown as a hint only).
+     Participants assign each owner at review with the normal Edit, and the edit log records it.
+   - **Demo meetings** show these baseline notes too, instead of their script, so a Demo shows the rollback.
 
    It needs no API key and no quota, and gives the same output for the same transcript. `notes_engine.sh llm`
-   switches back: Gemini continues from the notes as they are. The choice survives restarts
+   switches back: Gemini continues from the notes as they are (it reads the rules' guesses as the owners), and
+   Demo meetings show their script again. The choice survives restarts
    (`sessions/.notes_engine`).
 
    Test-set scores of what you switch to (from the deploy gate):

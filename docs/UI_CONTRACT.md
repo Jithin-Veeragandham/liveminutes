@@ -72,6 +72,7 @@ The UI also adds `multi` (bool) and `unknown` (bool). Inside the adapters, `meet
 | `owner` | A display name as it appears in the meeting (`meeting.consented()`), or `""` for unassigned |
 | `due` | `YYYY-MM-DD`, or `""` |
 | `status` | `"pending"`, `"approved"` or `"done"`. New items should be `"pending"`. |
+| `owner_unclear`, `owner_hint` | Optional. `owner_unclear: true` with `owner: ""` shows "Owner unclear" instead of "Unassigned"; `owner_hint` is a guess shown next to it. The baseline engine (the rollback) marks every item this way. Once a person sets an owner, the owner shows. |
 
 ## `ask_info()`
 

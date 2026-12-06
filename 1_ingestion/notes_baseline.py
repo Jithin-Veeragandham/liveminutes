@@ -6,11 +6,15 @@ whole meeting so far:
   summary       TextRank (2_summarization/baselines/textrank.py) with the tuned settings
                 (2_summarization/tuning/results/textrank_best.json, full mode: live, the meeting so far is
                 re-ranked every update, which is what full mode on the transcript so far means)
-  action items  the phrase rules (3_action_items/baselines/rules.py) with their dev-tuned settings
+  action items  the phrase rules (3_action_items/baselines/rules.py) with their dev-tuned settings, as the
+                Week 7 card's fallback says: every item with its evidence lines (the lines the rules found it in)
+                and its owner marked unclear, for the participants to assign at review. The owner the rules
+                guessed is kept as a hint only (RuleItem).
 Deterministic: the same transcript always gives the same notes. No API calls, no key, no quota.
 """
 import importlib.util
 import sys
+from dataclasses import dataclass, field
 from datetime import date
 
 import settings
@@ -40,6 +44,26 @@ def load_modules():
     return textrank, rules, dict(rules_cfg)
 
 
+@dataclass
+class RuleItem:
+    """An action item of the rules, in the LLM's ActionItem shape (task, owner, due) plus what the meeting page
+    shows for the fallback (ui/live_notes.py): owner "" with owner_unclear, the rules' guess as owner_hint, and
+    evidence, the transcript lines it was found in ({"start": s, "speaker", "text"})."""
+    task: str
+    owner: str = ""
+    due: str = ""
+    owner_unclear: bool = True
+    owner_hint: str = ""
+    evidence: list = field(default_factory=list)
+
+
+def plain(notes, mod):
+    """Notes as the LLM reads them (task, owner, due), for a switch back to the LLM mid-meeting: the rules'
+    owner guess goes back in the owner field, as before the fallback marked owners unclear."""
+    return mod.Notes(notes.summary, [mod.ActionItem(a.task, getattr(a, "owner_hint", "") or a.owner, a.due)
+                                     for a in notes.action_items])
+
+
 class NoProvider:
     """notes.py reads provider.usage (tokens) after every update: the baseline uses none."""
     name = "baseline"
@@ -67,5 +91,10 @@ class BaselineSummarizer:
                       for n, l in enumerate(self.lines)]
         people = list(dict.fromkeys(l.speaker for l in self.lines if l.speaker and l.speaker != "Unknown speaker"))
         items = self.rules.extract(rule_lines, people, self.today, self.rules_cfg)
-        return self.mod.Notes(summary, [self.mod.ActionItem(it["text"], it["owner"], it["due"] or it["due_text"])
+        return self.mod.Notes(summary, [RuleItem(it["text"], "", it["due"] or it["due_text"], owner_hint=it["owner"],
+                                                 evidence=[self.evidence(i) for i in it["source_line_ids"]])
                                         for it in items])
+
+    def evidence(self, rule_line_id):
+        line = self.lines[int(rule_line_id[1:])]          # rule_lines ids are "l<index>"
+        return {"start": line.start, "speaker": line.speaker, "text": line.text}
