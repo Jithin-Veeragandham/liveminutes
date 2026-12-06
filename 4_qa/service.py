@@ -76,8 +76,10 @@ def minutes_summary(record):
 
 
 class KnowledgeBase:
-    def __init__(self, lookup, embedder, store=None, cfg=None, log=None):
-        self.lookup, self.embedder, self.log = lookup, embedder, log
+    def __init__(self, lookup, embedder, store=None, cfg=None, log=None, answerer=None):
+        """answerer: an LLMAnswerer (answer/llm_answer.py) to write the answer from the top 5 moments; None =
+        the extractive answer (the best matching line, or the approved item said there)."""
+        self.lookup, self.embedder, self.log, self.answerer = lookup, embedder, log, answerer
         self.store = store or MemoryStore()
         self.cfg = cfg or S.RETRIEVAL
         self.retriever = TwoStageRetriever(self.store, embedder, self.cfg)
@@ -145,7 +147,20 @@ class KnowledgeBase:
             for r in results:
                 r["line_ids"] = list(self.store.chunk(r["chunk_id"]).utterance_uids)
             conf = self.confidence.score(question, results)
-            out = compose(question, results, dict(self.meta), dict(self.items), conf)
+            meta, items = dict(self.meta), dict(self.items)
+        llm = None
+        if self.answerer and results:        # outside the lock: an LLM call takes seconds
+            try:
+                llm = self.answerer.answer(question, results, meta, items)
+            except (Exception, SystemExit) as e:  # any provider failure (even a bad key): keep the extractive answer
+                if self.log:
+                    self.log.warning("knowledge base: answer LLM failed (%s), using the extractive answer", e)
+        out = compose(question, results, meta, items, conf, top=5 if llm else 3)
+        out["answered_by"] = "extractive"
+        if llm:
+            cited = [c for c in out["citations"] if c["n"] in llm["sources"]]
+            out.update(answer=llm["answer"], citations=cited or out["citations"][:3], answered_by=self.answerer.version,
+                       answerable=llm["answerable"])
         out["debug"] = {"candidates": debug.get("candidates"), "meetings": debug.get("meetings"),
                         "notes": debug.get("notes"), "ms": debug.get("ms")}
         return out

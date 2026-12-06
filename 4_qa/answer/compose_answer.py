@@ -104,11 +104,11 @@ def explanation(conf, n_meetings):
     return "; ".join(bits) + "."
 
 
-def compose(question, results, meetings, approved_items, conf):
+def compose(question, results, meetings, approved_items, conf, top=TOP):
     """meetings: {meeting_id: {"title", "date" (YYYY-MM-DD), "label" (e.g. "Nov 18")}};
     approved_items: {meeting_id: [{"id", "kind", "text", "owner", "due", "line_ids"}]}.
     results carry "line_ids" (transcript line ids of the chunk) when the meeting came from approved minutes."""
-    top = results[:TOP]
+    top = results[:top]
     if not top:
         return {"answer": "Nothing in the approved minutes matches that yet.", "confidence": None, "citations": []}
     citations = []

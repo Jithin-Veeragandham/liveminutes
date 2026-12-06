@@ -48,6 +48,27 @@ def service_module():
     return service
 
 
+def make_answerer():
+    """The answer LLM (4_qa/answer/llm_answer.py) on the same provider and key as the live notes
+    (2_summarization settings.LLM, GEMINI_API_KEY). None (extractive answers) without a key, or with
+    LIVEMINUTES_KB_LLM=0."""
+    if os.environ.get("LIVEMINUTES_KB_LLM", "1") == "0":
+        return None
+    try:
+        import settings
+        from notes import load_summarizer
+        _, summ = load_summarizer()          # puts the summarization folder (llm/providers.py) on sys.path
+        from llm.providers import make_provider
+        from llm_answer import LLMAnswerer
+        cfg = dict(summ.LLM)
+        if cfg["provider"] == "gemini":
+            cfg["api_key"] = next((k for k in settings.GEMINI_KEYS.values() if k), None)
+        return LLMAnswerer(make_provider(cfg))
+    except (Exception, SystemExit) as e:     # no key / unknown provider: the extractive answer still works
+        log.info("knowledge base: no answer LLM (%s), answers quote the best matching line", e)
+        return None
+
+
 def _load(embedder=None):
     service = service_module()
     import qa_settings
@@ -55,7 +76,7 @@ def _load(embedder=None):
 
     import ui
     embedder = embedder or make_embedder(qa_settings.EMBEDDING, log)
-    kb = service.KnowledgeBase(ui.approved_minutes, embedder, log=log)
+    kb = service.KnowledgeBase(ui.approved_minutes, embedder, log=log, answerer=make_answerer())
     return kb, kb.rebuild(ui.all_approved_minutes())
 
 
@@ -113,7 +134,8 @@ def ask(question, meeting=None):
                for c in out["citations"]]
     conf = out["confidence"]
     return {"question": question, "answer": out["answer"], "source_meetings": sources, "sample": False,
-            "confidence": {k: conf[k] for k in ("score", "label", "explanation")} if conf else None}
+            "confidence": {k: conf[k] for k in ("score", "label", "explanation")} if conf else None,
+            "answered_by": out.get("answered_by", "extractive")}
 
 
 def info():

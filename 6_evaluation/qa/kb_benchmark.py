@@ -89,7 +89,8 @@ def mean(rows):
     return {k: round(statistics.mean(r[k] for r in rows), 4) for k in rows[0]} if rows else {}
 
 
-def run_dataset(dataset, split, embedder, data_hash):
+def prepare(dataset, split, embedder, data_hash):
+    """The questions (with gold chunks), their meetings and dates, and the index: shared with answer_eval.py."""
     qs = load(dataset, split)
     meetings = sorted({q["meeting_id"] for q in qs} | {m for q in qs for m in series_of(q, dataset, split)})
     if dataset == "ami":
@@ -107,6 +108,16 @@ def run_dataset(dataset, split, embedder, data_hash):
     gold = {q["id"]: [c.chunk_id for c in by_meeting.get(q["meeting_id"], []) if set(q[key]) & set(c.utterance_uids)]
             for q in qs}
     qs = [q for q in qs if gold[q["id"]] and q["question"]]
+    return qs, meetings, dates, store, gold
+
+
+def team_scope(q, meetings, dates):
+    """The team's meetings up to (and including) the question's meeting."""
+    return [m for m in meetings if m[:-1] == q["meeting_id"][:-1] and dates[m] <= dates[q["meeting_id"]]]
+
+
+def run_dataset(dataset, split, embedder, data_hash):
+    qs, meetings, dates, store, gold = prepare(dataset, split, embedder, data_hash)
     out, conf_rows = {}, []
     for name in RETRIEVERS:
         r = make(name, store, embedder)
@@ -114,8 +125,7 @@ def run_dataset(dataset, split, embedder, data_hash):
             rows, lat, groups = [], [], {}
             for q in qs:
                 now = dates[q["meeting_id"]] + timedelta(days=1)
-                scope = ([m for m in meetings if m[:-1] == q["meeting_id"][:-1] and dates[m] <= dates[q["meeting_id"]]]
-                         if scope_name == "team" else None)
+                scope = team_scope(q, meetings, dates) if scope_name == "team" else None
                 t0 = time.perf_counter()
                 res = ask(r, q, scope, now)
                 lat.append((time.perf_counter() - t0) * 1000)
