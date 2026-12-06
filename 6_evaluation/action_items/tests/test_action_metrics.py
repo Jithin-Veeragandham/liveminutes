@@ -13,13 +13,16 @@ from data import Gold, Meeting, Person
 
 
 class FakeEmbed:
-    """Same first word -> cosine 1.0, else 0.0 (orthogonal one-hot vectors)."""
+    """Same first word -> cosine 1.0, else 0.0 (orthogonal one-hot vectors). Each first word gets its own axis, kept
+    across calls; hash() % 64 put two words on one axis now and then (Python's string hash changes every run)."""
+
+    def __init__(self):
+        self.axis = {}
 
     def __call__(self, texts):
-        vocab = sorted({t.split()[0].lower() for t in texts})
         out = np.zeros((len(texts), 64))
         for i, t in enumerate(texts):
-            out[i, hash(t.split()[0].lower()) % 64] = 1.0
+            out[i, self.axis.setdefault(t.split()[0].lower(), len(self.axis))] = 1.0
         return out
 
 
@@ -220,3 +223,24 @@ def test_ami_groups_from_participant_ids():
     assert breakdowns.ami_groups("X1a", parts) == {"speakers": "mixed", "gender": "mixed", "type": "a (kickoff)"}
     parts = {"X1d": [("A", "PM", "FEE001"), ("B", "ME", "FEE002"), ("C", "ID", "FEE003"), ("D", "UI", "FEE004")]}
     assert breakdowns.ami_groups("X1d", parts) == {"speakers": "all native", "gender": "all female", "type": "d (final)"}
+
+
+# ================= report: seeds pooled =================
+
+def test_pooled_seeds_sum_each_meeting_and_resample_meetings():
+    import report
+    meetings = ["M1", "M2", "M3"]
+    one = {"meetings": meetings, "per_meeting": {"M1": {"pred": 3, "gold": 2, "matched": 1},
+                                                 "M2": {"pred": 1, "gold": 2, "matched": 1},
+                                                 "M3": {"pred": 0, "gold": 1, "matched": 0}}}
+    other = {"meetings": meetings, "per_meeting": {"M1": {"pred": 1, "gold": 2, "matched": 1},
+                                                   "M2": {"pred": 2, "gold": 2, "matched": 2},
+                                                   "M3": {"pred": 1, "gold": 1, "matched": 1}}}
+    alone = report.pooled([one])
+    assert alone == metrics.summarize([metrics.Counts(pred=3, gold=2, tp=1), metrics.Counts(pred=1, gold=2, tp=1),
+                                       metrics.Counts(pred=0, gold=1, tp=0)])
+    twice = report.pooled([one, one])                     # the same run twice: same rates, same intervals
+    assert all(twice[k] == alone[k] for k in ("precision", "recall", "f1", "precision_ci", "recall_ci", "f1_ci"))
+    both = report.pooled([one, other])
+    assert (both["n"], both["pred"], both["gold"], both["matched"]) == (3, 8, 10, 6)   # n stays the meetings
+    assert both["precision"] == pytest.approx(6 / 8) and both["recall"] == pytest.approx(6 / 10)
