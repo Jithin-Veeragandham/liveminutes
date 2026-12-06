@@ -162,6 +162,8 @@ workflow**). Both run the same scripts.
 **Meeting page features in the cloud:**
 - **Send bot:** the dialog has a **Gemini key** choice: **Paid** (the default here) or **Free** (~500 updates a
   day). That meeting's notes use the key picked.
+  It also has **Live notes update every**: **30 seconds** (the default) or **120 seconds** (recommended: what the
+  test evals measured, and a quarter of the Gemini calls).
 - **End:** on a running meeting's header, the organizer's **End** button makes the bot leave. The meeting then
   ends as usual: last notes update, everything kept.
 

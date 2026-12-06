@@ -216,7 +216,7 @@ LIVEMINUTES_LLM_PROVIDER=gemini
 LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite
 ```
 
-- **How often:** every 30 s, the bridge sends Gemini the lines said since the last update plus the notes so far, and gets the updated notes back. The first update comes about 30 s after people start talking. Lines from the last 5 s wait for the next update, and there is one last update when the meeting ends. At most 10 calls a minute.
+- **How often:** every 30 s by default, or every 120 s (recommended: what the test evals measured, a quarter of the calls), picked per meeting in **Send bot**. Each time, the bridge sends Gemini the lines said since the last update plus the notes so far, and gets the updated notes back. The first update comes one interval after people start talking. Lines from the last 5 s wait for the next update, and there is one last update when the meeting ends. At most 10 calls a minute.
 - **The countdown:** under **Summary** and **Action items**, "Updated 20 s ago · next in 10 s". The thin bar fills up until the next update. While Gemini answers it says "Updating the summary…".
 - **When it's slow or fails:** "Summary update delayed" shows when an update takes over 20 s, fails (a rate limit, a network error) or is held back by the 10-a-minute cap. The page keeps the last notes and tries again at the next update, with the same lines. In the organizer view, the **Activity** tab lists every update with how long it took, its tokens, and the exact text sent.
 - **Edits are safe:** once someone edits, approves or deletes an item, later updates don't change it. Approved minutes stay as approved.
