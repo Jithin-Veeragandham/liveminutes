@@ -74,6 +74,12 @@ export function applyEvent(ctx, name, data) {
     const people = name === "snapshot" ? data.people : data;
     setPeopleOrder([...people.filter((p) => p.decision === "yes"), ...people].map((p) => p.name));
   }
+  // The organizer picks who they record as on this computer (sent as X-LM-Name). The stream can't send that header,
+  // so its "me" says "Organizer": keep the local choice, or a reload shows "Organizer" while edits go out as the name.
+  if (ctx.isOrg && ctx.api.name && (name === "snapshot" || name === "me")) {
+    if (name === "snapshot") data = { ...data, me: { ...data.me, name: ctx.api.name } };
+    else data = { ...data, name: ctx.api.name };
+  }
   if (name === "snapshot") {
     ctx.snap = data;
     ctx.serverOffset = data.session.server_ms - Date.now();

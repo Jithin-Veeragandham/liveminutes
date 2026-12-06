@@ -308,3 +308,63 @@ def test_source_chips_jump_to_the_lines_the_items_came_from(browser, server, wat
     ctx.close()
     watch.closing = True
     watch.check()
+
+
+# Every visible part of the minutes bar: inside the bar, not on top of another part, no button or title cut short.
+BAR_LAYOUT = """() => {
+  const bar = [...document.querySelectorAll('.minutes-bar')].find((b) => b.offsetParent);
+  const R = (e) => e.getBoundingClientRect();
+  const vis = (e) => e.offsetParent && R(e).width > 0 && R(e).height > 0;
+  const name = (e) => e.tagName === 'BUTTON' ? e.textContent.trim() : e.className;
+  const b = R(bar), problems = [];
+  const parts = [...bar.querySelectorAll(':scope > *:not(.mb-actions), .mb-actions > *')].filter(vis);
+  for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+    const p = R(parts[i]), q = R(parts[j]);
+    if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5)
+      problems.push(`${name(parts[i])} overlaps ${name(parts[j])}`);
+  }
+  for (const e of parts) {
+    const r = R(e);
+    if (r.left < b.left - 0.5 || r.right > b.right + 0.5 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) problems.push(`${name(e)} outside the bar`);
+  }
+  for (const e of bar.querySelectorAll('button, h2, .mb-sub, .chip')) if (vis(e) && e.scrollWidth > e.clientWidth + 1) problems.push(`${name(e)} cut short`);
+  if (b.left < -0.5 || b.right > innerWidth + 0.5) problems.push('bar wider than the window');
+  return {problems, buttons: [...bar.querySelectorAll('button')].filter(vis).map((e) => e.textContent.trim())};
+}"""
+
+
+def test_organizer_name_survives_a_reload_and_the_minutes_bar_fits_every_button(browser, server, watch):
+    """The organizer records as an attendee (Maya), so the bar has the most buttons: Export, Force approve and
+    Approve minutes, then Withdraw my approval. At every width, light and dark, nothing overlaps or is cut short."""
+    demo = server.demo(speed=30)
+    wait_until_ended(server, demo["id"])
+    octx, org = organizer(browser, server, watch, demo)
+    edit_as(org, "Maya Chen")
+    org.reload()                                                  # the stream's snapshot says "Organizer": keep Maya
+    expect(org.locator(".me-btn")).to_contain_text("Maya")
+    approve = org.locator(".minutes-bar").get_by_role("button", name="Approve minutes")
+    expect(approve).to_be_visible(timeout=10_000)
+    octx.close()
+    problems = []
+    for state in ("open", "maya approved"):
+        if state == "maya approved":
+            mctx, maya = participant(browser, server, watch, demo, "Maya Chen")
+            approve_in(maya, False)
+            expect(maya.locator(".minutes-bar")).to_contain_text("Approved by 1 of 4", timeout=10_000)
+            mctx.close()
+        want = ["Force approve", "Approve minutes" if state == "open" else "Withdraw my approval"]
+        for theme_name in ("light", "dark"):
+            for width in (1440, 1280, 1200, 1100, 768, 390, 320):
+                ctx = new_context(browser, {"width": width, "height": 900 if width >= 768 else 844}, theme_name)
+                ctx.add_init_script(f"localStorage.setItem('lm-org-name:{demo['id']}', 'Maya Chen')")
+                page = watch.attach(ctx.new_page(), f"organizer {width}")
+                page.goto(demo["organizer_url"])
+                b = bar(page, width < 1200)
+                expect(b.get_by_role("button", name=want[1])).to_be_visible(timeout=10_000)
+                r = page.evaluate(BAR_LAYOUT)
+                assert r["buttons"] == (["Export"] if width >= 1200 else []) + want, (state, theme_name, width, r)
+                problems += [f"{state} {theme_name} {width}px: {p}" for p in r["problems"]]
+                ctx.close()
+    assert not problems, "\n".join(problems)
+    watch.closing = True
+    watch.check()
