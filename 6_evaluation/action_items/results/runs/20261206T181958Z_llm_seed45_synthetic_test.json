@@ -1,0 +1,1908 @@
+{
+ "run_id": "20261206T181958Z_llm_seed45_synthetic_test",
+ "commit": "b6717c4772f4a741674b8e42d056557724e3ca60",
+ "uncommitted_changes": [],
+ "system": "llm",
+ "data": "synthetic",
+ "split": "test",
+ "meetings": [
+  "SY0103a",
+  "SY0103b",
+  "SY0103c",
+  "SY0103d",
+  "SY0110a",
+  "SY0110b",
+  "SY0110c",
+  "SY0110d",
+  "SY0202a",
+  "SY0202b",
+  "SY0202c",
+  "SY0202d",
+  "SY0209a",
+  "SY0209b",
+  "SY0209c",
+  "SY0209d",
+  "SY0304a",
+  "SY0304b",
+  "SY0304c",
+  "SY0304d"
+ ],
+ "meetings_hash": "b421b56079cc",
+ "data_hashes": {
+  "data_hash": "abebde87d11184b7f18315c98a27340aa51ea4944d174dba76cde94865cb7069",
+  "commit": "d0cbb4b3670d12611553648b2b571cc0f4efc914",
+  "files": 21
+ },
+ "config": {
+  "system": "llm",
+  "seed": 45,
+  "summarization_run": "20261203T185622Z_llm_band_synthetic_eval_recursive_1seeds",
+  "summarization_commit": "2f1b6bc762b5be5410b70d2b32f9c3efafb435b9",
+  "summarization_config_hash": "f78461a5747e",
+  "llm": {
+   "provider": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "chunk_seconds": 120,
+   "context_lines": 6,
+   "summary_words_lo": 173,
+   "summary_words_hi": 221,
+   "mode": "recursive"
+  },
+  "matching": {
+   "embedder": "BAAI/bge-small-en-v1.5",
+   "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+   "pooling": "cls",
+   "threshold": 0.7,
+   "bootstrap": {
+    "B": 2000,
+    "rng": "numpy.random.default_rng(0)",
+    "level": 0.95,
+    "unit": "meeting"
+   }
+  }
+ },
+ "config_hash": "0828d127a12b",
+ "model_versions": {
+  "llm": "gemini:gemini-3.5-flash-lite",
+  "embedder": "BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+ },
+ "metrics": {
+  "n": 20,
+  "pred": 100,
+  "gold": 112,
+  "matched": 93,
+  "owner_n": 93,
+  "due_n": 16,
+  "pred_with_due": 16,
+  "precision": 0.93,
+  "recall": 0.8304,
+  "f1": 0.8774,
+  "owner_acc": 0.9785,
+  "due_acc": 0.5,
+  "precision_ci": [
+   0.8788,
+   0.9775
+  ],
+  "recall_ci": [
+   0.7611,
+   0.8991
+  ],
+  "f1_ci": [
+   0.8309,
+   0.9209
+  ],
+  "owner_acc_ci": [
+   0.9438,
+   1.0
+  ],
+  "due_acc_ci": [
+   0.1667,
+   0.7827
+  ]
+ },
+ "breakdowns": {
+  "feature": {
+   "F1": {
+    "n": 8,
+    "pred": 39,
+    "gold": 43,
+    "matched": 35,
+    "owner_n": 35,
+    "due_n": 6,
+    "pred_with_due": 3,
+    "precision": 0.8974,
+    "recall": 0.814,
+    "f1": 0.8537,
+    "owner_acc": 0.9714,
+    "due_acc": 0.0,
+    "precision_ci": [
+     0.8182,
+     0.975
+    ],
+    "recall_ci": [
+     0.7045,
+     0.9048
+    ],
+    "f1_ci": [
+     0.7948,
+     0.9114
+    ],
+    "owner_acc_ci": [
+     0.9032,
+     1.0
+    ],
+    "due_acc_ci": [
+     0.0,
+     0.0
+    ],
+    "too_small": false
+   },
+   "F2": {
+    "n": 8,
+    "pred": 41,
+    "gold": 46,
+    "matched": 39,
+    "owner_n": 39,
+    "due_n": 5,
+    "pred_with_due": 7,
+    "precision": 0.9512,
+    "recall": 0.8478,
+    "f1": 0.8966,
+    "owner_acc": 0.9744,
+    "due_acc": 0.8,
+    "precision_ci": [
+     0.8857,
+     1.0
+    ],
+    "recall_ci": [
+     0.75,
+     0.9388
+    ],
+    "f1_ci": [
+     0.825,
+     0.9565
+    ],
+    "owner_acc_ci": [
+     0.9143,
+     1.0
+    ],
+    "due_acc_ci": [
+     0.6667,
+     1.0
+    ],
+    "too_small": false
+   },
+   "F3": {
+    "n": 4,
+    "pred": 20,
+    "gold": 23,
+    "matched": 19,
+    "owner_n": 19,
+    "due_n": 5,
+    "pred_with_due": 6,
+    "precision": 0.95,
+    "recall": 0.8261,
+    "f1": 0.8837,
+    "owner_acc": 1.0,
+    "due_acc": 0.8,
+    "precision_ci": [
+     0.8421,
+     1.0
+    ],
+    "recall_ci": [
+     0.6364,
+     1.0
+    ],
+    "f1_ci": [
+     0.7368,
+     1.0
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": [
+     0.0,
+     1.0
+    ],
+    "too_small": true
+   }
+  },
+  "edge_case": {
+   "F1_ABSENT_DISCUSSED": {
+    "n": 3,
+    "pred": 0,
+    "gold": 7,
+    "matched": 4,
+    "owner_n": 4,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.5714,
+    "f1": 0.0,
+    "owner_acc": 0.75,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.5,
+     0.6667
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": [
+     0.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F1_INTERLEAVED_TOPICS": {
+    "n": 3,
+    "pred": 0,
+    "gold": 2,
+    "matched": 2,
+    "owner_n": 2,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 1.0,
+    "f1": 0.0,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.0,
+     1.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F1_OFF_TOPIC_TANGENT": {
+    "n": 2,
+    "pred": 0,
+    "gold": 0,
+    "matched": 0,
+    "owner_n": 0,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "owner_acc": null,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.0,
+     0.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": null,
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F1_PLAN_CHANGE": {
+    "n": 2,
+    "pred": 0,
+    "gold": 1,
+    "matched": 1,
+    "owner_n": 1,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 1.0,
+    "f1": 0.0,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.0,
+     1.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F1_SARCASM_AS_FACT": {
+    "n": 3,
+    "pred": 0,
+    "gold": 0,
+    "matched": 0,
+    "owner_n": 0,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "owner_acc": null,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.0,
+     0.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": null,
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F1_SELF_CORRECTION": {
+    "n": 3,
+    "pred": 0,
+    "gold": 0,
+    "matched": 0,
+    "owner_n": 0,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "owner_acc": null,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.0,
+     0.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": null,
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F2_OFFERED_TAKEN_BY_OTHER": {
+    "n": 4,
+    "pred": 0,
+    "gold": 4,
+    "matched": 4,
+    "owner_n": 4,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 1.0,
+    "f1": 0.0,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     1.0,
+     1.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F2_REASSIGNED_OR_DROPPED": {
+    "n": 4,
+    "pred": 0,
+    "gold": 5,
+    "matched": 4,
+    "owner_n": 4,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.8,
+    "f1": 0.0,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.5714,
+     1.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F2_TASK_TO_ABSENT": {
+    "n": 4,
+    "pred": 0,
+    "gold": 9,
+    "matched": 7,
+    "owner_n": 7,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.7778,
+    "f1": 0.0,
+    "owner_acc": 0.8571,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.6667,
+     1.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": [
+     0.625,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F2_VAGUE_NO_OWNER": {
+    "n": 4,
+    "pred": 0,
+    "gold": 4,
+    "matched": 3,
+    "owner_n": 3,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.75,
+    "f1": 0.0,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.25,
+     1.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F3_ACTION_REMOVED": {
+    "n": 2,
+    "pred": 0,
+    "gold": 0,
+    "matched": 0,
+    "owner_n": 0,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "owner_acc": null,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.0,
+     0.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": null,
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F3_TASK_TO_ABSENT": {
+    "n": 3,
+    "pred": 0,
+    "gold": 6,
+    "matched": 5,
+    "owner_n": 5,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.8333,
+    "f1": 0.0,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.5,
+     1.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "F3_UNAGREED_DECISION": {
+    "n": 3,
+    "pred": 0,
+    "gold": 0,
+    "matched": 0,
+    "owner_n": 0,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "owner_acc": null,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.0,
+     0.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": null,
+    "due_acc_ci": null,
+    "too_small": true
+   }
+  }
+ },
+ "timing": {
+  "seconds_per_meeting": 0.0,
+  "note": "the LLM call writes summary and items together"
+ },
+ "predictions_file": "6_evaluation/action_items/results/predictions/20261206T181958Z_llm_seed45_synthetic_test.json",
+ "predictions_sha256": "e9409c6a237f64393fe600829f8c1ef29a61dc11af2d97e24f0596c3a2d9f2de",
+ "python": "3.12.14",
+ "packages": {
+  "numpy": "2.5.4",
+  "torch": "2.14.1",
+  "transformers": "5.20.2",
+  "tokenizers": "0.23.3",
+  "huggingface-hub": "2.2.0",
+  "safetensors": "0.8.0"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "system": "macOS-27.0-arm64-arm-64bit",
+  "cpus": 10,
+  "device": "mps",
+  "chip": "Apple M5"
+ },
+ "per_meeting": {
+  "SY0103a": {
+   "pred": 7,
+   "gold": 5,
+   "matched": 5,
+   "owner_ok": 5,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "feature": "F1"
+   },
+   "pairs": [
+    {
+     "pred": "Throw some names around for the wake word",
+     "pred_owner": "Ben",
+     "gold": "Come up with candidate names for the wake word",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9183,
+     "owner_ok": true
+    },
+    {
+     "pred": "Look into the voice commands, including the wake word, command list, talking back, and multiple timers",
+     "pred_owner": "Priya",
+     "gold": "Work out the voice interaction: wake word, command list, spoken feedback and multiple timers",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.8822,
+     "owner_ok": true
+    },
+    {
+     "pred": "Write up the minutes and send them round",
+     "pred_owner": "Laura",
+     "gold": "Write up the meeting minutes and send them to the team",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.8643,
+     "owner_ok": true
+    },
+    {
+     "pred": "Find out what people want from a kitchen timer and what they complain about",
+     "pred_owner": "Ben",
+     "gold": "Research user needs and complaints about kitchen timers and whether customers will pay 25 euros",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.8606,
+     "owner_ok": true
+    },
+    {
+     "pred": "Look at the components, the speech chip, mic, speaker, and the power question",
+     "pred_owner": "Tomasz",
+     "gold": "Research components (speech chip, microphone, speaker) and power options, and produce a rough cost breakdown against the 12.50 euro limit",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.7272,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [
+    "Get a rough cost breakdown against the twelve fifty",
+    "Check if anyone actually pays twenty-five for a timer"
+   ],
+   "unmatched_gold": []
+  },
+  "SY0103b": {
+   "pred": 5,
+   "gold": 6,
+   "matched": 5,
+   "owner_ok": 5,
+   "due_ok": 0,
+   "due_n": 1,
+   "groups": {
+    "feature": "F1"
+   },
+   "pairs": [
+    {
+     "pred": "Write up the full command list for two timers and the confirmation phrases",
+     "pred_owner": "User Interface Designer",
+     "gold": "Write up the full command list and confirmation phrases for two timers",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9954,
+     "owner_ok": true
+    },
+    {
+     "pred": "Email Tomasz about switching to two numbered timers and ask him to check if the chip can handle the commands",
+     "pred_owner": "Project Manager",
+     "gold": "Email the industrial designer: tell him about the switch to two numbered timers and ask him to check the speech chip can handle the commands",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.9096,
+     "owner_ok": true
+    },
+    {
+     "pred": "Test the Kiko wake word with a bunch of kitchen sentences to see if anything sounds close",
+     "pred_owner": "User Interface Designer",
+     "gold": "Test the wake word Kiko against kitchen phrases for false triggers",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9038,
+     "owner_ok": true
+    },
+    {
+     "pred": "Look at what voice timers already exist and what they sell for",
+     "pred_owner": "Marketing Expert",
+     "gold": "Research existing voice-controlled timers and their prices",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.8999,
+     "owner_ok": true
+    },
+    {
+     "pred": "Do the cost breakdown and the power question for next time",
+     "pred_owner": "Tomasz",
+     "gold": "Check that the speech chip can handle the two-timer command set, and complete the cost breakdown and the power question for the next meeting",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.7492,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "Send the minutes of this meeting to the team"
+   ]
+  },
+  "SY0103c": {
+   "pred": 6,
+   "gold": 6,
+   "matched": 5,
+   "owner_ok": 5,
+   "due_ok": 0,
+   "due_n": 2,
+   "groups": {
+    "feature": "F1"
+   },
+   "pairs": [
+    {
+     "pred": "Work out what the display shows with two timers and how the button behaves.",
+     "pred_owner": "Priya",
+     "gold": "Work out what the display shows with two timers and how the button behaves, and send the display size to the industrial designer",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9134,
+     "owner_ok": true
+    },
+    {
+     "pred": "Send round the completed command list.",
+     "pred_owner": "Priya",
+     "gold": "Send the completed command list to the team",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9034,
+     "owner_ok": true
+    },
+    {
+     "pred": "Ask the supplier about tuning the wake word against cocoa and similar words.",
+     "pred_owner": "Tomasz",
+     "gold": "Ask the chip supplier to tune the Kiko wake word model against 'cocoa' and similar words",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.8631,
+     "owner_ok": true
+    },
+    {
+     "pred": "Bring three or four color options for the gift angle.",
+     "pred_owner": "Ben",
+     "gold": "Bring three or four colour options to the next meeting",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.7774,
+     "owner_ok": true
+    },
+    {
+     "pred": "Make a rough model of the design.",
+     "pred_owner": "Tomasz",
+     "gold": "Build a rough model (mock-up) of the timer for the next meeting",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.7682,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [
+    "Send Tomasz the display size you want."
+   ],
+   "unmatched_gold": [
+    "Write up the minutes of this meeting"
+   ]
+  },
+  "SY0103d": {
+   "pred": 5,
+   "gold": 5,
+   "matched": 5,
+   "owner_ok": 5,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "feature": "F1"
+   },
+   "pairs": [
+    {
+     "pred": "Write the minutes and the final report for management",
+     "pred_owner": "Project Manager",
+     "gold": "Write the minutes and the final report for management",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 1.0,
+     "owner_ok": true
+    },
+    {
+     "pred": "Write up a one-sided quick-start card covering commands and button functions",
+     "pred_owner": "Priya",
+     "gold": "Write a one-sided quick-start card with the commands, phrases and button behaviour",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9605,
+     "owner_ok": true
+    },
+    {
+     "pred": "Draft the box text and gift angle focusing on the offline feature and two colours",
+     "pred_owner": "Ben",
+     "gold": "Draft the box text and launch material around offline use, the gift angle and the two colourways",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9474,
+     "owner_ok": true
+    },
+    {
+     "pred": "Get the rubber colour samples from the supplier",
+     "pred_owner": "Tomasz",
+     "gold": "Get rubber colour samples of the chosen colourways from the moulding supplier",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.9228,
+     "owner_ok": true
+    },
+    {
+     "pred": "Test the new wake word file on the real hardware once the dev board is available",
+     "pred_owner": "Tomasz",
+     "gold": "Test the tuned Kiko wake word model on the real development board and microphone",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.79,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": []
+  },
+  "SY0110a": {
+   "pred": 3,
+   "gold": 4,
+   "matched": 3,
+   "owner_ok": 2,
+   "due_ok": 0,
+   "due_n": 1,
+   "groups": {
+    "feature": "F1"
+   },
+   "pairs": [
+    {
+     "pred": "Ask Marta to talk to cafe owners at the fair to see if they would join a deposit system and what they would want from it",
+     "pred_owner": "Priya",
+     "gold": "Talk to cafe owners at the trade fair about whether they would join a deposit system and what they would want from it.",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.8919,
+     "owner_ok": false
+    },
+    {
+     "pred": "Look at the return process and how the customer gets the deposit back",
+     "pred_owner": "Jonas",
+     "gold": "Investigate the cup return process and how existing deposit systems let customers get their deposit back.",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.8697,
+     "owner_ok": true
+    },
+    {
+     "pred": "Look into durable, dishwasher-safe materials that cost under three euros",
+     "pred_owner": "Tom",
+     "gold": "Research durable, dishwasher-safe materials that keep production cost under three euros per cup and bring options to the next meeting.",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.7916,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "Send the meeting minutes and her task to the absent marketing expert."
+   ]
+  },
+  "SY0110b": {
+   "pred": 5,
+   "gold": 5,
+   "matched": 4,
+   "owner_ok": 4,
+   "due_ok": 0,
+   "due_n": 2,
+   "groups": {
+    "feature": "F1"
+   },
+   "pairs": [
+    {
+     "pred": "Sketch out the counter return flow and the partner badge",
+     "pred_owner": "User Interface Designer",
+     "gold": "Sketch the counter return flow and the partner badge for the next meeting.",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.9055,
+     "owner_ok": true
+    },
+    {
+     "pred": "Write up notes from the fair",
+     "pred_owner": "Marketing Expert",
+     "gold": "Write up the notes from the trade fair and send them round to the team.",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.842,
+     "owner_ok": true
+    },
+    {
+     "pred": "Test dishwasher durability with office samples at Caf\u00e9 Lindner",
+     "pred_owner": "Industrial Designer",
+     "gold": "Prepare polypropylene cup samples and run a week-long dishwasher durability test at Caf\u00e9 Lindner (originally planned for the office dishwasher on Thursday).",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.827,
+     "owner_ok": true
+    },
+    {
+     "pred": "Contact Caf\u00e9 Lindner",
+     "pred_owner": "Marketing Expert",
+     "gold": "Contact the owner of Caf\u00e9 Lindner to arrange the dishwasher test.",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.7793,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [
+    "Have the samples ready"
+   ],
+   "unmatched_gold": [
+    "Write the meeting minutes."
+   ]
+  },
+  "SY0110c": {
+   "pred": 3,
+   "gold": 6,
+   "matched": 3,
+   "owner_ok": 3,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "feature": "F1"
+   },
+   "pairs": [
+    {
+     "pred": "Make the logo bigger on the badge",
+     "pred_owner": "Jonas",
+     "gold": "Make the logo bigger on the partner badge design so it is visible from the street.",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.8889,
+     "owner_ok": true
+    },
+    {
+     "pred": "Get a quote for the in-mould label and the ribbed band for the three hundred millilitre cup",
+     "pred_owner": "Tom",
+     "gold": "Get a quote from the moulding company for the 300 ml polypropylene cup with in-mould labelling and the ribbed grip band.",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.8719,
+     "owner_ok": true
+    },
+    {
+     "pred": "Write a one-page guide for staff on how the refund and the swap work and check the slate grey with Mr Lindner",
+     "pred_owner": "Marta",
+     "gold": "Write a one-page guide for cafe staff on how the refund and swap work, and run it past the owner of Caf\u00e9 Lindner.",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.8303,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "Check the slate grey colour with the owner of Caf\u00e9 Lindner.",
+    "Raise with management whether the company would absorb the cost of unreturned cups.",
+    "Write the meeting minutes."
+   ]
+  },
+  "SY0110d": {
+   "pred": 5,
+   "gold": 6,
+   "matched": 5,
+   "owner_ok": 5,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "feature": "F1"
+   },
+   "pairs": [
+    {
+     "pred": "Write the final report for management and the minutes",
+     "pred_owner": "Project Manager",
+     "gold": "Write the final report for management and the meeting minutes.",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9683,
+     "owner_ok": true
+    },
+    {
+     "pred": "Confirm the order with the moulders for ten thousand units and ask for a couple of pre-production samples with the embossing",
+     "pred_owner": "Industrial Designer",
+     "gold": "Confirm the order of 10,000 cups with the moulding company and request a couple of pre-production samples with the embossing.",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9085,
+     "owner_ok": true
+    },
+    {
+     "pred": "Laminate the staff guide for each cafe",
+     "pred_owner": "Marketing Expert",
+     "gold": "Get the staff guides laminated, one per cafe.",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.897,
+     "owner_ok": true
+    },
+    {
+     "pred": "Email the list of cafe owners from the fair with the guide and the fee",
+     "pred_owner": "Marketing Expert",
+     "gold": "Email the cafe owners from the trade fair list with the staff guide and partner fee to recruit partner cafes.",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.8744,
+     "owner_ok": true
+    },
+    {
+     "pred": "Send Jonas the minutes and ask him to do the print file for the badge once he's better",
+     "pred_owner": "Project Manager",
+     "gold": "Send the minutes to the absent user interface designer, ask him to do the badge print file and tell him there is no rush.",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.7671,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "Prepare the print file for the partner badge once recovered."
+   ]
+  },
+  "SY0202a": {
+   "pred": 6,
+   "gold": 6,
+   "matched": 6,
+   "owner_ok": 6,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "feature": "F2"
+   },
+   "pairs": [
+    {
+     "pred": "Check what RFID readers cost.",
+     "pred_owner": "",
+     "gold": "Check what RFID readers cost",
+     "gold_owners": [],
+     "similarity": 0.9889,
+     "owner_ok": true
+    },
+    {
+     "pred": "Gather user requirements on what libraries and borrowers want.",
+     "pred_owner": "Priya",
+     "gold": "Prepare user requirements from libraries and borrowers",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.9426,
+     "owner_ok": true
+    },
+    {
+     "pred": "Send round the project brief and notes from today.",
+     "pred_owner": "Marcus",
+     "gold": "Send round the project brief and the meeting notes",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9317,
+     "owner_ok": true
+    },
+    {
+     "pred": "Get accessibility requirements from the library services people and share them with Hannah.",
+     "pred_owner": "Priya",
+     "gold": "Gather accessibility requirements (wheelchair height, screen readers) from library services and share them with the UI designer",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.8669,
+     "owner_ok": true
+    },
+    {
+     "pred": "Outline the technical functions and user steps for the checkout and renewal flow.",
+     "pred_owner": "Hannah",
+     "gold": "Prepare the technical functions design: step-by-step checkout and renewal flow and screens",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.8364,
+     "owner_ok": true
+    },
+    {
+     "pred": "Look at the working design, internal components, and rough layout.",
+     "pred_owner": "Tomas",
+     "gold": "Prepare the working design: internal components and a rough layout of the kiosk",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.7781,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": []
+  },
+  "SY0202b": {
+   "pred": 6,
+   "gold": 5,
+   "matched": 5,
+   "owner_ok": 5,
+   "due_ok": 1,
+   "due_n": 1,
+   "groups": {
+    "feature": "F2"
+   },
+   "pairs": [
+    {
+     "pred": "Design the look of the casing, including materials and wood panelling, with the new heights.",
+     "pred_owner": "Tomas",
+     "gold": "Prepare sketches of the casing look and materials (wood panelling), using the new accessible heights",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.9076,
+     "owner_ok": true
+    },
+    {
+     "pred": "Update the checkout and renewal flow with the help button, audio mode, and print option, and send round the screens.",
+     "pred_owner": "Hannah",
+     "gold": "Update the checkout and renewal flow for the hardware help button, audio mode and optional print, and send round the draft screens before the next meeting",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.898,
+     "owner_ok": true
+    },
+    {
+     "pred": "Get the RFID pricing and price list from library services.",
+     "pred_owner": "Marketing Expert",
+     "gold": "Check the cost of RFID readers and tags, using library services' existing supplier price list. This follows up the unowned SY0202a.ai5.",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.8458,
+     "owner_ok": true
+    },
+    {
+     "pred": "Write up and circulate the meeting notes.",
+     "pred_owner": "Project Manager",
+     "gold": "Write up and circulate the meeting notes and brief the user interface designer on the hardware button decision",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.7916,
+     "owner_ok": true
+    },
+    {
+     "pred": "Email the accessibility list to Hannah.",
+     "pred_owner": "Marketing Expert",
+     "gold": "Email the accessibility requirements from library services to the user interface designer. This carries over SY0202a.ai4.",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.7371,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [
+    "Fill Hannah in on the help button."
+   ],
+   "unmatched_gold": []
+  },
+  "SY0202c": {
+   "pred": 7,
+   "gold": 7,
+   "matched": 7,
+   "owner_ok": 7,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "feature": "F2"
+   },
+   "pairs": [
+    {
+     "pred": "Update the cost breakdown with the RFID and the veneer and circulate it with the notes",
+     "pred_owner": "Project Manager",
+     "gold": "Update the cost breakdown with the RFID pad and veneer casing and circulate it with the meeting notes",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9555,
+     "owner_ok": true
+    },
+    {
+     "pred": "Look into text-to-speech engines along with the embedded board choice",
+     "pred_owner": "Tomas",
+     "gold": "Research text-to-speech engine options for the audio mode, together with the embedded PC board choice",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.9507,
+     "owner_ok": true
+    },
+    {
+     "pred": "Prepare the final screens including the barcode fallback and the audio script",
+     "pred_owner": "Hannah",
+     "gold": "Finalise the screens, including the barcode fallback and the audio script",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9459,
+     "owner_ok": true
+    },
+    {
+     "pred": "Check the cost to tag the stock in the four remaining barcode-only branches",
+     "pred_owner": "",
+     "gold": "Check what it would cost to RFID-tag the stock in the four barcode-only branches",
+     "gold_owners": [],
+     "similarity": 0.9279,
+     "owner_ok": true
+    },
+    {
+     "pred": "Do a foam board mock-up of the desk version with the real heights",
+     "pred_owner": "Tomas",
+     "gold": "Build a foam-board mock-up of the desk-shaped kiosk at the real heights",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.8925,
+     "owner_ok": true
+    },
+    {
+     "pred": "Put together the evaluation criteria to check the design against user requirements",
+     "pred_owner": "Priya",
+     "gold": "Prepare evaluation criteria based on the library services user requirements",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.8638,
+     "owner_ok": true
+    },
+    {
+     "pred": "Send Tomas the list of things the text-to-speech engine has to read out",
+     "pred_owner": "Hannah",
+     "gold": "Send the industrial designer the list of items the audio mode must read out",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.8135,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": []
+  },
+  "SY0202d": {
+   "pred": 4,
+   "gold": 5,
+   "matched": 4,
+   "owner_ok": 3,
+   "due_ok": 2,
+   "due_n": 3,
+   "groups": {
+    "feature": "F2"
+   },
+   "pairs": [
+    {
+     "pred": "Write up the component spec, the board, the engine, the screen, for the final report",
+     "pred_owner": "Tomas",
+     "gold": "Write up the component specification (board, text-to-speech engine, screen) for the final report by Friday",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.8873,
+     "owner_ok": true
+    },
+    {
+     "pred": "Send the final set of screen layouts to library services for sign-off",
+     "pred_owner": "Hannah",
+     "gold": "Rework the screen layouts for the seventeen-inch screen and send the final screens to library services for sign-off",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.8649,
+     "owner_ok": true
+    },
+    {
+     "pred": "Ring round the branch managers regarding the tagging cost for the four barcode-only branches",
+     "pred_owner": "Marketing Expert",
+     "gold": "Find out what it would cost to RFID-tag the stock in the four barcode-only branches, using library services' tagging contractor rates, by the end of next week (follows up SY0202c.ai2)",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.7999,
+     "owner_ok": true
+    },
+    {
+     "pred": "Redo the screen layouts for seventeen inches",
+     "pred_owner": "Hannah",
+     "gold": "Brief the user interface designer on Monday about the seventeen-inch screen decision",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.782,
+     "owner_ok": false
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "Write the final report with the cost breakdown and circulate it"
+   ]
+  },
+  "SY0209a": {
+   "pred": 5,
+   "gold": 6,
+   "matched": 5,
+   "owner_ok": 5,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "feature": "F2"
+   },
+   "pairs": [
+    {
+     "pred": "Check what existing kids' cases cost in the shops",
+     "pred_owner": "",
+     "gold": "Check the retail prices of existing children's tablet cases",
+     "gold_owners": [],
+     "similarity": 0.8796,
+     "owner_ok": true
+    },
+    {
+     "pred": "Think about materials and see what fits the budget",
+     "pred_owner": "Ben",
+     "gold": "Investigate materials (rubber, foam, plastics) that fit the production budget",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.8574,
+     "owner_ok": true
+    },
+    {
+     "pred": "Find out what drop test standards other cases are rated for",
+     "pred_owner": "Ben",
+     "gold": "Look into drop tests: the heights competing cases are rated for and the relevant impact standards",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.8554,
+     "owner_ok": true
+    },
+    {
+     "pred": "Do user research and find out what parents and teachers want from a case",
+     "pred_owner": "Tomasz",
+     "gold": "Research what parents and teachers want from a children's tablet case, possibly via a short survey",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.8514,
+     "owner_ok": true
+    },
+    {
+     "pred": "Look at the functional side and ensure buttons and charging ports are reachable",
+     "pred_owner": "Priya",
+     "gold": "Work out the functional side of the case: how children use it, the handle, and access to the buttons and charging port",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.7797,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "Write up the meeting minutes and send them to the team"
+   ]
+  },
+  "SY0209b": {
+   "pred": 5,
+   "gold": 6,
+   "matched": 5,
+   "owner_ok": 5,
+   "due_ok": 1,
+   "due_n": 1,
+   "groups": {
+    "feature": "F2"
+   },
+   "pairs": [
+    {
+     "pred": "Check market prices for kids' tablet cases in the main shops",
+     "pred_owner": "Tomasz",
+     "gold": "Check the retail prices of existing children's tablet cases in the main shops",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.9645,
+     "owner_ok": true
+    },
+    {
+     "pred": "Sketch the fixed handle and where the cut-outs go",
+     "pred_owner": "Priya",
+     "gold": "Sketch the fixed handle and the positions of the button, port and camera cut-outs",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9032,
+     "owner_ok": true
+    },
+    {
+     "pred": "Send the full survey results round once they are in and before the next meeting",
+     "pred_owner": "Tomasz",
+     "gold": "Send the full parent and teacher survey results to the team before the next meeting",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.903,
+     "owner_ok": true
+    },
+    {
+     "pred": "Do the minutes again and send them round",
+     "pred_owner": "Project Manager",
+     "gold": "Write up the meeting minutes and send them round",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.8798,
+     "owner_ok": true
+    },
+    {
+     "pred": "Get a rough cost for the whole case in EVA with the handle and the lip",
+     "pred_owner": "Ben",
+     "gold": "Get a supplier quote for the whole EVA foam case, including the handle and the raised lip",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.8622,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "Email the marketing expert about his assigned tasks and the decision against the fold-out stand"
+   ]
+  },
+  "SY0209c": {
+   "pred": 4,
+   "gold": 5,
+   "matched": 3,
+   "owner_ok": 3,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "feature": "F2"
+   },
+   "pairs": [
+    {
+     "pred": "Put together criteria for evaluating the final design based on the survey results",
+     "pred_owner": "Tomasz",
+     "gold": "Put together criteria, based on the survey, for evaluating the final design",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.9812,
+     "owner_ok": true
+    },
+    {
+     "pred": "Update the sketches with the wedge and the name window",
+     "pred_owner": "Priya",
+     "gold": "Update the sketches to show the wedge back and the name tag window",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9569,
+     "owner_ok": true
+    },
+    {
+     "pred": "Ask the supplier about the cost of the name tag window insert using a moulded pocket and clear film",
+     "pred_owner": "Ben",
+     "gold": "Find out the cost of the name tag window (clear insert or moulded foam pocket with clear film) and get a revised supplier quote including the wedge back and the second colour",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9012,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [
+    "Obtain a revised quote from the supplier including the wedge, the two colours, and the window"
+   ],
+   "unmatched_gold": [
+    "Check whether the case counts as a toy under children's product safety rules",
+    "Write up the meeting minutes"
+   ]
+  },
+  "SY0209d": {
+   "pred": 4,
+   "gold": 6,
+   "matched": 4,
+   "owner_ok": 4,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "feature": "F2"
+   },
+   "pairs": [
+    {
+     "pred": "Write up the evaluation scores as a section for the final report",
+     "pred_owner": "Tomasz",
+     "gold": "Write up the evaluation scores as a section for the final report",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 1.0,
+     "owner_ok": true
+    },
+    {
+     "pred": "Do final drawings with the pocket dimensions for the supplier",
+     "pred_owner": "Priya",
+     "gold": "Produce final drawings with the name tag pocket dimensions for the supplier",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9358,
+     "owner_ok": true
+    },
+    {
+     "pred": "Check with the supplier regarding toy safety rules and test certificates",
+     "pred_owner": "Ben",
+     "gold": "Check whether the case counts as a toy under children's product safety rules, using the supplier's test certificates",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9098,
+     "owner_ok": true
+    },
+    {
+     "pred": "Get a couple of physical samples in blue and lime green from the factory",
+     "pred_owner": "Ben",
+     "gold": "Get physical samples from the supplier, two in blue and two in lime green, for testing",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.8953,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "Email the industrial designer about his assigned tasks (toy safety check and samples)",
+    "Put together the final report and the meeting minutes"
+   ]
+  },
+  "SY0304a": {
+   "pred": 4,
+   "gold": 4,
+   "matched": 4,
+   "owner_ok": 4,
+   "due_ok": 1,
+   "due_n": 1,
+   "groups": {
+    "feature": "F3"
+   },
+   "pairs": [
+    {
+     "pred": "Do a quick survey asking twenty or thirty people on campus, including students, staff, and a couple of visitors, what they would want from the sign",
+     "pred_owner": "Priya",
+     "gold": "Survey about twenty to thirty campus users (students and staff, plus a few visitors) on what they want from the sign",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.9358,
+     "owner_ok": true
+    },
+    {
+     "pred": "Sketch a few screen layouts for the number and color idea in a couple of sizes",
+     "pred_owner": "Tom",
+     "gold": "Sketch several screen layouts combining the free-space number with a colour background, in a couple of screen sizes",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.9326,
+     "owner_ok": true
+    },
+    {
+     "pred": "Look into sensing options, barrier counters versus bay sensors, roughly what each costs per unit, and outdoor casing durability",
+     "pred_owner": "Marcus",
+     "gold": "Research sensing options (barrier counters vs per-bay sensors) with rough per-unit costs, and check whether the casing can survive outdoor conditions, for the next meeting",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9257,
+     "owner_ok": true
+    },
+    {
+     "pred": "Send round the minutes and the brief, and copy Marcus in with his bit",
+     "pred_owner": "Hannah",
+     "gold": "Email the industrial designer about his assigned task and send the minutes and brief to the team",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.7005,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": []
+  },
+  "SY0304b": {
+   "pred": 3,
+   "gold": 5,
+   "matched": 3,
+   "owner_ok": 3,
+   "due_ok": 0,
+   "due_n": 1,
+   "groups": {
+    "feature": "F3"
+   },
+   "pairs": [
+    {
+     "pred": "Try and get a few more visitors by standing by the main gate during the open day next week",
+     "pred_owner": "Priya",
+     "gold": "Survey more visitors by standing at the main gate during next week's open day",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.9543,
+     "owner_ok": true
+    },
+    {
+     "pred": "Check the mains connection at each barrier with estates and spec the casing properly",
+     "pred_owner": "Marcus",
+     "gold": "Check the mains connection at each barrier with the estates office and specify the outdoor casing properly",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9125,
+     "owner_ok": true
+    },
+    {
+     "pred": "Produce the final layout at sixty centimetres, LED, name on top, with the colour thresholds",
+     "pred_owner": "Tom",
+     "gold": "Produce the final layout at sixty centimetres, LED, with the car park name on top and the agreed colour thresholds",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.8883,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "Ask the estates office whether they want the central sign near the main gate and whether there is separate budget for it",
+    "Send the minutes round to the team"
+   ]
+  },
+  "SY0304c": {
+   "pred": 5,
+   "gold": 6,
+   "matched": 4,
+   "owner_ok": 4,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "feature": "F3"
+   },
+   "pairs": [
+    {
+     "pred": "Write up the open day results and send them round",
+     "pred_owner": "Priya",
+     "gold": "Write up the open day survey results and send them round",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.9437,
+     "owner_ok": true
+    },
+    {
+     "pred": "Mention to estates if they can pay for the library car park electrics separately as building works",
+     "pred_owner": "Project Manager",
+     "gold": "Ask the estates office whether they could pay for the library car park electrics separately",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.9301,
+     "owner_ok": true
+    },
+    {
+     "pred": "Get a quote from an electrician for running the new supply at the library car park",
+     "pred_owner": "Marcus",
+     "gold": "Get an electrician's quote for running a new mains supply at the library car park, and specify the mounting (post or wall bracket), checking the wall mounting with estates",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.8865,
+     "owner_ok": true
+    },
+    {
+     "pred": "Add a big P symbol to the left of the strip",
+     "pred_owner": "Tom",
+     "gold": "Produce the final layout with the P symbol, the navy strip and no flashing, shown on the navy casing",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.7778,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [
+    "Spec the mounting for the library car park sign and check the wall mounting with estates"
+   ],
+   "unmatched_gold": [
+    "Email the industrial designer to tell him about the electrician quote and mounting task",
+    "Send the minutes round to the team"
+   ]
+  },
+  "SY0304d": {
+   "pred": 8,
+   "gold": 8,
+   "matched": 8,
+   "owner_ok": 8,
+   "due_ok": 3,
+   "due_n": 3,
+   "groups": {
+    "feature": "F3"
+   },
+   "pairs": [
+    {
+     "pred": "Write up the minutes and the final design report and send it to the estates office",
+     "pred_owner": "Project Manager",
+     "gold": "Write up the minutes and the final design report and send them to the estates office",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.998,
+     "owner_ok": true
+    },
+    {
+     "pred": "Draft a piece for the campus newsletter explaining what the colours mean",
+     "pred_owner": "Priya",
+     "gold": "Draft a campus newsletter piece explaining what the sign colours mean",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.9694,
+     "owner_ok": true
+    },
+    {
+     "pred": "Forward the supplier's template to the project manager",
+     "pred_owner": "Marcus",
+     "gold": "Forward the supplier's print template to the project manager",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9583,
+     "owner_ok": true
+    },
+    {
+     "pred": "Send the final spec to the supplier including casing, posts, bracket, and LED panels",
+     "pred_owner": "Marcus",
+     "gold": "Send the final specification (casing, posts, bracket, LED panels) to the supplier on Monday",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.9153,
+     "owner_ok": true
+    },
+    {
+     "pred": "Book the electrician for the library with estates",
+     "pred_owner": "Marcus",
+     "gold": "Book the electrician for the library car park mains supply with the estates office before term",
+     "gold_owners": [
+      "D"
+     ],
+     "similarity": 0.901,
+     "owner_ok": true
+    },
+    {
+     "pred": "Create five print-ready vector files for the name strips to the supplier's spec",
+     "pred_owner": "Tom",
+     "gold": "Produce five print-ready vector files for the car park name strips, to the supplier's specification, by the end of next week",
+     "gold_owners": [
+      "B"
+     ],
+     "similarity": 0.8456,
+     "owner_ok": true
+    },
+    {
+     "pred": "Perform spot checks by hand to count cars a couple of afternoons in the first fortnight",
+     "pred_owner": "Priya",
+     "gold": "Do hand spot counts on a couple of afternoons in the first fortnight after installation to check barrier counter drift",
+     "gold_owners": [
+      "A"
+     ],
+     "similarity": 0.8062,
+     "owner_ok": true
+    },
+    {
+     "pred": "Email Tom with the supplier's spec and copy Marcus",
+     "pred_owner": "Project Manager",
+     "gold": "Email the user interface designer about the print files tonight, copying in the industrial designer with the specification",
+     "gold_owners": [
+      "C"
+     ],
+     "similarity": 0.7255,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": []
+  }
+ }
+}

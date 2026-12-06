@@ -275,7 +275,9 @@ From a transcript, find each action item: **task, owner, due date**, and the lin
 | rules | synthetic test | 20 | 112 | 146 | 85 | 0.58 [0.53, 0.64] | 0.76 [0.71, 0.81] | **0.66 [0.61, 0.71]** | 0.88 [0.82, 0.94] (85) | 0.80 [0.50, 1.00] (10) |
 | zeroshot | synthetic test | 20 | 112 | 90 | 40 | 0.44 [0.35, 0.53] | 0.36 [0.27, 0.44] | **0.40 [0.31, 0.47]** | 0.95 [0.88, 1.00] (40) | 0.83 [0.00, 1.00] (6) |
 
-Rules are clearly better on synthetic. On AMI both are near zero: AMI's actions are summary sentences about whole discussions, said indirectly in the meeting. Why AMI is low for every system, with examples: [docs/ACTION_ITEMS.md, section 7](docs/ACTION_ITEMS.md#7-why-ami-scores-are-low). Breakdowns (all groups small): [docs/ACTION_ITEMS.md](docs/ACTION_ITEMS.md#breakdowns).
+Precision, recall and F1 side by side, with Gemini's seeds pooled and 95% bootstrap intervals over meetings for every system: [docs/ACTION_ITEMS.md, section 7.4](docs/ACTION_ITEMS.md#74-precision-recall-and-f1-of-every-system).
+
+Of the two baselines, rules are clearly better on synthetic. On AMI both are near zero: AMI's actions are summary sentences about whole discussions, said indirectly in the meeting. Why AMI is low for every system, with examples: [docs/ACTION_ITEMS.md, section 7](docs/ACTION_ITEMS.md#7-why-ami-scores-are-low). Breakdowns (all groups small): [docs/ACTION_ITEMS.md](docs/ACTION_ITEMS.md#breakdowns).
 
 **Setup:** the quick start (section 4). The synthetic data's commit is in main's history. Both models download on the first run (about 1.7 GB).
 
