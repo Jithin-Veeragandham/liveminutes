@@ -46,6 +46,15 @@ def saved_engine():
     return engine if engine in settings.NOTES_ENGINES else None
 
 
+def meta_of(s):
+    """The meeting's meta.json (written by Send bot: Gemini key, update interval), {} if none."""
+    try:
+        meta = json.loads((s.dir / "meta.json").read_text())
+        return meta if isinstance(meta, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 class NotesState:
     """One meeting's notes and update bookkeeping."""
 
@@ -65,6 +74,7 @@ class NotesState:
         self.history = []                # one dict per call (or skipped update), newest last
         self.lines = []                  # every line sent so far (the baseline engine re-reads them all)
         self.key = None                  # Gemini key name for this meeting ("free" / "paid")
+        self.interval_s = settings.NOTES_INTERVAL_S   # seconds between updates, picked when the bot was sent
         self.provider = None             # the provider its summarizer uses (usage / tokens per update)
         self.context = []                # last lines of the previous update, sent again as context
 
@@ -144,11 +154,14 @@ class LiveNotes:
 
     def key_of(self, s):
         """The key picked for this meeting when the bot was sent (meta.json "gemini_key"), else the default."""
-        try:
-            key = json.loads((s.dir / "meta.json").read_text()).get("gemini_key")
-        except (OSError, ValueError, AttributeError):
-            key = None
+        key = meta_of(s).get("gemini_key")
         return key if key in self.gemini_keys() else self.default_key()
+
+    @staticmethod
+    def interval_of(s):
+        """Seconds between updates picked for this meeting in Send bot (meta.json "notes_interval_s"), else 30."""
+        v = meta_of(s).get("notes_interval_s")
+        return v if v in settings.NOTES_INTERVALS else settings.NOTES_INTERVAL_S
 
     def provider_for(self, key):
         if self.llm_provider is not None:
@@ -171,6 +184,7 @@ class LiveNotes:
         if s.notes is None:
             s.notes = NotesState(None)
             s.notes.key = self.key_of(s)
+            s.notes.interval_s = self.interval_of(s)
             s.notes.summarizer = self.make_summarizer(s.notes)
         self.sessions[s.bot_id] = s
         return s.notes
@@ -195,7 +209,7 @@ class LiveNotes:
         st = self.state(s)
         now = now_ms()
         if st.next_due_ms is None:       # first update one interval after the first audio
-            st.next_due_ms = s.t0_ms + settings.NOTES_INTERVAL_S * 1000
+            st.next_due_ms = s.t0_ms + st.interval_s * 1000
             s.touch()
         if st.busy or (now < st.next_due_ms and not final):
             return
@@ -206,7 +220,7 @@ class LiveNotes:
         # Lines still being transcribed can land slightly out of order, so leave the last few seconds for next time.
         settle = 0 if final else settings.NOTES_SETTLE_MS
         new = sorted(l for l in s.lines if (l[0], l[2], l[3]) not in st.sent and l[0] <= now - settle)
-        st.next_due_ms = now + settings.NOTES_INTERVAL_S * 1000
+        st.next_due_ms = now + st.interval_s * 1000
         if not new:
             if not final:
                 self.log(st, {"status": "skipped", "note": "no new speech since the last update"})
@@ -266,7 +280,7 @@ class LiveNotes:
         del st.history[:-MAX_HISTORY]
 
     def save(self, s, st):
-        out = {"model": self.model, "engine": self.engine, "gemini_key": st.key, "updated_ms": st.updated_ms, "interval_s": settings.NOTES_INTERVAL_S,
+        out = {"model": self.model, "engine": self.engine, "gemini_key": st.key, "updated_ms": st.updated_ms, "interval_s": st.interval_s,
                **(st.notes.to_dict() if st.notes else {"summary": "", "action_items": []}), "history": st.history}
         (s.dir / "notes.json").write_text(json.dumps(out, indent=1))
 

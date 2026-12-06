@@ -334,7 +334,8 @@ def status(meeting, notes_job, organizer):
         "reason": notes_job.reason if (organizer and notes_job and not enabled and st is not None) else "",
         "live": meeting.live and st is not None,
         "model": (notes_job.model if enabled else (saved or {}).get("model", "")).split(":", 1)[-1],
-        "interval_s": (saved or {}).get("interval_s") or __import__("settings").NOTES_INTERVAL_S,
+        "interval_s": (st.interval_s if st is not None else (saved or {}).get("interval_s"))
+                      or __import__("settings").NOTES_INTERVAL_S,
         "updates": st.part if st is not None else len(ok),
         "updated_ms": st.updated_ms if st is not None else (saved or {}).get("updated_ms"),
         "next_due_ms": st.next_due_ms if st is not None and meeting.live else None,
