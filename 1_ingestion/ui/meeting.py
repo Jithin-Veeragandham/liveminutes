@@ -139,6 +139,11 @@ class Meeting:
                         "multi": who.startswith("Multiple speakers"), "unknown": who == "Unknown speaker"})
         return out
 
+    def line_of_piece(self):
+        """{start ms of a transcribed piece: the id of the (merged) line that holds it now}. A source line id is
+        "t<start of the line's first piece>"; when a later piece merges lines, the old id is still a piece here."""
+        return {start: f"t{line[0]}" for line in merge_rows(self.rows()) for start in line[4]}
+
     def line_id_for(self, start_ms):
         """The id of the (merged) line that holds the piece starting at start_ms."""
         for start, _, _, _, starts in merge_rows(self.rows()):

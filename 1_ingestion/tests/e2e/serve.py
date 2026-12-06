@@ -105,6 +105,16 @@ def main():
             fake.delay = body.get("delay", fake.delay)
             return web.json_response({"fail": fake.fail, "delay": fake.delay, "calls": fake.calls})
 
+        # the knowledge-base hooks, recorded for GET /test/hooks/<id> (the tests check they fire once, with the list)
+        hooks = []
+        from ui import adapters
+        adapters.minutes_approved = lambda sid, record: hooks.append(
+            {"hook": "minutes_approved", "sid": sid, "approved_by": record["approved_by"], "closed": record["closed"]})
+        adapters.minutes_unapproved = lambda sid: hooks.append({"hook": "minutes_unapproved", "sid": sid})
+
+        async def hook_calls(request):
+            return web.json_response([c for c in hooks if c["sid"] == request.match_info["sid"]])
+
         async def ok(request):
             return web.Response(text="ok")
 
@@ -113,6 +123,7 @@ def main():
         app.router.add_post("/webhook", b.webhook)
         app.router.add_get("/health", ok)
         app.router.add_get("/test/chat/{sid}", chat)
+        app.router.add_get("/test/hooks/{sid}", hook_calls)
         app.router.add_post("/test/lines", lines)
         app.router.add_post("/test/llm", llm)
         live_view.add_routes(app, b)

@@ -590,7 +590,20 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1
 .minutes-bar .mb-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r-md); background: var(--surface-3); color: var(--text-2); flex: none; }
 .minutes-bar.is-approved .mb-icon { background: var(--success-soft); color: var(--success); }
 .minutes-bar h2 { font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.minutes-bar { flex-wrap: wrap; row-gap: var(--s-2); }
+/* the words keep at least 240px; when the buttons don't fit beside them they go to their own row, on the right */
+.minutes-bar .mb-text { flex: 1 1 240px; min-width: 0; }
+.minutes-bar .mb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .minutes-bar .mb-sub { font-size: var(--fs-xs); color: var(--text-3); }
+.minutes-bar .mb-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); margin-left: auto; }
+.minutes-bar .mb-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: var(--fs-xs); color: var(--text-2); }
+.minutes-bar .mb-note .icon { flex: none; margin-top: 1px; color: var(--warning); }
+/* approved by everyone: green; closed with some approvals: the approval is final (lock); nobody approved: muted */
+.minutes-bar[data-state="everyone"] { border-color: var(--success-border); background: var(--success-soft); }
+.minutes-bar[data-state="everyone"] h2, .minutes-bar[data-state="everyone"] .mb-sub { color: var(--success); }
+.minutes-bar[data-state="partial"] .mb-icon { background: var(--success-soft); color: var(--success); }
+.minutes-bar[data-state="none"] .mb-icon { background: var(--surface-3); color: var(--text-3); }
+.minutes-bar .mb-lock .icon { color: var(--text-3); }
 
 .action-card {
   position: relative; margin: 0 var(--s-3) var(--s-2); padding: 10px var(--s-3);

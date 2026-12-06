@@ -31,7 +31,11 @@ export function createCtx(cfg) {
   ctx.emit = (part, data) => (ctx.listeners.get(part) || []).forEach((fn) => fn(data));
 
   ctx.me = () => (ctx.snap && ctx.snap.me) || { role: cfg.role, name: null, can_edit: false };
-  ctx.canEdit = () => !!ctx.me().can_edit && ctx.snap && ctx.snap.session.status !== "declined";
+  // canApprove: may approve or withdraw (has a name, the meeting wasn't wiped). canEdit: may change the minutes too,
+  // which stops when they lock (the approval closed: everyone approved, the edit window ended, or Force approve).
+  ctx.canApprove = () => !!ctx.me().can_edit && !!ctx.snap && ctx.snap.session.status !== "declined";
+  ctx.locked = () => !!(ctx.snap && ctx.snap.session.minutes && ctx.snap.session.minutes.locked);
+  ctx.canEdit = () => ctx.canApprove() && !ctx.locked();
   ctx.myName = () => ctx.me().name;
   ctx.people = () => (ctx.snap ? ctx.snap.people : []);
   ctx.consented = () => ctx.people().filter((p) => p.decision === "yes").map((p) => p.name);
@@ -69,6 +73,12 @@ export function applyEvent(ctx, name, data) {
   if (name === "snapshot" || name === "people") {
     const people = name === "snapshot" ? data.people : data;
     setPeopleOrder([...people.filter((p) => p.decision === "yes"), ...people].map((p) => p.name));
+  }
+  // The organizer picks who they record as on this computer (sent as X-LM-Name). The stream can't send that header,
+  // so its "me" says "Organizer": keep the local choice, or a reload shows "Organizer" while edits go out as the name.
+  if (ctx.isOrg && ctx.api.name && (name === "snapshot" || name === "me")) {
+    if (name === "snapshot") data = { ...data, me: { ...data.me, name: ctx.api.name } };
+    else data = { ...data, name: ctx.api.name };
   }
   if (name === "snapshot") {
     ctx.snap = data;

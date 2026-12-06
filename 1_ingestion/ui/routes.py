@@ -30,6 +30,8 @@ from ui.meeting import Meeting, read_meta, write_meta
 
 log = logging.getLogger("ui")
 BACKGROUND = web.AppKey("ui_background", asyncio.Task)
+AUTO_CLOSE = web.AppKey("ui_auto_close", asyncio.Task)
+AUTO_CLOSE_EVERY_S = 60     # how often every meeting is checked for an ended edit window
 _hook_tasks = set()  # running hook calls (kept so they aren't garbage-collected half-way)
 
 
@@ -57,10 +59,93 @@ def fire_hook(name, *args):
     return task
 
 
-def minutes_changed(sid):
-    """After an approval, an undo of one, or the meeting being deleted: tell the knowledge base."""
-    record = editlog.get(sid).approved_record() if (settings.SESSIONS_DIR / sid).is_dir() else None
-    return fire_hook("minutes_approved", sid, record) if record else fire_hook("minutes_unapproved", sid)
+def approval_closed(sid, rows):
+    """The approval of a meeting's minutes closed: the knowledge base indexes them (adapters.minutes_approved), once
+    per close. Only if somebody approved: a close with nobody's approval ("Not approved") has no record."""
+    record = next((r.get("record") for r in rows or [] if r.get("op") == "close"), None)
+    if record:
+        return fire_hook("minutes_approved", sid, record)
+    return None
+
+
+def approval_reopened(sid):
+    """An approval was withdrawn after the close: the minutes aren't approved any more."""
+    return fire_hook("minutes_unapproved", sid)
+
+
+def window_end_ms(m):
+    """When the meeting's edit window ends (and its access code expires): ui/access.expires_ms. None while live."""
+    return access.expires_ms(m.sid, m.live)
+
+
+# Why the minutes can't be approved yet (approving and Force approve; withdrawing is always allowed).
+APPROVE_WAIT = {
+    "live": "You can approve the minutes once the meeting ends.",
+    "final_notes": "The final notes are still being written. You can approve the minutes in a moment.",
+}
+
+
+def approval_wait(m):
+    """None if the minutes can be approved now, else why not ("live" or "final_notes", see APPROVE_WAIT).
+    Approving freezes the minutes against later LLM updates, so it waits until nothing more can come in: the
+    meeting has ended (or LiveMinutes was stopped) and its last notes update is done (Bridge.on_bot_state)."""
+    if m.live:
+        return "live"
+    final = getattr(m.s, "final_notes", None) if m.s is not None else None
+    if final is not None and not final.done():
+        return "final_notes"
+    return None
+
+
+def record_base(m, st=None, summary=None, actions=None):
+    """The meeting part of an approved record (editlog adds the approval, the summary and the action items)."""
+    if st is None:
+        summary, actions, st = state_of(m)
+    return {"meeting_id": m.sid, "title": st["meeting"]["title"], "platform": m.platform, "demo": m.demo,
+            "sample": bool(summary["sample"] or actions["sample"]),
+            "started_ms": m.started_ms(), "ended_ms": m.ended_ms(), "attendees": m.consented(),
+            "transcript": [{k: l[k] for k in ("id", "speaker", "start", "end", "text")} for l in m.lines()]}
+
+
+def state_of(m):
+    """(summary source, actions source, edit-log state) of a meeting, with every item's source lines pointing at
+    the meeting's current transcript lines (a line's id changes when a later piece merges into it)."""
+    summary, actions = adapters.summary_source(m), adapters.actions_source(m)
+    st = editlog.get(m.sid).state(summary["items"], actions["items"], m.default_title(), m.consented())
+    line_of = m.line_of_piece()
+    for it in st["summary"] + st["actions"]:
+        ids = []
+        for lid in it.get("source_line_ids") or []:
+            ms = int(lid[1:]) if isinstance(lid, str) and lid[1:].isdigit() else None
+            line = line_of.get(ms)
+            if line and line not in ids:
+                ids.append(line)
+        it["source_line_ids"] = ids   # an id that is no line (any more): no chip, rather than a dead one
+    return summary, actions, st
+
+
+def close_if_due(m, now=None):
+    """Close the approval automatically if the meeting's edit window has ended ("auto": with whoever approved by
+    then). Idempotent. Returns the new log lines ([] if nothing to do). Called on every page build and write, and
+    every minute for all meetings (start_background), so it happens even when nobody has the meeting open."""
+    if m.live or m.declined or not m.folder.is_dir():
+        return []
+    log_ = editlog.get(m.sid)
+    if log_.is_closed():
+        return []
+    end = window_end_ms(m)
+    if end is None or (now or access.now_ms()) < end:
+        return []
+    rows = log_.close_now(lambda: state_of(m)[2], "LiveMinutes", "system", "auto", lambda: record_base(m))
+    if rows:
+        after = rows[0]["after"]
+        log.info("minutes %s: the edit window ended; approval closed automatically (approved by %s of %s)",
+                 m.sid, len(after["approved_by"]), len(after["attendees"]))
+        try:
+            approval_closed(m.sid, rows)
+        except RuntimeError:   # no event loop (a script): the knowledge base rebuilds from all_approved_minutes()
+            pass
+    return rows
 
 HERE = Path(__file__).parent
 STATIC, TEMPLATES = HERE / "static", HERE / "templates"
@@ -79,7 +164,7 @@ def fail(status, state, message, **extra):
     """An error the page can show: {"state", "error", ...} with an HTTP status."""
     body = json.dumps({"state": state, "error": message, **extra})
     exc = {400: web.HTTPBadRequest, 401: web.HTTPUnauthorized, 403: web.HTTPForbidden, 404: web.HTTPNotFound,
-           409: web.HTTPConflict, 410: web.HTTPGone, 429: web.HTTPTooManyRequests}[status]
+           409: web.HTTPConflict, 410: web.HTTPGone, 429: web.HTTPTooManyRequests, 502: web.HTTPBadGateway}[status]
     headers = {"Retry-After": str(extra["retry_after"])} if "retry_after" in extra else None
     return exc(text=body, content_type="application/json", headers=headers)
 
@@ -180,12 +265,8 @@ def setup(app, bridge):
             raise fail(400, "bad_request", "Bad JSON.")
         return body
 
-    def state_of(m):
-        summary, actions = adapters.summary_source(m), adapters.actions_source(m)
-        st = editlog.get(m.sid).state(summary["items"], actions["items"], m.default_title())
-        return summary, actions, st
-
     def snapshot(m, v):
+        close_if_due(m)
         summary, actions, st = state_of(m)
         status, waiting = m.status()
         record = access.read_record(m.sid)
@@ -199,6 +280,9 @@ def setup(app, bridge):
                 "platform": m.platform, "demo": m.demo, "status": status, "waiting": waiting,
                 "started_ms": m.started_ms(), "ended_ms": m.ended_ms(), "server_ms": access.now_ms(),
                 "expires_ms": access.expires_ms(m.sid, m.live) if record else None,
+                "window_end_ms": window_end_ms(m),   # the edit window: the approval closes by itself then
+                # null: the minutes can be approved now; "live" / "final_notes": not yet (approval_wait)
+                "approve_wait": approval_wait(m),
                 "shared": record is not None, "minutes": st["minutes"],
                 "share": {"url": url, "public": public, "code": access.pretty(code) if code else None,
                           # posted | no_public_url (recording started without a tunnel: nothing posted)
@@ -235,7 +319,12 @@ def setup(app, bridge):
     async def guarded(coro):
         try:
             return await coro
+        except editlog.Locked as e:
+            raise fail(409, "locked", str(e)) from None
         except editlog.Conflict as c:
+            if c.reason == "minutes_changed":
+                raise fail(409, "minutes_changed", "The minutes changed since you opened them. Check them, then approve "
+                                                   "again.", minutes=c.item, last_change=c.last_change) from None
             raise fail(409, "conflict", "Someone changed this while you were editing." if c.reason == "changed"
                        else "This item changed after that edit, so it can't be undone here.",
                        item=c.item, last_change=c.last_change, reason=c.reason) from None
@@ -440,6 +529,7 @@ def setup(app, bridge):
         m = meeting(request)
         v = viewer_for(request, m)
         editable(m, v, request)
+        close_if_due(m)
         body = await body_of(request)
         log = editlog.get(m.sid)
         rows = await guarded(log.update(lambda: state_of(m)[2], v.name, v.role, str(body.get("item", ""))[:40],
@@ -450,6 +540,7 @@ def setup(app, bridge):
         m = meeting(request)
         v = viewer_for(request, m)
         editable(m, v, request)
+        close_if_due(m)
         body = await body_of(request)
         rows = await guarded(editlog.get(m.sid).create(lambda: state_of(m)[2], v.name, v.role,
                                                        body.get("kind", "action"), body.get("fields") or {}))
@@ -459,6 +550,7 @@ def setup(app, bridge):
         m = meeting(request)
         v = viewer_for(request, m)
         editable(m, v, request)
+        close_if_due(m)
         body = await body_of(request)
         rows = await guarded(editlog.get(m.sid).delete(lambda: state_of(m)[2], v.name, v.role,
                                                        str(body.get("item", ""))[:40], body.get("base_version")))
@@ -468,58 +560,68 @@ def setup(app, bridge):
         m = meeting(request)
         v = viewer_for(request, m)
         editable(m, v, request)
+        close_if_due(m)
         body = await body_of(request)
         rows = await guarded(editlog.get(m.sid).undo(lambda: state_of(m)[2], v.name, v.role,
                                                      str(body.get("item", ""))[:40], str(body.get("change", ""))[:40]))
-        if rows and rows[0]["item"] == "minutes":
-            minutes_changed(m.sid)
         return edited(m, v, rows)
 
     async def approve(request):
+        """The minutes' approval (editlog module doc, docs/INTEGRATION.md section 4). Body:
+          {"content_version"}               the caller (an attendee) approves the minutes as they saw them
+          {"withdraw": true}                 the caller takes their approval back (reopens a closed approval)
+          {"close": true, "reason"?, "content_version"}   organizer only: close now with whoever has approved
+        Every attendee approves separately; when the last one does, the approval closes ("everyone").
+        Approving and closing wait until the meeting has ended and its last notes update is done (approval_wait):
+        409 "meeting_live" / "notes_finishing" before that."""
         m = meeting(request)
         v = viewer_for(request, m)
         editable(m, v, request)
         body = await body_of(request)
-        snap = snapshot(m, v)
-        record = {"meeting_id": m.sid, "title": snap["session"]["title"], "platform": m.platform, "demo": m.demo,
-                  "sample": bool(snap["summary"]["sample"] or snap["actions"]["sample"]),
-                  "started_ms": snap["session"]["started_ms"], "ended_ms": snap["session"]["ended_ms"],
-                  "attendees": m.consented(),
-                  "transcript": [{k: l[k] for k in ("id", "speaker", "start", "end", "text")} for l in snap["lines"]]}
+        close_if_due(m)
         log_, get_state = editlog.get(m.sid), (lambda: state_of(m)[2])
-        required = m.consented()   # everyone who agreed to the recording approves the minutes
-        signed = lambda: [x["name"] for x in get_state()["minutes"]["signoffs"]]  # noqa: E731
+        make_record = lambda: record_base(m)  # noqa: E731
+        version = body.get("content_version")
 
-        if body.get("force"):      # the organizer approves for everyone, without waiting
+        def not_yet():
+            wait = approval_wait(m)
+            if wait:
+                raise fail(409, "meeting_live" if wait == "live" else "notes_finishing", APPROVE_WAIT[wait])
+
+        if body.get("close") or body.get("force"):      # the organizer closes the approval early
             if v.role != "organizer":
-                raise fail(403, "organizer_only", "Only the organizer can approve for everyone.")
-            done = signed()
-            approval = {"mode": "forced", "signed": done, "missing": [n for n in required if n not in done],
-                        "reason": " ".join(str(body.get("reason") or "").split())[:300]}
-            rows = await guarded(log_.approve_minutes(get_state, v.name, v.role, body.get("base_version"), record,
-                                                      approval))
-            log.warning("minutes %s approved for everyone by the organizer (%s, %s): not approved by %s; reason: %s",
-                        m.sid, v.name, access.signed_in_email(request) or "this computer",
-                        ", ".join(approval["missing"]) or "nobody", approval["reason"] or "none given")
-            minutes_changed(m.sid)  # the knowledge base indexes approved minutes only (adapters.minutes_approved)
+                raise fail(403, "organizer_only", "Only the organizer can close the approval.")
+            not_yet()
+            reason = " ".join(str(body.get("reason") or "").split())[:300]
+            rows = await guarded(log_.close(get_state, v.name, v.role, "organizer", make_record, reason, version))
+            if rows:
+                after = rows[0]["after"]
+                log.warning("minutes %s: approval closed by the organizer (%s, %s): approved by %s; not by %s; "
+                            "reason: %s", m.sid, v.name, access.signed_in_email(request) or "this computer",
+                            ", ".join(after["approved_by"]) or "nobody", ", ".join(after["missing"]) or "nobody",
+                            after["reason"] or "none given")
+                approval_closed(m.sid, rows)
             return edited(m, v, rows)
 
+        required = m.consented()   # everyone who agreed to the recording approves the minutes
         if required and v.name not in required:
             raise fail(403, "not_attendee", "Only the meeting's attendees approve the minutes. Pick your name in the "
-                                            "meeting, or (organizer) approve for everyone.")
-        withdraw = bool(body.get("withdraw"))
-        rows = await guarded(log_.sign_off(get_state, v.name, v.role, on=not withdraw))
-        minutes = get_state()["minutes"]
-        current = minutes["approved"] and not minutes["changed_since"]
-        if withdraw and current and minutes["approved"].get("mode") == "everyone":
-            rows = await guarded(log_.unapprove_minutes(get_state, v.name, v.role)) or rows   # no longer everyone
-            minutes_changed(m.sid)
-        elif not withdraw and not current:
-            done = signed()
-            if all(n in done for n in required) if required else done:
-                rows = await guarded(log_.approve_minutes(get_state, v.name, v.role, None, record,
-                                                          {"mode": "everyone", "signed": done}))
-                minutes_changed(m.sid)
+                                            "meeting first." if v.role != "organizer" else
+                                            "Only the meeting's attendees approve the minutes. To approve as one of "
+                                            "them, pick their name in the menu at the top right.")
+        if body.get("withdraw"):
+            end = window_end_ms(m)
+            rows, reopened = await guarded(log_.withdraw(get_state, v.name, v.role,
+                                                         window_open=end is None or access.now_ms() < end))
+            if reopened:
+                log.info("minutes %s: %s withdrew their approval; the approval is open again", m.sid, v.name)
+                approval_reopened(m.sid)
+            return edited(m, v, rows)
+        not_yet()
+        rows = await guarded(log_.approve(get_state, v.name, v.role, version, make_record))
+        if any(r.get("op") == "close" for r in rows):
+            log.info("minutes %s: every attendee approved; approval closed", m.sid)
+            approval_closed(m.sid, rows)
         return edited(m, v, rows)
 
     async def presence(request):
@@ -608,13 +710,18 @@ def setup(app, bridge):
                          key=lambda d: -d.stat().st_mtime)
         for d in folders[:60]:
             m = Meeting(bridge, d.name)
-            title = editlog.get(d.name).state([], [], m.default_title())
+            close_if_due(m)
+            st = editlog.get(d.name).state([], [], m.default_title(), m.consented())
             status, waiting = m.status()
-            out.append({"id": d.name, "title": title["meeting"]["title"], "demo": m.demo, "status": status,
+            mins = st["minutes"]
+            out.append({"id": d.name, "title": st["meeting"]["title"], "demo": m.demo, "status": status,
                         "waiting": waiting, "platform": m.platform, "started_ms": m.started_ms(),
                         "changed_ms": m.changed_ms(), "people": m.consented(), "lines": len(m.rows()),
                         "shared": access.read_record(d.name) is not None,
-                        "approved": title["minutes"].get("approved"), "edits": len(editlog.get(d.name).entries)})
+                        "approved": mins["approved"], "edits": len(editlog.get(d.name).entries),
+                        # the home page's approval chip
+                        "approval": {"closed": mins["closed"], "approvals": len(mins["approvals"]),
+                                     "attendees": len(mins["attendees"])}})
         return web.json_response(out)
 
     def account(request):
@@ -648,21 +755,21 @@ def setup(app, bridge):
             hub.touch(sid)  # open organizer pages update their sharing warning
         return web.json_response({"public_base_url": url, "changed": True})
 
-    async def end_meeting(request):
-        """The organizer's End button: the bot leaves the call. Attendee then reports the meeting ended, and the
-        bridge finishes it as usual (last notes update, transcript and minutes kept)."""
+    async def stop_meeting(request):
+        """The organizer's Stop LiveMinutes button (Bridge.stop): the bot leaves the call and the session ends now,
+        the same as when the meeting ends. After that no transcript lines and no notes updates come in; people can
+        still edit and approve the minutes until they lock. Works for Demo meetings too (the script stops)."""
         m = meeting(request)
         organizer(request, m)
         organizer_write(request)
         s = sessions.get(m.sid)
-        if s is None or not m.live or m.demo:
-            raise fail(410, "ended", "This meeting isn't running.")
-        status = await bridge.attendee(s, "leave")
-        if not (isinstance(status, int) and 200 <= status < 300):
-            raise fail(502, "attendee", f"Attendee didn't let the bot leave (HTTP {status}). Try again.")
-        log.info("%s: ended by the organizer", m.sid)
+        if s is None or not m.live:
+            raise fail(410, "ended", "LiveMinutes isn't running in this meeting any more.")
+        status = await bridge.stop(s)
+        left = isinstance(status, int) and 200 <= status < 300
+        log.info("%s: LiveMinutes stopped by the organizer (bot left: %s, Attendee HTTP %s)", m.sid, left, status)
         hub.touch(m.sid)
-        return web.json_response({"ended": True})
+        return web.json_response({"stopped": True, "ended": True, "bot_left": left, "attendee_status": status})
 
     async def notes_engine(request):
         """GET: which engine writes the live notes. POST {"engine": "llm" | "baseline"}: switch it for every
@@ -737,11 +844,25 @@ def setup(app, bridge):
         fn = getattr(adapters, "background", None)
         if fn is not None:
             app[BACKGROUND] = asyncio.get_running_loop().create_task(fn(bridge))
+        app[AUTO_CLOSE] = asyncio.get_running_loop().create_task(auto_close_loop())
 
     async def stop_background(app):
-        task = app.get(BACKGROUND)
-        if task is not None:
-            task.cancel()
+        for key in (BACKGROUND, AUTO_CLOSE):
+            task = app.get(key)
+            if task is not None:
+                task.cancel()
+
+    async def auto_close_loop():
+        """Every minute (and once at start-up): close the approval of every meeting whose edit window has ended,
+        so the knowledge base gets it even if nobody opens the meeting again."""
+        while True:
+            for d in sorted(settings.SESSIONS_DIR.glob("*")):
+                if d.is_dir() and BOT_ID.match(d.name):
+                    try:
+                        close_if_due(Meeting(bridge, d.name))
+                    except Exception:   # one broken meeting folder never stops the others
+                        log.exception("auto close %s failed", d.name)
+            await asyncio.sleep(AUTO_CLOSE_EVERY_S)
 
     app.on_startup.append(start_background)
     app.on_cleanup.append(stop_background)
@@ -778,7 +899,8 @@ def setup(app, bridge):
     r.add_post("/m/{sid}/api/forget-name", forget_name)
     r.add_get("/live/{sid}/api/editlog", editlog_all)
     r.add_post("/live/{sid}/api/rotate-code", rotate_code)
-    r.add_post("/live/{sid}/api/end", end_meeting)
+    r.add_post("/live/{sid}/api/stop", stop_meeting)
+    r.add_post("/live/{sid}/api/end", stop_meeting)   # the older name of the same button
     r.add_post("/live/api/demo", start_demo)
     r.add_get("/live/api/meetings", meetings)
     r.add_get("/live/api/ui-config", ui_config)

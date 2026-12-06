@@ -108,5 +108,6 @@ def link_not_posted(s):
 def meeting_ended(s):
     if s.declined:
         return
-    access.mark_ended(s.bot_id)
-    write_meta(s.bot_id, ended_ms=access.now_ms(), t0_ms=s.t0_ms)
+    ended = access.now_ms()     # one time for both files, so the edit window ends at the same moment either way
+    access.mark_ended(s.bot_id, ended)
+    write_meta(s.bot_id, ended_ms=ended, t0_ms=s.t0_ms)

@@ -153,6 +153,17 @@ class DemoRun:
         s.touch()
 
 
+def stop(sid):
+    """Stop LiveMinutes in a demo meeting (Bridge.stop): the script stops where it is, nothing more is said."""
+    run = RUNS.get(sid)
+    if run is None:
+        return
+    if run.task is not None and not run.task.done():
+        run.task.cancel()
+    run.done = True
+    run.save()
+
+
 def start(bridge, speed=1.0, until=None):
     run = DemoRun(speed, until)
     RUNS[run.sid] = run

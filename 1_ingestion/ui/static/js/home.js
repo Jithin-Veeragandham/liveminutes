@@ -6,6 +6,7 @@ import { icon } from "./icons.js";
 import * as theme from "./theme.js";
 import { avatar, toast, menu, dialog, empty, tooltip, skeletonLines } from "./ui.js";
 import { loadAccount, accountButton } from "./account.js";
+import { approvalChip } from "./approval.js";
 
 const cfg = JSON.parse(document.getElementById("lm-config").textContent);
 const root = document.getElementById("root");
@@ -90,6 +91,12 @@ function start() {
     } catch { /* the list still loads */ }
   }
 
+  /** The approval chip: approved by everyone, closed (with how many), not approved, or how many so far. */
+  function approved(m) {
+    const c = approvalChip(m.approval);
+    return c ? h("span", { class: `chip ${c.cls}`, dataset: { testid: "approval-chip" } }, icon(c.icon, { size: 11 }), c.text) : null;
+  }
+
   async function load() {
     let rows;
     try { rows = await fetch("/live/api/meetings", { cache: "no-store" }).then((r) => r.json()); }
@@ -107,7 +114,7 @@ function start() {
         h("span", { class: `platform platform--${m.platform}` }, icon(m.platform === "teams" ? "users" : "video", { size: 15 })),
         h("div", { style: { minWidth: "0" } },
           h("div", { class: "m-title" }, h("span", { text: m.title }), m.demo ? h("span", { class: "chip chip--accent", text: "Demo" }) : null,
-            m.approved ? h("span", { class: "chip chip--success" }, icon("badge-check", { size: 11 }), "Approved") : null),
+            approved(m)),
           h("div", { class: "m-sub" },
             h("span", { text: m.started_ms ? `${dateLong(m.started_ms)}, ${clock(m.started_ms)}` : `Changed ${ago(m.changed_ms)}` }),
             h("span", { text: m.people.length ? m.people.map(displayName).join(", ") : "No one consented yet" }))),

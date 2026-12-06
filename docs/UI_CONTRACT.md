@@ -79,8 +79,8 @@ The UI also adds `multi` (bool) and `unknown` (bool). Inside the adapters, `meet
 
 ## Knowledge-base hooks
 
-- `minutes_approved(meeting_id, record)` is called when the minutes become approved (every attendee approved, or the organizer approved for everyone), with the whole approved record (meeting, attendees, approved summary and action items, transcript, and `approval`: how it was approved).
-- `minutes_unapproved(meeting_id)` is called after an undo, or when the meeting is deleted.
+- `minutes_approved(meeting_id, record)` is called once each time the approval closes with at least one approval (every attendee approved, the 7-day edit window ended, or the organizer pressed Force approve), with the whole approved record: meeting, attendees, approved summary and action items, transcript, `approved_by` (a list of names), `closed` (how it closed) and `approval` (the details). A close with nobody's approval ("Not approved") calls nothing.
+- `minutes_unapproved(meeting_id)` is called when someone withdraws their approval after the close (the approval reopens), or when the meeting is deleted.
 - Both run in the background. The knowledge base indexes **only** these records.
 - Record format and rules: [INTEGRATION.md section 4](INTEGRATION.md#4-approved-records-only-for-the-knowledge-base).
 
@@ -112,10 +112,10 @@ People's edits never go back into the adapters. They're written to the meeting's
 ```
 
 - One line per changed field. One save touching 2 fields gives 2 lines with the same `change`.
-- `op` is one of `create`, `update`, `delete`, `undo` (with `undo_of`), `approve`, or `signoff` (one attendee approving the minutes, `after` null when they withdraw).
+- `op` is one of `create`, `update`, `delete`, `undo` (with `undo_of`), `signoff` (one attendee approving the minutes, `after` null when they withdraw), `close` (the approval closed: `after` says how and who approved; the minutes lock), `reopen` (a withdrawal after the close), or `approve` (older logs).
 - **Audit trail:** nothing in the log is ever rewritten or removed, so every edit, undo and approval keeps who, when, before and after. The organizer sees it in the **Edit log** tab (filter by person); each item's **History** shows its own.
 - Items of kind `meeting` (the title) and `minutes` (the approval) live in the same log.
-- **Precedence:** once a person has changed a generated item (edit, approve, done, delete), the item is frozen. The first log line stores the item as generated (`"base"`), and from then on the page is built from that plus the log. **Nothing the adapter later returns for that id is used.** Items nobody touched follow the adapter. While the minutes are approved, untouched items show as approved (the approval line stores the record). Details: [INTEGRATION.md section 3](INTEGRATION.md#3-rules-that-protect-edits).
+- **Precedence:** once a person has changed a generated item (edit, approve, done, delete), the item is frozen. The first log line stores the item as generated (`"base"`), and from then on the page is built from that plus the log. **Nothing the adapter later returns for that id is used.** Items nobody touched follow the adapter. From the first approval of the minutes, untouched items show as they were then (that approval's line stores them), so later LLM updates change nothing. Details: [INTEGRATION.md section 3](INTEGRATION.md#3-rules-that-protect-edits).
 - **Conflicts:** an item's `version` is its last log line's `version` (or the adapter's, if nobody has edited it). A save names the version it started from; if someone saved in between, it gets HTTP 409 and the page shows both versions.
 - **Removal:** an item nobody touched disappears when the adapter stops returning it. An item someone edited stays, as they left it. New items need new ids; never reuse an id for a different point.
 
