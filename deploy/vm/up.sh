@@ -60,7 +60,7 @@ INTERNAL_IP=$(imeta network-interfaces/0/ip)
 REGION=$(meta lm-region)
 IMAGE="$REGION-docker.pkg.dev/$(curl -fsS -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/project/project-id)/liveminutes/attendee"
 secret allowed-emails > $STATE/allowed_emails.txt
-# The knowledge base's database (deploy/terraform/scale.tf). Before setup.sh has created it, the secret is empty
+# The knowledge base's database (made once by deploy/scripts/knowledge_db.sh). Until then the secret is empty
 # and the bridge keeps the knowledge base in memory.
 KNOWLEDGE_DB_PASSWORD=$(secret knowledge-db-password)
 KNOWLEDGE_DB_URL=""

@@ -47,6 +47,7 @@ deploy/
     gate.py, gate.json   checks the logged test metrics before a deploy (below)
   scripts/             run from a computer; the GitHub Actions run the same scripts
     setup.sh             create or update the cloud resources (terraform apply)
+    knowledge_db.sh      the knowledge base's database on Cloud SQL, once (gcloud)
     set_secret.sh        store an API key or the OAuth client in Secret Manager
     deploy.sh            gate, upload, start
     notes_engine.sh      switch the live notes between Gemini and the baselines (rollback)
@@ -96,9 +97,10 @@ deploy/
   - **Cloud SQL** (`liveminutes-db`, Postgres 15, private IP only): Attendee's database (bots, accounts, API
     key). Daily backups, kept 7 days.
     It also holds the **knowledge base** (Feature 3): database `knowledge`, user `knowledge` (password in Secret
-    Manager, `liveminutes-knowledge-db-password`), with the pgvector extension. The bridge creates its tables on
-    first start and keeps only approved minutes there; `up.sh` passes `LIVEMINUTES_DB_URL`. Until `setup.sh` has
-    created it, the bridge keeps the knowledge base in memory.
+    Manager, `liveminutes-knowledge-db-password`), with the pgvector extension. Made once with
+    `deploy/scripts/knowledge_db.sh` (gcloud, outside Terraform). The bridge creates its tables on first start and
+    keeps only approved minutes there; `up.sh` passes `LIVEMINUTES_DB_URL`. Until it exists, the bridge keeps the
+    knowledge base in memory.
   - **Data disk** (`liveminutes-data`, 30 GB, at `/mnt/data`): the transcripts and meeting folders, Redis, the
     certificates and the app. It survives a VM rebuild, and Terraform refuses to delete it. There are no disk
     snapshots and no transcript backup, by choice (cost). For a one-off copy: Console → **Compute Engine → Disks →
@@ -162,6 +164,7 @@ workflow**). Both run the same scripts.
 | Change an API key | `deploy/scripts/set_secret.sh <name>`, then deploy | — |
 | Add or remove someone who may sign in | edit `allowed_emails` in `terraform.tfvars`, `setup.sh`, then deploy | — |
 | Change machine size, alerts, budget | edit `deploy/terraform/*.tf` or `terraform.tfvars`, then `setup.sh` | — |
+| Create the knowledge base's database (once) | `deploy/scripts/knowledge_db.sh`, then deploy | — |
 
 **Meeting page features in the cloud:**
 - **Send bot:** the dialog has a **Gemini key** choice: **Paid** (the default here) or **Free** (~500 updates a
