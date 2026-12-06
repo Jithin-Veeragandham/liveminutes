@@ -216,6 +216,8 @@ Tune the LLM's prompt on dev (`--split dev`), not on eval or test.
 
 `results/runs/<run_id>.json` adds every matched pair and every miss per meeting. `results/predictions/<run_id>.json` has the predicted items in the contract format.
 
+The wrong owner numbers of [section 8](#8-week-7-decision-rule-wrong-owners-on-the-storyboard-b-slice) are logged the same way in `results/owner_slice/` (`results_log.jsonl` and `runs/`), one line per scored run, each naming the run whose predictions it read (`source_run`).
+
 ## 7. Why AMI scores are low
 
 AMI eval F1 is 0.08 (rules), 0.09 (zero-shot) and 0.16 (LLM, mean of 5 seeds), against 0.66 / 0.40 / 0.87 on synthetic test. Checked in December 2026 on main at `3217015`: **it is not a bug in the matching.** Both ground truths load (AMI from `5_data/raw/ami`, data_hash `1ce0450de10c`; synthetic from commit `d0cbb4b`), and a rerun gives exactly the logged numbers (LLM seeds 0.049 / 0.182 / 0.200 / 0.208 / 0.178). The matching does what section 3 says. The cause is the AMI gold. One small bug in reading the gold owners was found and fixed; it changes no number ([7.2](#72-evaluation-change-gold-owners-no-number-changed)).
@@ -337,3 +339,46 @@ Rerun on 2026-12-06 at commit `b6717c4` (no uncommitted changes; the same number
 - **Gemini's AMI precision (0.24) is low partly because the gold is incomplete.** Gemini predicts few items (15.6 per run against 81 to 91 for the baselines), so it has the best precision, but 3 of 4 of its items still count as wrong. **Checked by hand** (Aatmaj, [`manual_check_AMI.md`](../6_evaluation/action_items/manual_check_AMI.md)): of 15 of those wrong items, sampled at random from 11 meetings, 11 were correct predictions (10 real tasks the AMI summary doesn't list, such as "write the minutes" in 3 meetings, and 1 gold task worded differently), so the 0.24 understates Gemini's precision on AMI, but n = 15 is too small to say by how much, and the table keeps the automatic number.
 - **The intervals are wide on AMI** (Gemini's F1 0.01 to 0.34): 30 gold items, and one meeting (IS1009c) holds 12 of Gemini's 19 matches over the 5 seeds.
 - **On synthetic test, Gemini has the best F1** (0.87, its interval apart from the rules' 0.66) **and precision** (0.93 against 0.58). On recall it is only a little ahead of the rules (0.82 against 0.76, intervals overlapping); zero-shot finds the fewest (0.36).
+
+## 8. Week 7 decision rule: wrong owners on the Storyboard B slice
+
+> Rule (Week 7 experiment card, field 10): (1) Keep the architectures that beat the baseline on action-item F1. (2) Pick the one with the lowest wrong-owner rate among confident items on the slice. (3) The LLM wins only if it beats both others on the slice. Rows within one standard deviation are tied, and a tie goes to the cheaper, more inspectable row.
+
+**The slice:** the People group of the Storyboard B grouping, the same grouping as the Week 11 slides ([`RELEASE_PLAN.md`](../RELEASE_PLAN.md) section 2; `GROUPS` in [`all_models_table.py`](../2_summarization/tuning/all_models_table.py)). These are the synthetic test meetings tagged with an absent person discussed, a task to an absent person, a task offered then taken by someone else, or a vague owner.
+- That is **14 of the 20 meetings**: SY0103b, SY0110a, SY0110d, SY0202a, SY0202b, SY0202c, SY0202d, SY0209a, SY0209b, SY0209c, SY0209d, SY0304a, SY0304c, SY0304d.
+- They have **80 gold tasks**: 76 name an owner, and 4 have an unclear owner.
+- Whole meetings count, as in the summary B slice. Only 30 of the 80 tasks come from the tagged People lines themselves.
+
+**How it's measured** ([`owner_slice.py`](../6_evaluation/action_items/owner_slice.py)):
+- **Predictions:** the logged ones from section 7.4 (rules, zero-shot, and Gemini seeds 42–46 at 120 s), matched exactly as logged; the script checks that. Nothing was rerun, tuned or changed.
+- **Wrong owner rate:** among matched items whose gold task names an owner, the share where the predicted owner is someone else or nobody.
+- **Owner unclear share:** the share of matched items whose gold owner is unclear or none. These items are kept out of the wrong owner rate.
+- **No confidence score:** none of the systems gives one, so every matched item counts.
+- **Intervals:** brackets are 95% bootstrap intervals over meetings (B = 2000). For Gemini, counts are the mean per run, the rates are the mean ± SD over its 5 seeds, and the interval pools the seeds per meeting, as in 7.4.
+- **Log:** [`results/owner_slice/results_log.jsonl`](../6_evaluation/action_items/results/owner_slice/results_log.jsonl), runs `20261206T215729Z_*`, commit `c63527f`, no uncommitted changes. Every matched item is in `results/owner_slice/runs/`. `owner_slice.py --report` prints this table again.
+
+| System | Part | Matched items | Gold names an owner | Wrong owner (no owner given) | Wrong owner rate [95% CI] | Gold owner unclear or none | Owner unclear share [95% CI] |
+|---|---|---|---|---|---|---|---|
+| Rules | People slice | 62 | 58 | 6 (1) | 10.3% [3.5%, 18.2%] | 4 | 6.5% [1.7%, 11.6%] |
+| Zero-shot | People slice | 28 | 28 | 2 (0) | 7.1% [0.0%, 17.9%] | 0 | 0.0% [0.0%, 0.0%] |
+| Gemini (5 seeds, mean ± SD) | People slice | 65.0 | 62.2 | 1.0 (0.0) | 1.6% ± 1.1% [0.0%, 4.0%] | 2.8 | 4.3% ± 0.7% [0.0%, 8.5%] |
+| Rules | All synthetic test | 85 | 81 | 10 (2) | 12.3% [6.0%, 19.3%] | 4 | 4.7% [1.2%, 8.7%] |
+| Zero-shot | All synthetic test | 40 | 40 | 2 (0) | 5.0% [0.0%, 12.2%] | 0 | 0.0% [0.0%, 0.0%] |
+| Gemini (5 seeds, mean ± SD) | All synthetic test | 91.4 | 88.6 | 1.2 (0.0) | 1.3% ± 0.9% [0.2%, 3.1%] | 2.8 | 3.1% ± 0.5% [0.0%, 6.4%] |
+
+**The rule, step by step.** Here "the baseline" is the rules: the rollback (baseline) engine uses them for action items, and they are the better of the two baselines.
+1. **Filter on F1** (section 7.4; Gemini as mean ± SD over seeds).
+   - Zero-shot is below the rules on synthetic (0.40 vs 0.66) and level on AMI (0.09 vs 0.08), so it is dropped.
+   - Gemini beats the rules on both: 0.87 ± 0.01 vs 0.66 on synthetic, and 0.16 ± 0.07 vs 0.08 on AMI. The AMI gap is 0.08, just over one SD.
+   - Kept: Gemini.
+2. **Pick** the lowest wrong owner rate on the slice: Gemini, 1.6% ± 1.1%.
+3. **Check** that Gemini beats both others on the slice. The rules (10.3%) and zero-shot (7.1%) are about 9 and 6 points above it, both more than one SD (1.1 points). So there is no tie, and the tie rule (which would favor the rules) isn't used.
+
+**So the rule picks Gemini.** The pick is the same if all three rows are kept in step 1, or if zero-shot is taken as the baseline.
+
+- **The SD only covers Gemini's run-to-run spread**, not which meetings were sampled. Gemini's 95% interval (0% to 4.0%) overlaps zero-shot's (0% to 17.9%). The win over zero-shot rests on about 1 wrong owner in 62 per run, against 2 in 28.
+- **Zero-shot's rate is lower than the rules', but on fewer items.** It matches only 28 of the 80 tasks, the explicitly stated ones.
+- **Tasks for absent people cause many of the errors.** 3 of the rules' 6 wrong owners are tasks for an absent person. In SY0110a, a task for the absent Marta went to Priya with all three systems (Gemini in 1 of 5 seeds).
+- **Gemini repeats one mistake:** in SY0304c it gives "Ask the estates office…" to Marcus instead of Hannah in 3 of 5 seeds.
+- **Owner unclear:** all 4 such tasks in the test set are in this slice. The rules matched all 4 and named nobody, which is right. Gemini matched 2.8 per run and named someone once (seed 42). Zero-shot matched none.
+- **Owners aren't clearly harder on the slice** than on the whole test set: rules 10.3% vs 12.3%, zero-shot 7.1% vs 5.0%, Gemini 1.6% vs 1.3%. The slice is 14 of the 20 meetings, so the two can't differ much.

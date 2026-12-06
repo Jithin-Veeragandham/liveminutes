@@ -1,6 +1,7 @@
 """Matching and metrics on tiny examples where the right answer is known. A fake embedder makes texts with the same
 first word identical and everything else unrelated, so the matching itself is what is tested."""
 import json
+import os
 
 import numpy as np
 import pytest
@@ -244,3 +245,39 @@ def test_pooled_seeds_sum_each_meeting_and_resample_meetings():
     both = report.pooled([one, other])
     assert (both["n"], both["pred"], both["gold"], both["matched"]) == (3, 8, 10, 6)   # n stays the meetings
     assert both["precision"] == pytest.approx(6 / 8) and both["recall"] == pytest.approx(6 / 10)
+
+
+# ================= wrong owners on the People slice (owner_slice.py) =================
+
+def test_people_slice_is_the_summary_b_slice_people_group():
+    import ast
+    import owner_slice
+    path = os.path.join(score.REPO, "2_summarization", "tuning", "all_models_table.py")
+    tree = ast.parse(open(path).read())
+    groups = next(ast.literal_eval(n.value) for n in tree.body
+                  if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "GROUPS")
+    assert owner_slice.PEOPLE == groups["People"]
+    m = make_meeting([])
+    m.edge_cases = [("F2_REASSIGNED_OR_DROPPED", frozenset()), ("F2_TASK_TO_ABSENT", frozenset())]
+    assert owner_slice.in_people_slice(m)
+    m.edge_cases = [("F1_PLAN_CHANGE", frozenset()), ("F1_SARCASM_AS_FACT", frozenset())]
+    assert not owner_slice.in_people_slice(m)
+
+
+def test_owner_counts_wrong_owner_and_owner_unclear():
+    import owner_slice
+    m = make_meeting([gold("send the deck", {"A"}), gold("check costs", {"B"}), gold("book a room", {"A"}),
+                      gold("price the readers"), gold("draft the plan"), gold("call the vendor", {"B"})])
+    preds = [pred("send the deck to everyone", "Helen"),   # right
+             pred("check costs today", "Helen"),           # wrong person
+             pred("book a room for Monday", ""),           # gold names Helen, no owner given: wrong
+             pred("price the readers soon", ""),           # owner unclear in the gold
+             pred("draft the plan", "Tom")]                # owner unclear in the gold, a person named anyway
+    c = metrics.score_meeting(m, preds, FakeEmbed(), 0.5)
+    counts, items = owner_slice.owner_counts(m, preds, c)
+    assert counts == {"matched": 5, "named": 3, "wrong": 2, "wrong_no_owner": 1, "unclear": 2, "unclear_named": 1}
+    assert [x["verdict"] for x in sorted(items, key=lambda x: x["pred"])] == \
+        ["wrong", "wrong", "unclear", "unclear", "right"]
+    r = owner_slice.rates({"M1": counts, "M2": dict.fromkeys(owner_slice.FIELDS, 0)}, ["M1", "M2"])
+    assert (r["wrong_owner_rate"], r["owner_unclear_share"]) == (round(2 / 3, 4), 0.4)
+    assert r["wrong_owner_rate_ci"][0] <= r["wrong_owner_rate"] <= r["wrong_owner_rate_ci"][1]
