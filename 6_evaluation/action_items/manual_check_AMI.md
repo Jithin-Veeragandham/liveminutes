@@ -1,6 +1,6 @@
 # Manual check: Gemini's AMI false positives
 
-**Not checked by a person yet.** The "Suggested label" column is a first reading of each item. The "Aatmaj's label" column is empty until Aatmaj fills it in; only then can this be reported as human-checked.
+**Checked by Aatmaj** (2026-12-06), n = 15 items from 11 meetings: 10 real tasks missing from the gold, 1 duplicate of a gold task, 4 not real tasks. So 11 of the 15 counted false positives were correct predictions. 3 of the real tasks are "write the minutes" items (ES2014a, ES2014b, TS3003a): AMI's annotators didn't list them in these meetings, though they list a minutes task in 8 other meetings (8 of 284 AMI action sentences).
 
 - **What:** 15 of the 59 Gemini action items on AMI eval that the automatic matching counted as false positives (no gold item at cosine 0.70 or more, one to one), over 5 seeds (42, 43, 44, 45, 46) and 11 of 20 meetings.
 - **How they were picked:** `6_evaluation/action_items/manual_check.py`, numpy `default_rng(0)`. The meetings with a false positive are shuffled and each gives one item, picked at random. Only 11 meetings have one, so the round starts again for the last 4: no meeting gives a second item before every meeting gave one, and an item that is the same task as one already picked from its meeting (cosine 0.85 or more) is skipped.
@@ -11,25 +11,25 @@
   - *duplicate of a gold task*: it is a gold task (a paraphrase, or half of a two-task gold sentence) that the matching missed, or that another item already matched;
   - *not a real task*: nobody took it on (a discussion point, a decision, something done in the meeting, or made up).
   - A to-do the group states for after the meeting ("that's something we have to find out") was counted as a real task even without one owner: the AMI gold has such items too ("The team members will look at the corporate website").
-- **Suggested, not checked:** 10 real task missing from the gold, 1 duplicate of a gold task, 4 not a real task.
+- **Suggested labels:** 10 real task missing from the gold, 1 duplicate of a gold task, 4 not a real task. Aatmaj's labels agree on 15 of 15.
 
 | # | Meeting | Seed | Model task | Closest gold task (similarity) | Suggested label | Aatmaj's label |
 |---|---|---|---|---|---|---|
-| 1 | ES2004b | 43 | Look into the company logo and things associated with the company to try to incorporate them into the product design | "The Marketing Expert will research consumers' opinions on instruction manuals." (0.63) | real task missing from the gold | |
-| 2 | ES2004b | 44 | Come up with five or six designs to choose from | "The Marketing Expert will research consumers' opinions on instruction manuals." (0.58) | not a real task | |
-| 3 | ES2004c | 45 | Check the financial feasibility of incorporating the new speech recognition feature | none (no gold in this meeting) | real task missing from the gold | |
-| 4 | ES2014a | 45 | Write up and distribute the meeting minutes for the next meeting | "The Industrial Deigner will prepare the working design." (0.59) | real task missing from the gold | |
-| 5 | ES2014b | 44 | Write the minutes of the meeting. | "All participants will continue working on the remote functions." (0.53) | real task missing from the gold | |
-| 6 | ES2014c | 42 | Look into whether speech recognition requires an advanced circuit board | "The User Interface Designer and the Industrial Designer will construct the prototype." (0.50) | real task missing from the gold | |
-| 7 | ES2014c | 43 | Find out how much speech recognition costs | "The User Interface Designer and the Industrial Designer will construct the prototype." (0.43) | real task missing from the gold | |
-| 8 | IS1009a | 46 | Test out the whiteboard for tool training | "The marketing manager will look for user requirement specifications such as friendliness" (0.63) | not a real task | |
-| 9 | IS1009c | 44 | Come up with the look and feel design | "The industrial designer will come up with a user interface design." (0.79) | duplicate of a gold task | |
-| 10 | IS1009c | 45 | Research how expensive speech recognition is | "The industrial designer will come up with a user interface design." (0.57) | real task missing from the gold | |
-| 11 | TS3003a | 45 | Find out if infrared functionality will exceed the production costs | "The team members will work on their individual projects" (0.54) | real task missing from the gold | |
-| 12 | TS3003a | 46 | Put the minutes from this meeting in the project folder | "The team members will work on their individual projects" (0.64) | real task missing from the gold | |
-| 13 | TS3003b | 46 | Look into touchscreen robustness and scratching issues | "The user interface designer will work on the user interface concept and trend-watching" (0.65) | not a real task | |
-| 14 | TS3003c | 45 | Ask the manufacturing department about pricing information for voice recognition. | "The team members will look at the corporate website." (0.67) | real task missing from the gold | |
-| 15 | TS3007c | 44 | Draw the remote control design in three dimensions | "The industrial designer and user interface designer will work together on a prototype, using the SMARTboard.  The marketing expert will work on the product evaluation." (0.61) | not a real task | |
+| 1 | ES2004b | 43 | Look into the company logo and things associated with the company to try to incorporate them into the product design | "The Marketing Expert will research consumers' opinions on instruction manuals." (0.63) | real task missing from the gold | real task missing from the gold |
+| 2 | ES2004b | 44 | Come up with five or six designs to choose from | "The Marketing Expert will research consumers' opinions on instruction manuals." (0.58) | not a real task | not a real task |
+| 3 | ES2004c | 45 | Check the financial feasibility of incorporating the new speech recognition feature | none (no gold in this meeting) | real task missing from the gold | real task missing from the gold |
+| 4 | ES2014a | 45 | Write up and distribute the meeting minutes for the next meeting | "The Industrial Deigner will prepare the working design." (0.59) | real task missing from the gold | real task missing from the gold |
+| 5 | ES2014b | 44 | Write the minutes of the meeting. | "All participants will continue working on the remote functions." (0.53) | real task missing from the gold | real task missing from the gold |
+| 6 | ES2014c | 42 | Look into whether speech recognition requires an advanced circuit board | "The User Interface Designer and the Industrial Designer will construct the prototype." (0.50) | real task missing from the gold | real task missing from the gold |
+| 7 | ES2014c | 43 | Find out how much speech recognition costs | "The User Interface Designer and the Industrial Designer will construct the prototype." (0.43) | real task missing from the gold | real task missing from the gold |
+| 8 | IS1009a | 46 | Test out the whiteboard for tool training | "The marketing manager will look for user requirement specifications such as friendliness" (0.63) | not a real task | not a real task |
+| 9 | IS1009c | 44 | Come up with the look and feel design | "The industrial designer will come up with a user interface design." (0.79) | duplicate of a gold task | duplicate of a gold task |
+| 10 | IS1009c | 45 | Research how expensive speech recognition is | "The industrial designer will come up with a user interface design." (0.57) | real task missing from the gold | real task missing from the gold |
+| 11 | TS3003a | 45 | Find out if infrared functionality will exceed the production costs | "The team members will work on their individual projects" (0.54) | real task missing from the gold | real task missing from the gold |
+| 12 | TS3003a | 46 | Put the minutes from this meeting in the project folder | "The team members will work on their individual projects" (0.64) | real task missing from the gold | real task missing from the gold |
+| 13 | TS3003b | 46 | Look into touchscreen robustness and scratching issues | "The user interface designer will work on the user interface concept and trend-watching" (0.65) | not a real task | not a real task |
+| 14 | TS3003c | 45 | Ask the manufacturing department about pricing information for voice recognition. | "The team members will look at the corporate website." (0.67) | real task missing from the gold | real task missing from the gold |
+| 15 | TS3007c | 44 | Draw the remote control design in three dimensions | "The industrial designer and user interface designer will work together on a prototype, using the SMARTboard.  The marketing expert will work on the product evaluation." (0.61) | not a real task | not a real task |
 
 ## The items
 
@@ -38,6 +38,7 @@
 - **Model task:** Look into the company logo and things associated with the company to try to incorporate them into the product design (owner: User Interface Designer)
 - **Closest gold task:** "The Marketing Expert will research consumers' opinions on instruction manuals.", similarity 0.630 (a match needs 0.70); that gold item was not matched in this seed
 - **Suggested label:** real task missing from the gold. The Project Manager asks "Can you look into the company logo?" and explains what for (33:46-34:23). The gold has only the Marketing Expert's research.
+- **Aatmaj's label:** real task missing from the gold
 
 Transcript around the line most similar to the task (0.892, marked >>):
 
@@ -56,6 +57,7 @@ Transcript around the line most similar to the task (0.892, marked >>):
 - **Model task:** Come up with five or six designs to choose from (owner: User Interface Designer)
 - **Closest gold task:** "The Marketing Expert will research consumers' opinions on instruction manuals.", similarity 0.581 (a match needs 0.70); that gold item was not matched in this seed
 - **Suggested label:** not a real task. Borderline. A design idea from the User Interface Designer ("maybe we could come at some say five, six designs and then choose", 35:54) that gets "okay"s; nobody takes on making them.
+- **Aatmaj's label:** not a real task
 
 Transcript around the line most similar to the task (0.830, marked >>):
 
@@ -74,6 +76,7 @@ Transcript around the line most similar to the task (0.830, marked >>):
 - **Model task:** Check the financial feasibility of incorporating the new speech recognition feature (owner: User Interface Designer)
 - **Closest gold task:** none, this meeting has no gold action item
 - **Suggested label:** real task missing from the gold. A to-do for the team: "We have to check into the financial feasibility" (27:55), "we just need to check on the cost" (36:34), "we'll find out more about cost afterwards" (38:06). This meeting has no gold action item at all.
+- **Aatmaj's label:** real task missing from the gold
 
 Transcript around the line most similar to the task (0.756, marked >>):
 
@@ -93,6 +96,7 @@ Transcript around the line most similar to the task (0.756, marked >>):
 - **Closest gold task:** "The Industrial Deigner will prepare the working design.", similarity 0.591 (a match needs 0.70); that gold item was not matched in this seed
 - **All gold tasks of this meeting:** "The Industrial Deigner will prepare the working design." / "The User Interface Designer will research technical functions." / "The Marketing Expert will prepare the user requirement specification."
 - **Suggested label:** real task missing from the gold. The Project Manager: "I'll try and write up some minutes of uh this meeting to uh to give it to you for the next meeting" (18:10) and "I'll do minutes" (18:59). All 5 seeds list it.
+- **Aatmaj's label:** real task missing from the gold
 
 Transcript around the line most similar to the task (0.840, marked >>):
 
@@ -111,6 +115,7 @@ Transcript around the line most similar to the task (0.840, marked >>):
 - **Model task:** Write the minutes of the meeting. (owner: Project Manager)
 - **Closest gold task:** "All participants will continue working on the remote functions.", similarity 0.530 (a match needs 0.70); that gold item was not matched in this seed
 - **Suggested label:** real task missing from the gold. The Project Manager: "Right so I'll do the minutes of uh this meeting." (38:20)
+- **Aatmaj's label:** real task missing from the gold
 
 Transcript around the line most similar to the task (0.826, marked >>):
 
@@ -129,6 +134,7 @@ Transcript around the line most similar to the task (0.826, marked >>):
 - **Model task:** Look into whether speech recognition requires an advanced circuit board (owner: Industrial Designer)
 - **Closest gold task:** "The User Interface Designer and the Industrial Designer will construct the prototype.", similarity 0.497 (a match needs 0.70); that gold item was not matched in this seed
 - **Suggested label:** real task missing from the gold. The Industrial Designer: "if we're gonna have the speech recognition, we'd have to probably get an advanced one. I'm guessing. Uh but I don't know, so that is something I'll have to look into." (8:57-9:04)
+- **Aatmaj's label:** real task missing from the gold
 
 Transcript around the line most similar to the task (0.858, marked >>):
 
@@ -147,6 +153,7 @@ Transcript around the line most similar to the task (0.858, marked >>):
 - **Model task:** Find out how much speech recognition costs (owner: Industrial Designer)
 - **Closest gold task:** "The User Interface Designer and the Industrial Designer will construct the prototype.", similarity 0.428 (a match needs 0.70); that gold item was not matched in this seed
 - **Suggested label:** real task missing from the gold. Borderline. The same commitment as item 6 (9:04), worded as a price: the speech unit "would be an extra cost" (7:41), but what the Industrial Designer promised to look into is the circuit board.
+- **Aatmaj's label:** real task missing from the gold
 
 Transcript around the line most similar to the task (0.808, marked >>):
 
@@ -166,6 +173,7 @@ Transcript around the line most similar to the task (0.808, marked >>):
 - **Closest gold task:** "The marketing manager will look for user requirement specifications such as friendliness", similarity 0.633 (a match needs 0.70); that gold item was not matched in this seed
 - **All gold tasks of this meeting:** "The industrial designer will work on the working design and technical function." / "The interface specialist will do the working design and functional design." / "The marketing manager will look for user requirement specifications such as friendliness"
 - **Suggested label:** not a real task. The agenda's tool training, done in this meeting: "try out the white board, participant can draw their favourite animal" (4:20), and the Marketing Expert draws a cat (4:52).
+- **Aatmaj's label:** not a real task
 
 Transcript around the line most similar to the task (0.871, marked >>):
 
@@ -185,6 +193,7 @@ Transcript around the line most similar to the task (0.871, marked >>):
 - **Closest gold task:** "The industrial designer will come up with a user interface design.", similarity 0.792 (a match needs 0.70); that gold item was matched to another item of this seed: "Come up with the user interface design" (0.980)
 - **All gold tasks of this meeting:** "The marketing expert will do the product evaluation." / "The industrial designer and interface specialist will work together on a prototype using modeling clay." / "The industrial designer will come up with a user interface design." / "Their coaches will send specific instructions and answer questions."
 - **Suggested label:** duplicate of a gold task. Unsure. The Project Manager lists the individual actions (28:42): "the look and feel design" (no owner said), the User Interface Designer's user interface design, and the product evaluation. The gold's "The industrial designer will come up with a user interface design" mixes the first two, and this seed's "Come up with the user interface design" already took it (0.98). If that gold item means only the User Interface Designer's task, this is a real task missing from the gold.
+- **Aatmaj's label:** duplicate of a gold task
 
 Transcript around the line most similar to the task (0.930, marked >>):
 
@@ -204,6 +213,7 @@ Transcript around the line most similar to the task (0.930, marked >>):
 - **Closest gold task:** "The industrial designer will come up with a user interface design.", similarity 0.574 (a match needs 0.70); that gold item was matched to another item of this seed: "Come up with the user interface design" (0.980)
 - **All gold tasks of this meeting:** "The marketing expert will do the product evaluation." / "The industrial designer and interface specialist will work together on a prototype using modeling clay." / "The industrial designer will come up with a user interface design." / "Their coaches will send specific instructions and answer questions."
 - **Suggested label:** real task missing from the gold. The Marketing Expert: "why don't we put down speech recognition if possible pending some more research from our industrial engineer on how expensive that is" (28:20); the Industrial Designer agrees.
+- **Aatmaj's label:** real task missing from the gold
 
 Transcript around the line most similar to the task (0.773, marked >>):
 
@@ -222,6 +232,7 @@ Transcript around the line most similar to the task (0.773, marked >>):
 - **Model task:** Find out if infrared functionality will exceed the production costs
 - **Closest gold task:** "The team members will work on their individual projects", similarity 0.539 (a match needs 0.70); that gold item was not matched in this seed
 - **Suggested label:** real task missing from the gold. A to-do for the team, no owner: "I don't know if that will exceed the production costs. So that uh that's something we have to find out, I think." (Project Manager, 22:34-22:37)
+- **Aatmaj's label:** real task missing from the gold
 
 Transcript around the line most similar to the task (0.741, marked >>):
 
@@ -240,6 +251,7 @@ Transcript around the line most similar to the task (0.741, marked >>):
 - **Model task:** Put the minutes from this meeting in the project folder (owner: Project Manager)
 - **Closest gold task:** "The team members will work on their individual projects", similarity 0.640 (a match needs 0.70); that gold item was not matched in this seed
 - **Suggested label:** real task missing from the gold. The Project Manager: "then I'll put the minutes from this meeting in the project folder" (24:04). All 5 seeds list it.
+- **Aatmaj's label:** real task missing from the gold
 
 Transcript around the line most similar to the task (0.932, marked >>):
 
@@ -259,6 +271,7 @@ Transcript around the line most similar to the task (0.932, marked >>):
 - **Closest gold task:** "The user interface designer will work on the user interface concept and trend-watching", similarity 0.645 (a match needs 0.70); that gold item was not matched in this seed
 - **All gold tasks of this meeting:** "The industrial designer will work on the components concept." / "The user interface designer will work on the user interface concept and trend-watching"
 - **Suggested label:** not a real task. Borderline. A touchscreen "wouldn't be very robust ... you can get scratches on it" (Industrial Designer, 14:49) and "We would have to look into that" (Marketing Expert, 14:57), but the Project Manager moves on and nobody takes it on.
+- **Aatmaj's label:** not a real task
 
 Transcript around the line most similar to the task (0.791, marked >>):
 
@@ -278,6 +291,7 @@ Transcript around the line most similar to the task (0.791, marked >>):
 - **Closest gold task:** "The team members will look at the corporate website.", similarity 0.671 (a match needs 0.70); that gold item was not matched in this seed
 - **All gold tasks of this meeting:** "The team members will look at the corporate website." / "The user interface designer will continue with what he has been working on." / "The industrial designer and user interface designer will work together"
 - **Suggested label:** real task missing from the gold. The Industrial Designer: "I don't have any information on pricing. So I'll have to ask the manufacturing department." (18:51-18:54)
+- **Aatmaj's label:** real task missing from the gold
 
 Transcript around the line most similar to the task (0.827, marked >>):
 
@@ -296,6 +310,7 @@ Transcript around the line most similar to the task (0.827, marked >>):
 - **Model task:** Draw the remote control design in three dimensions (owner: Industrial Designer)
 - **Closest gold task:** "The industrial designer and user interface designer will work together on a prototype, using the SMARTboard.  The marketing expert will work on the product evaluation.", similarity 0.607 (a match needs 0.70); that gold item was matched to another item of this seed: "Work together on a prototype and draw it on the SMARTboard" (0.834)
 - **Suggested label:** not a real task. Done in the meeting: "are you going to draw it?" / "You want me to draw in three-D?" (7:20) during the Industrial Designer's presentation, and he draws it then (7:51). The later prototype drawing on the SMARTboard is a gold item, already matched in this seed.
+- **Aatmaj's label:** not a real task
 
 Transcript around the line most similar to the task (0.712, marked >>):
 
