@@ -1,0 +1,855 @@
+{
+ "run_id": "20261206T181956Z_llm_seed44_ami_eval",
+ "commit": "b6717c4772f4a741674b8e42d056557724e3ca60",
+ "uncommitted_changes": [],
+ "system": "llm",
+ "data": "ami",
+ "split": "eval",
+ "meetings": [
+  "ES2004a",
+  "ES2004b",
+  "ES2004c",
+  "ES2004d",
+  "ES2014a",
+  "ES2014b",
+  "ES2014c",
+  "ES2014d",
+  "IS1009a",
+  "IS1009b",
+  "IS1009c",
+  "IS1009d",
+  "TS3003a",
+  "TS3003b",
+  "TS3003c",
+  "TS3003d",
+  "TS3007a",
+  "TS3007b",
+  "TS3007c",
+  "TS3007d"
+ ],
+ "meetings_hash": "cc86e00bd353",
+ "data_hashes": {
+  "data_hash": "1ce0450de10c44aa3d794865f7b53f50eab8a94b0027899c51d5dd2e6797c048",
+  "zip_sha256": "b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d",
+  "evidence_hash": "0ea9d387198a64cb9918a3d07d5b05c5a7f59e536a60a2b6d89f61a964744b39",
+  "evidence_files": 20
+ },
+ "config": {
+  "system": "llm",
+  "seed": 44,
+  "summarization_run": "20261203T185548Z_llm_band_ami_eval_recursive_1seeds",
+  "summarization_commit": "2f1b6bc762b5be5410b70d2b32f9c3efafb435b9",
+  "summarization_config_hash": "a8605ecdad0d",
+  "llm": {
+   "provider": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "chunk_seconds": 120,
+   "context_lines": 6,
+   "summary_words_lo": 132,
+   "summary_words_hi": 191,
+   "mode": "recursive"
+  },
+  "matching": {
+   "embedder": "BAAI/bge-small-en-v1.5",
+   "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+   "pooling": "cls",
+   "threshold": 0.7,
+   "bootstrap": {
+    "B": 2000,
+    "rng": "numpy.random.default_rng(0)",
+    "level": 0.95,
+    "unit": "meeting"
+   }
+  }
+ },
+ "config_hash": "aecc41cb1b6a",
+ "model_versions": {
+  "llm": "gemini:gemini-3.5-flash-lite",
+  "embedder": "BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+ },
+ "metrics": {
+  "n": 20,
+  "pred": 20,
+  "gold": 30,
+  "matched": 5,
+  "owner_n": 5,
+  "due_n": 0,
+  "pred_with_due": 1,
+  "precision": 0.25,
+  "recall": 0.1667,
+  "f1": 0.2,
+  "owner_acc": 0.6,
+  "due_acc": null,
+  "precision_ci": [
+   0.0,
+   0.4615
+  ],
+  "recall_ci": [
+   0.0,
+   0.3549
+  ],
+  "f1_ci": [
+   0.0,
+   0.3774
+  ],
+  "owner_acc_ci": [
+   0.3333,
+   1.0
+  ],
+  "due_acc_ci": null
+ },
+ "breakdowns": {
+  "speakers": {
+   "all native": {
+    "n": 4,
+    "pred": 5,
+    "gold": 6,
+    "matched": 1,
+    "owner_n": 1,
+    "due_n": 0,
+    "pred_with_due": 1,
+    "precision": 0.2,
+    "recall": 0.1667,
+    "f1": 0.1818,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     1.0
+    ],
+    "recall_ci": [
+     0.0,
+     0.75
+    ],
+    "f1_ci": [
+     0.0,
+     0.6667
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "all non-native": {
+    "n": 8,
+    "pred": 7,
+    "gold": 13,
+    "matched": 1,
+    "owner_n": 1,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.1429,
+    "recall": 0.0769,
+    "f1": 0.1,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.25
+    ],
+    "recall_ci": [
+     0.0,
+     0.2727
+    ],
+    "f1_ci": [
+     0.0,
+     0.25
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": false
+   },
+   "mixed": {
+    "n": 8,
+    "pred": 8,
+    "gold": 11,
+    "matched": 3,
+    "owner_n": 3,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.375,
+    "recall": 0.2727,
+    "f1": 0.3158,
+    "owner_acc": 0.3333,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.6
+    ],
+    "recall_ci": [
+     0.0,
+     0.6
+    ],
+    "f1_ci": [
+     0.0,
+     0.5806
+    ],
+    "owner_acc_ci": [
+     0.3333,
+     0.3333
+    ],
+    "due_acc_ci": null,
+    "too_small": false
+   }
+  },
+  "gender": {
+   "all female": {
+    "n": 4,
+    "pred": 6,
+    "gold": 7,
+    "matched": 3,
+    "owner_n": 3,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.5,
+    "recall": 0.4286,
+    "f1": 0.4615,
+    "owner_acc": 0.3333,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.6
+    ],
+    "recall_ci": [
+     0.0,
+     0.75
+    ],
+    "f1_ci": [
+     0.0,
+     0.6667
+    ],
+    "owner_acc_ci": [
+     0.3333,
+     0.3333
+    ],
+    "due_acc_ci": null,
+    "too_small": true
+   },
+   "all male": {
+    "n": 8,
+    "pred": 7,
+    "gold": 13,
+    "matched": 1,
+    "owner_n": 1,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.1429,
+    "recall": 0.0769,
+    "f1": 0.1,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.25
+    ],
+    "recall_ci": [
+     0.0,
+     0.2727
+    ],
+    "f1_ci": [
+     0.0,
+     0.25
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": false
+   },
+   "mixed": {
+    "n": 8,
+    "pred": 7,
+    "gold": 10,
+    "matched": 1,
+    "owner_n": 1,
+    "due_n": 0,
+    "pred_with_due": 1,
+    "precision": 0.1429,
+    "recall": 0.1,
+    "f1": 0.1176,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.6667
+    ],
+    "recall_ci": [
+     0.0,
+     0.375
+    ],
+    "f1_ci": [
+     0.0,
+     0.4286
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": false
+   }
+  },
+  "type": {
+   "a (kickoff)": {
+    "n": 5,
+    "pred": 3,
+    "gold": 10,
+    "matched": 0,
+    "owner_n": 0,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "owner_acc": null,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.0
+    ],
+    "recall_ci": [
+     0.0,
+     0.0
+    ],
+    "f1_ci": [
+     0.0,
+     0.0
+    ],
+    "owner_acc_ci": null,
+    "due_acc_ci": null,
+    "too_small": false
+   },
+   "b+c (middle)": {
+    "n": 10,
+    "pred": 16,
+    "gold": 15,
+    "matched": 4,
+    "owner_n": 4,
+    "due_n": 0,
+    "pred_with_due": 1,
+    "precision": 0.25,
+    "recall": 0.2667,
+    "f1": 0.2581,
+    "owner_acc": 0.5,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     0.4783
+    ],
+    "recall_ci": [
+     0.0,
+     0.5556
+    ],
+    "f1_ci": [
+     0.0,
+     0.5
+    ],
+    "owner_acc_ci": [
+     0.3333,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": false
+   },
+   "d (final)": {
+    "n": 5,
+    "pred": 1,
+    "gold": 5,
+    "matched": 1,
+    "owner_n": 1,
+    "due_n": 0,
+    "pred_with_due": 0,
+    "precision": 1.0,
+    "recall": 0.2,
+    "f1": 0.3333,
+    "owner_acc": 1.0,
+    "due_acc": null,
+    "precision_ci": [
+     0.0,
+     1.0
+    ],
+    "recall_ci": [
+     0.0,
+     0.6667
+    ],
+    "f1_ci": [
+     0.0,
+     0.8
+    ],
+    "owner_acc_ci": [
+     1.0,
+     1.0
+    ],
+    "due_acc_ci": null,
+    "too_small": false
+   }
+  }
+ },
+ "timing": {
+  "seconds_per_meeting": 0.001,
+  "note": "the LLM call writes summary and items together"
+ },
+ "predictions_file": "6_evaluation/action_items/results/predictions/20261206T181956Z_llm_seed44_ami_eval.json",
+ "predictions_sha256": "05cb4a04584a29ab1fe64c9af83434582b454dc70b27eea1187190214160a1ae",
+ "python": "3.12.14",
+ "packages": {
+  "numpy": "2.5.4",
+  "torch": "2.14.1",
+  "transformers": "5.20.2",
+  "tokenizers": "0.23.3",
+  "huggingface-hub": "2.2.0",
+  "safetensors": "0.8.0"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "system": "macOS-27.0-arm64-arm-64bit",
+  "cpus": 10,
+  "device": "mps",
+  "chip": "Apple M5"
+ },
+ "per_meeting": {
+  "ES2004a": {
+   "pred": 0,
+   "gold": 1,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "mixed",
+    "gender": "mixed",
+    "type": "a (kickoff)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "The group will prepare for the functional design meeting to discuss the components and functions of the product."
+   ]
+  },
+  "ES2004b": {
+   "pred": 2,
+   "gold": 1,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "mixed",
+    "gender": "mixed",
+    "type": "b+c (middle)"
+   },
+   "pairs": [],
+   "unmatched_pred": [
+    "Look into the company logo and incorporate it into the product design",
+    "Come up with five or six designs to choose from"
+   ],
+   "unmatched_gold": [
+    "The Marketing Expert will research consumers' opinions on instruction manuals."
+   ]
+  },
+  "ES2004c": {
+   "pred": 0,
+   "gold": 0,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "mixed",
+    "gender": "mixed",
+    "type": "b+c (middle)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": []
+  },
+  "ES2004d": {
+   "pred": 0,
+   "gold": 2,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "mixed",
+    "gender": "mixed",
+    "type": "d (final)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "The group will suggest to the management that speech recognition remain in the product design.",
+    "All members will fill out a final evaluation questionnaire."
+   ]
+  },
+  "ES2014a": {
+   "pred": 1,
+   "gold": 3,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all native",
+    "gender": "mixed",
+    "type": "a (kickoff)"
+   },
+   "pairs": [],
+   "unmatched_pred": [
+    "Write up and distribute minutes of this meeting"
+   ],
+   "unmatched_gold": [
+    "The Industrial Deigner will prepare the working design.",
+    "The User Interface Designer will research technical functions.",
+    "The Marketing Expert will prepare the user requirement specification."
+   ]
+  },
+  "ES2014b": {
+   "pred": 3,
+   "gold": 1,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all native",
+    "gender": "mixed",
+    "type": "b+c (middle)"
+   },
+   "pairs": [],
+   "unmatched_pred": [
+    "Add delay to allow multiple digits for the ten numbers.",
+    "Come up with a list of button assignments and present them at the start of the next meeting.",
+    "Write the minutes of the meeting."
+   ],
+   "unmatched_gold": [
+    "All participants will continue working on the remote functions."
+   ]
+  },
+  "ES2014c": {
+   "pred": 0,
+   "gold": 1,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all native",
+    "gender": "mixed",
+    "type": "b+c (middle)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "The User Interface Designer and the Industrial Designer will construct the prototype."
+   ]
+  },
+  "ES2014d": {
+   "pred": 1,
+   "gold": 1,
+   "matched": 1,
+   "owner_ok": 1,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all native",
+    "gender": "mixed",
+    "type": "d (final)"
+   },
+   "pairs": [
+    {
+     "pred": "Complete the final questionnaire and meeting summary",
+     "pred_owner": "",
+     "gold": "The team have two questionnaires and a report on the last meeting to complete before they finish.",
+     "gold_owners": [],
+     "similarity": 0.8144,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [],
+   "unmatched_gold": []
+  },
+  "IS1009a": {
+   "pred": 1,
+   "gold": 3,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "mixed",
+    "gender": "all female",
+    "type": "a (kickoff)"
+   },
+   "pairs": [],
+   "unmatched_pred": [
+    "Try out the whiteboard and draw a favorite animal"
+   ],
+   "unmatched_gold": [
+    "The industrial designer will work on the working design and technical function.",
+    "The interface specialist will do the working design and functional design.",
+    "The marketing manager will look for user requirement specifications such as friendliness"
+   ]
+  },
+  "IS1009b": {
+   "pred": 0,
+   "gold": 0,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "mixed",
+    "gender": "all female",
+    "type": "b+c (middle)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": []
+  },
+  "IS1009c": {
+   "pred": 5,
+   "gold": 4,
+   "matched": 3,
+   "owner_ok": 1,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "mixed",
+    "gender": "all female",
+    "type": "b+c (middle)"
+   },
+   "pairs": [
+    {
+     "pred": "Work together on a prototype using modelling clay",
+     "pred_owner": "Multiple speakers (A, B)",
+     "gold": "The industrial designer and interface specialist will work together on a prototype using modeling clay.",
+     "gold_owners": [
+      "ID",
+      "UI"
+     ],
+     "similarity": 0.9803,
+     "owner_ok": false
+    },
+    {
+     "pred": "Come up with the user interface design",
+     "pred_owner": "User Interface Designer",
+     "gold": "The industrial designer will come up with a user interface design.",
+     "gold_owners": [
+      "ID"
+     ],
+     "similarity": 0.9798,
+     "owner_ok": false
+    },
+    {
+     "pred": "Work on the product evaluation",
+     "pred_owner": "Marketing Expert",
+     "gold": "The marketing expert will do the product evaluation.",
+     "gold_owners": [
+      "ME"
+     ],
+     "similarity": 0.9471,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [
+    "Research how expensive the speech recognition feature is",
+    "Come up with the look and feel design"
+   ],
+   "unmatched_gold": [
+    "Their coaches will send specific instructions and answer questions."
+   ]
+  },
+  "IS1009d": {
+   "pred": 0,
+   "gold": 0,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "mixed",
+    "gender": "all female",
+    "type": "d (final)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": []
+  },
+  "TS3003a": {
+   "pred": 1,
+   "gold": 1,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all non-native",
+    "gender": "all male",
+    "type": "a (kickoff)"
+   },
+   "pairs": [],
+   "unmatched_pred": [
+    "Put the minutes from this meeting in our project folder"
+   ],
+   "unmatched_gold": [
+    "The team members will work on their individual projects"
+   ]
+  },
+  "TS3003b": {
+   "pred": 0,
+   "gold": 2,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all non-native",
+    "gender": "all male",
+    "type": "b+c (middle)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "The industrial designer will work on the components concept.",
+    "The user interface designer will work on the user interface concept and trend-watching"
+   ]
+  },
+  "TS3003c": {
+   "pred": 2,
+   "gold": 3,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all non-native",
+    "gender": "all male",
+    "type": "b+c (middle)"
+   },
+   "pairs": [],
+   "unmatched_pred": [
+    "Ask the manufacturing department for pricing information.",
+    "Research if colored casing is a lot more expensive."
+   ],
+   "unmatched_gold": [
+    "The team members will look at the corporate website.",
+    "The user interface designer will continue with what he has been working on.",
+    "The industrial designer and user interface designer will work together"
+   ]
+  },
+  "TS3003d": {
+   "pred": 0,
+   "gold": 1,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all non-native",
+    "gender": "all male",
+    "type": "d (final)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "The project manager will prepare the final presentation, while the rest of the group will fill in a questionnaire."
+   ]
+  },
+  "TS3007a": {
+   "pred": 0,
+   "gold": 2,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all non-native",
+    "gender": "all male",
+    "type": "a (kickoff)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "The Industrial Designer will work on the working design.",
+    "The User Interface Designer will research the technical functions."
+   ]
+  },
+  "TS3007b": {
+   "pred": 0,
+   "gold": 2,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all non-native",
+    "gender": "all male",
+    "type": "b+c (middle)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "They will receive specific instructions for the next meeting by email.",
+    "They will fill out the questionaire"
+   ]
+  },
+  "TS3007c": {
+   "pred": 4,
+   "gold": 1,
+   "matched": 1,
+   "owner_ok": 1,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all non-native",
+    "gender": "all male",
+    "type": "b+c (middle)"
+   },
+   "pairs": [
+    {
+     "pred": "Work together on a prototype and draw it on the SMARTboard",
+     "pred_owner": "Industrial Designer",
+     "gold": "The industrial designer and user interface designer will work together on a prototype, using the SMARTboard.  The marketing expert will work on the product evaluation.",
+     "gold_owners": [
+      "ID",
+      "ME",
+      "UI"
+     ],
+     "similarity": 0.8335,
+     "owner_ok": true
+    }
+   ],
+   "unmatched_pred": [
+    "Draw the remote control design in three dimensions",
+    "Work together on a prototype and draw it on the SMARTboard",
+    "Keep busy with product evaluation"
+   ],
+   "unmatched_gold": []
+  },
+  "TS3007d": {
+   "pred": 0,
+   "gold": 1,
+   "matched": 0,
+   "owner_ok": 0,
+   "due_ok": 0,
+   "due_n": 0,
+   "groups": {
+    "speakers": "all non-native",
+    "gender": "all male",
+    "type": "d (final)"
+   },
+   "pairs": [],
+   "unmatched_pred": [],
+   "unmatched_gold": [
+    "The project manager will finish the final report."
+   ]
+  }
+ }
+}

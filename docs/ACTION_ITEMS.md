@@ -16,7 +16,7 @@ Code: [`3_action_items/`](../3_action_items/) (baselines) and [`6_evaluation/act
 | zeroshot | synthetic test | 20 | 112 | 90 | 40 | 0.44 [0.35, 0.53] | 0.36 [0.27, 0.44] | **0.40 [0.31, 0.47]** | 0.95 [0.88, 1.00] (40) | 0.83 [0.00, 1.00] (6) |
 
 - **Synthetic: the rules are clearly better** (F1 0.66 vs 0.40, intervals apart). The zero-shot classifier finds only about a third of the tasks at the threshold dev chose. When it does, its owners are right more often (0.95 vs 0.88), because the lines it keeps are the explicit ones.
-- **AMI: both are near zero and can't be told apart** (F1 0.08 and 0.09, intervals overlapping). AMI's actions are summary sentences about whole discussions ("The Industrial Designer will prepare the working design"), said indirectly in the meeting, and 3 of the 20 eval meetings have none. Only 5 of 30 gold items are matched by either system, so owner accuracy (n = 5) can't be read.
+- **AMI: both are near zero and can't be told apart** (F1 0.08 and 0.09, intervals overlapping). AMI's actions are summary sentences about whole discussions ("The Industrial Designer will prepare the working design"), said indirectly in the meeting, and 3 of the 20 eval meetings have none. Only 5 of 30 gold items are matched by either system, so owner accuracy (n = 5) can't be read. The LLM (Gemini) gets 0.16 here against 0.87 on synthetic. Why, with examples: [section 7](#7-why-ami-scores-are-low).
 - AMI dev was higher than AMI eval for both (F1 0.21 and 0.23 on dev), so the eval drop isn't from overfitting one baseline. The gold differs a lot between the two sets of meetings.
 - **Due dates**: neither dataset labels them. On the few matched items whose gold text names a time (10 and 6 on synthetic), most due dates agree; too few to read.
 - **Dev numbers** for comparison: rules AMI 0.21 / synthetic 0.66, zero-shot AMI 0.23 / synthetic 0.42 (`report.py --split dev`).
@@ -90,9 +90,9 @@ On CPU the zero-shot scoring is about twice as slow (26 vs 54 lines per second m
 
 | | AMI | Synthetic |
 |---|---|---|
-| Source | `5_data/ami` (read only): transcripts as `ami.py` builds them, one line per dialogue act | `5_data/synthetic` on the `synthetic-data` branch, read from git at commit `d0cbb4b` (read only, never checked out or changed) |
-| Gold | the **actions** section of each human summary (`abstractive/<meeting>.abssumm.xml`); `*NA*` = none | `action_items` with status `active` or `reassigned`. A **dropped** task is not an action item at the end of the meeting, so it is left out (predicting it is an error). |
-| Owner | AMI actions name roles: "The Industrial Designer will ...". The roles in the subject become the owners, mapped to the meeting's speakers (AMI speakers are their roles). Also: "X instructed Y to ..." → Y; "... and the Industrial Designer will ..." adds ID; "He will also ..." → the owner of the sentence before. No role ("The team", "All participants"): unassigned. | the final owner's label; `null` / `owner_unclear` → unassigned |
+| Source | `5_data/ami` (read only): transcripts as `ami.py` builds them, one line per dialogue act | `5_data/synthetic`, read from git at commit `d0cbb4b` (read only, never checked out or changed). Main has the same files since `562983e`, so a clone of main has the commit. |
+| Gold | the **actions** section of each human summary (`abstractive/<meeting>.abssumm.xml`); `*NA*` (or `NA.`) = none | `action_items` with status `active` or `reassigned`. A **dropped** task is not an action item at the end of the meeting, so it is left out (predicting it is an error). |
+| Owner | AMI actions name roles: "The Industrial Designer will ..." (also "interface specialist", "industrial specialist", "marketing manager", "the ID", "the ME"). The roles in the subject become the owners, mapped to the meeting's speakers (AMI speakers are their roles). Also: "X instructed Y to ..." → Y; "... and the Industrial Designer will ..." adds ID; "He will also ..." → the owner of the sentence before. No role ("The team", "All participants"): unassigned. | the final owner's label; `null` / `owner_unclear` → unassigned |
 | Due | not labelled. Taken from the gold sentence with the same date parser (`common/due.py`): "at the next meeting" → `next_meeting`. | not labelled; taken from the description the same way ("for the next meeting", "tonight", "Thursday") |
 | Lines each item came from | the extractive summary links (`extractive/<meeting>.summlink.xml`, read from the downloaded zip, whose SHA-256 is checked against MANIFEST.json) | `evidence_segments` + `history` segments |
 | Splits | dev 20 meetings (tuning), **eval 20 meetings (reported)** | its own split: dev 20 (tuning), **test 20 (reported)**; train is not used |
@@ -215,3 +215,125 @@ Tune the LLM's prompt on dev (`--split dev`), not on eval or test.
 - Python, package versions and hardware (chip, device).
 
 `results/runs/<run_id>.json` adds every matched pair and every miss per meeting. `results/predictions/<run_id>.json` has the predicted items in the contract format.
+
+## 7. Why AMI scores are low
+
+AMI eval F1 is 0.08 (rules), 0.09 (zero-shot) and 0.16 (LLM, mean of 5 seeds), against 0.66 / 0.40 / 0.87 on synthetic test. Checked in December 2026 on main at `3217015`: **it is not a bug in the matching.** Both ground truths load (AMI from `5_data/raw/ami`, data_hash `1ce0450de10c`; synthetic from commit `d0cbb4b`), and a rerun gives exactly the logged numbers (LLM seeds 0.049 / 0.182 / 0.200 / 0.208 / 0.178). The matching does what section 3 says. The cause is the AMI gold. One small bug in reading the gold owners was found and fixed; it changes no number ([7.2](#72-evaluation-change-gold-owners-no-number-changed)).
+
+### 7.1 What the evidence shows
+
+1. **Few gold items, written as summary lines.**
+   - **AMI eval:** 30 items in 20 meetings (1.5 per meeting, 3 meetings with none). Items are short: a median of 6 words once "The X will" is removed.
+   - **Synthetic test:** 112 items (5.6 per meeting), a median of 14 words.
+   - **What the 30 AMI items are,** by our reading:
+
+     | Kind | Items | Example |
+     |---|---|---|
+     | A role's standard job for the next phase | 17 | "The Industrial Designer will prepare the working design" |
+     | The questionnaire or final report | 5 | |
+     | "Everyone works on their part" | 3 | |
+     | Not the participants' own tasks | 2 | "Their coaches will send specific instructions" |
+     | Specific to the discussion | 3 | "look at the corporate website" |
+
+   - **No transcript line linked:** 5 of the 30.
+2. **Those jobs are rarely said as tasks.** ES2014a's three gold items come from three lines with no verb and no "will": "Okay, so we've got um the working design for I_D_." / "For U_I_D_ the technical functions design." / "Marketing, the user requirement specification." The rules need a commitment phrase, and none of the 5 LLM seeds listed them.
+3. **Real tasks the gold doesn't list count as wrong.** In ES2014a all 5 LLM seeds list a task to write up and share the meeting minutes, which the Project Manager did say ("write up some minutes of this meeting to give it to you for the next meeting"). The summary doesn't have it. The rules predict 91 items for 30 gold, so their precision could be at most 0.33 even if every gold item were found.
+4. **Two tasks in one gold sentence** (2 of 30 on eval, 3 of 41 on dev). One-to-one matching counts only one prediction per gold item. The extra words also pull a right answer under 0.70 (examples 3 and 4 below).
+5. **The threshold is not the cause.**
+   - On AMI dev, the threshold that best separates an item's own transcript lines from the other lines is 0.775 (calibration F1 0.38): higher than 0.70, not lower. At 0.60 that F1 falls to 0.06.
+   - For short tasks, different tasks often score 0.65 to 0.75, so lowering the threshold adds wrong matches. For example, "Do a preliminary rating of all those criteria on the whiteboard here" already matches "Fill out a final evaluation questionnaire" at 0.747.
+6. **Owners don't change F1.** F1 ignores owners, and AMI owner accuracy rests on 1 to 5 matched items per run.
+
+**Five model tasks next to the gold task they should match** (cosine similarity; a match needs 0.70):
+
+| # | Split, meeting | Model task (system) | Gold task (as compared) | Similarity | Result |
+|---|---|---|---|---|---|
+| 1 | eval, IS1009c | "Work together on a prototype using modelling clay" (LLM, seeds 43 to 46) | "Work together on a prototype using modeling clay." | 0.980 | matched; owner "Jana and Francine" (seed 44: "Multiple speakers (A, B)") counted wrong: AMI gives roles, not first names |
+| 2 | eval, TS3007d | "Finish my end report" (rules) | "Finish the final report." | 0.914 | matched |
+| 3 | eval, TS3007c | "Keep busy with product evaluation" (LLM seed 44, Marketing Expert) | "Work together on a prototype, using the SMARTboard. The marketing expert will work on the product evaluation." | 0.689 (0.858 against its second sentence alone) | missed: the gold item already went to "Work together on a prototype and draw it on the SMARTboard" (0.834) |
+| 4 | dev, IS1008c | "Find out cost on it" (rules) | "Find out how much the display component costs and will present his marketing strategy at the next meeting." | 0.661 (0.801 against the first task alone) | missed |
+| 5 | dev, IS1008a | "Send us a copy of your slides" (rules, Project Manager) | "Post his presentation to be available for all participants." | 0.679 | missed: a paraphrase just under 0.70 |
+
+The opposite case is a gold item that no system said. In ES2014a, "Prepare the working design." (Industrial Designer) is closest to the LLM's "Write up and distribute the meeting minutes for the next meeting", at 0.591. That is a different task, and a real one.
+
+**The AMI gold owner is sometimes wrong.** IS1009c's gold says "The industrial designer will come up with a user interface design". The transcript says "the U_I_D_ is supposed to uh come up with the user interface design". Three LLM seeds answer User Interface Designer and are counted wrong.
+
+The LLM's 8 owner misses on AMI eval (over 5 seeds) break down as:
+- 4 on that item;
+- 3 "Jana and Francine";
+- 1 "Multiple speakers (A, B)", a real LLM mistake.
+
+### 7.2 Evaluation change: gold owners (no number changed)
+
+**What was wrong:** `data.ami_owners` missed some role names the summary writers use:
+- "interface specialist" (11 sentences in the corpus) and "industrial specialist";
+- "the ID" and "the ME";
+- the typo "Industrial Deigner";
+- "marketing manager", which it read as Marketing Expert + Project Manager.
+
+Also, `ami_gold_sentences` kept "NA." and "\*NA\*." ("no actions") as gold items. That happens in 3 training meetings.
+
+**The fix:** checked against all 287 AMI action sentences, not tuned on eval:
+- 21 sentences get the right owners;
+- the 3 placeholders are dropped;
+- no text used for matching changes.
+
+**Effect on dev and eval:** no dev item changes. 4 eval items change owners (ES2014a, IS1009a twice, IS1009c). No setting changed, and the threshold stays 0.70.
+
+Dev and final reruns, before and after (the "before" numbers are the logged ones):
+
+| Run | F1 before | F1 after | Owner acc. before | Owner acc. after |
+|---|---|---|---|---|
+| rules, AMI dev | 0.210 | 0.210 | 0.56 (16) | 0.56 (16) |
+| zero-shot, AMI dev | 0.234 | 0.234 | 0.27 (15) | 0.27 (15) |
+| rules, synthetic dev | 0.659 | 0.659 | 0.90 (84) | 0.90 (84) |
+| zero-shot, synthetic dev | 0.417 | 0.417 | 0.87 (39) | 0.87 (39) |
+| rules, AMI eval | 0.083 | 0.083 | 0.40 (5) | 0.40 (5) |
+| zero-shot, AMI eval | 0.090 | 0.090 | 0.40 (5) | 0.40 (5) |
+| LLM, AMI eval (mean of 5 seeds) | 0.163 | 0.163 | 0.64 | 0.64 |
+| rules, synthetic test | 0.659 | 0.659 | 0.88 (85) | 0.88 (85) |
+| zero-shot, synthetic test | 0.396 | 0.396 | 0.95 (40) | 0.95 (40) |
+| LLM, synthetic test (mean of 5 seeds) | 0.871 | 0.871 | 0.985 | 0.985 |
+
+Nothing moves. Of the 4 eval items with new owners, some were never matched. The others were matched with an owner that is wrong under both readings: zero-shot's "Marketing Expert" for ES2014a, and the LLM's "Jana and Francine" for IS1009c.
+
+### 7.3 An extra measure that fits AMI better (suggested, not applied)
+
+**A small human-checked sample.** Most of what goes wrong above is a judgment the embedding can't make:
+- real tasks missing from the gold;
+- two tasks in one gold item;
+- paraphrases near 0.70.
+
+AMI eval is small enough to check by hand: 30 gold items, and the LLM predicts 11 to 20 items per seed.
+
+1. Write the checking instructions on AMI dev first, and freeze them before looking at eval.
+2. For each meeting, a person reads the transcript and every predicted item, and marks each prediction:
+   - (a) is it a task really given or taken in the meeting?
+   - (b) which gold item does it cover, if any? A paraphrase counts, and so does half of a two-task gold sentence.
+3. Report two numbers, labelled as human-checked, with their n:
+   - **precision against the transcript:** (a) / predicted;
+   - **human-matched recall:** gold items covered / gold.
+4. Report them next to the automatic F1, which stays the reported number. Nothing here has been applied to eval or test results.
+
+**Prepared, not done:** [`manual_check_AMI.md`](../6_evaluation/action_items/manual_check_AMI.md) has 15 of Gemini's AMI eval false positives for a person to label (section 7.4). No item there has been checked by a person yet.
+
+### 7.4 Precision, recall and F1 of every system
+
+Rerun on 2026-12-06 at commit `b6717c4` (no uncommitted changes; the same numbers as the logged November and December runs), with `report.py --prf`. Nothing was tuned on these meetings. n = 20 meetings for every row; the brackets are 95% bootstrap intervals over meetings (B = 2000).
+
+| System | Data | Meetings | Runs | Gold items | Predicted (per run) | Matched (per run) | Precision | Recall | F1 |
+|---|---|---|---|---|---|---|---|---|---|
+| Rules | AMI eval | 20 | 1 | 30 | 91 | 5 | 0.05 [0.01, 0.09] | 0.17 [0.04, 0.33] | 0.08 [0.02, 0.14] |
+| Zero-shot | AMI eval | 20 | 1 | 30 | 81 | 5 | 0.06 [0.02, 0.10] | 0.17 [0.05, 0.31] | 0.09 [0.03, 0.15] |
+| Gemini | AMI eval | 20 | 5 | 30 | 15.6 | 3.8 | 0.24 [0.02, 0.46] | 0.13 [0.01, 0.28] | 0.17 [0.01, 0.34] |
+| Rules | synthetic test | 20 | 1 | 112 | 146 | 85 | 0.58 [0.53, 0.64] | 0.76 [0.71, 0.81] | 0.66 [0.61, 0.71] |
+| Zero-shot | synthetic test | 20 | 1 | 112 | 90 | 40 | 0.44 [0.35, 0.53] | 0.36 [0.27, 0.44] | 0.40 [0.31, 0.47] |
+| Gemini | synthetic test | 20 | 5 | 112 | 97.8 | 91.4 | 0.93 [0.89, 0.97] | 0.82 [0.76, 0.88] | 0.87 [0.83, 0.91] |
+
+- **Which Gemini:** the live notes as they run on main. The runs (`2_summarization/tuning/results/eval_band/`) used the same prompt (byte for byte), reply format, model (`gemini-3.5-flash-lite`), 6 context lines and 132-191 word range as the bridge today, at the 120 s update interval (Send bot's recommended choice). The 30 s default has no test run. The action items scored are each meeting's last update, which is what the meeting page shows before anyone edits.
+- **Gemini's 5 seeds are pooled:** each meeting's counts are summed over the seeds, and the bootstrap resamples meetings, each with all its seeds. F1 per seed on AMI: 0.049, 0.178, 0.182, 0.200, 0.208 (synthetic: 0.855 to 0.878).
+- **Recall ignores extra predictions.** It is matched gold items / gold items: how many of AMI's listed tasks were found. A system that predicts too much loses precision, never recall.
+- **On AMI, recall is low for every system.** The rules and zero-shot find 5 of the 30 listed tasks (0.17), and Gemini finds 3.8 on average (0.13). The intervals overlap, so the three can't be told apart. Section 7.1 shows why: most AMI items are a role's standard job, which nobody says as a task.
+- **Gemini's AMI precision (0.24) is low partly because the gold is incomplete.** Gemini predicts few items (15.6 per run against 81 to 91 for the baselines), so it has the best precision, but 3 of 4 of its items still count as wrong. In 15 of them, sampled at random ([`manual_check_AMI.md`](../6_evaluation/action_items/manual_check_AMI.md)), a first reading of the transcript suggests 10 are real tasks that the AMI summary doesn't list (such as the Project Manager's "I'll do the minutes" in 3 meetings, or finding out what speech recognition costs), 1 is a gold task worded differently, and 4 are not tasks. **That reading is not a human check:** the file has an empty column for one, and no number here uses it.
+- **The intervals are wide on AMI** (Gemini's F1 0.01 to 0.34): 30 gold items, and one meeting (IS1009c) holds 12 of Gemini's 19 matches over the 5 seeds.
+- **On synthetic test, Gemini has the best F1** (0.87, its interval apart from the rules' 0.66) **and precision** (0.93 against 0.58). On recall it is only a little ahead of the rules (0.82 against 0.76, intervals overlapping); zero-shot finds the fewest (0.36).

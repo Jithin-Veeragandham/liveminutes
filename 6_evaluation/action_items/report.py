@@ -2,6 +2,8 @@
 
     .venv/bin/python 6_evaluation/action_items/report.py              # main table + breakdowns
     .venv/bin/python 6_evaluation/action_items/report.py --split dev  # the same for dev runs
+    .venv/bin/python 6_evaluation/action_items/report.py --prf        # precision, recall, F1 of every system,
+                                                                      # the LLM's seeds pooled (docs section 7.4)
 """
 import argparse
 import json
@@ -11,6 +13,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "3_action_items"))
 import settings  # noqa: E402
+import metrics  # noqa: E402
+
+NAMES = {"rules": "Rules", "zeroshot": "Zero-shot", "llm": "Gemini"}
 
 
 def latest(split_by_data):
@@ -21,6 +26,57 @@ def latest(split_by_data):
             if split_by_data.get(r["data"]) == r["split"]:
                 runs[(r["system"], r["data"])] = r   # later lines win
     return runs
+
+
+def latest_per_seed(split_by_data):
+    """{(system, data): {seed: log line}}: the latest logged run of each system, dataset and seed (the LLM has 5)."""
+    runs = {}
+    with open(settings.RESULTS_LOG) as f:
+        for line in f:
+            r = json.loads(line)
+            if split_by_data.get(r["data"]) == r["split"]:
+                runs.setdefault((r["system"], r["data"]), {})[r["config"].get("seed")] = r   # later lines win
+    return runs
+
+
+def run_record(run_id):
+    with open(os.path.join(settings.RESULTS_DIR, "runs", run_id + ".json")) as f:
+        return json.load(f)
+
+
+def pooled(records):
+    """Precision, recall and F1 with 95% bootstrap intervals over meetings, for one system on one dataset.
+    With several seeds (the LLM) a meeting's counts are summed over the seeds: the point values are over every
+    seed's items, and the bootstrap resamples meetings, each with all its seeds. One record: the logged numbers."""
+    per = {}
+    for rec in records:
+        for mid, c in rec["per_meeting"].items():
+            per[mid] = per.get(mid, metrics.Counts()) + metrics.Counts(pred=c["pred"], gold=c["gold"], tp=c["matched"])
+    return metrics.summarize([per[mid] for mid in records[0]["meetings"]])
+
+
+def prf_table(runs):
+    """Precision, recall and F1 side by side, per system and dataset (runs: latest_per_seed())."""
+    rows = ["| System | Data | Meetings | Runs | Gold items | Predicted (per run) | Matched (per run) | Precision | Recall | F1 |",
+            "|---|---|---|---|---|---|---|---|---|---|"]
+    notes = []
+    for source in ("ami", "synthetic"):
+        for system in ("rules", "zeroshot", "llm"):
+            by_seed = runs.get((system, source))
+            if not by_seed:
+                continue
+            records = [run_record(r["run_id"]) for _, r in sorted(by_seed.items())]
+            s, k = pooled(records), len(records)
+            per_run = lambda v: f"{v / k:.1f}" if k > 1 else str(v)   # noqa: E731
+            rows.append(f"| {NAMES.get(system, system)} | {source} {records[0]['split']} | {s['n']} | "
+                        f"{k if k > 1 else 1} | {s['gold'] // k} | {per_run(s['pred'])} | {per_run(s['matched'])} | "
+                        f"{cell(s, 'precision')} | {cell(s, 'recall')} | {cell(s, 'f1')} |")
+            if k > 1:
+                f1s = sorted(r["metrics"]["f1"] for r in by_seed.values())
+                notes.append(f"{NAMES.get(system, system)} {source}: seeds {', '.join(str(x) for x in sorted(by_seed))}; "
+                             f"F1 per seed {', '.join(f'{x:.3f}' for x in f1s)}")
+    ids = [r["run_id"] for by_seed in runs.values() for r in by_seed.values()]
+    return "\n".join(rows + [""] + notes + ["Runs: " + ", ".join(sorted(ids))])
 
 
 def cell(m, key, ci=True):
@@ -68,9 +124,13 @@ def breakdown_tables(runs, source):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--split", default="final", choices=["final", "dev", "smoke"])
+    p.add_argument("--prf", action="store_true", help="only precision, recall and F1, the LLM's seeds pooled")
     a = p.parse_args()
     split_by_data = {"final": {"ami": "eval", "synthetic": "test"}, "dev": {"ami": "dev", "synthetic": "dev"},
                      "smoke": {"ami": "smoke", "synthetic": "smoke"}}[a.split]
+    if a.prf:
+        print(prf_table(latest_per_seed(split_by_data)))
+        return
     runs = latest(split_by_data)
     print(main_table(runs))
     for source in ("ami", "synthetic"):

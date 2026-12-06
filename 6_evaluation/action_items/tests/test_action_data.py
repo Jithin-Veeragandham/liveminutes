@@ -1,5 +1,5 @@
-"""The datasets as the baselines see them. Needs the AMI download (5_data/raw/ami/) and the synthetic-data commit
-(git fetch origin synthetic-data); skipped if either is missing."""
+"""The datasets as the baselines see them. Needs the AMI download (5_data/raw/ami/) and the synthetic data commit
+(in main's history); skipped if either is missing."""
 import os
 import subprocess
 import xml.etree.ElementTree as ET
@@ -12,7 +12,7 @@ import data
 needs_ami = pytest.mark.skipif(not os.path.isdir(ami_settings.AMI_DIR), reason="AMI not downloaded")
 needs_synthetic = pytest.mark.skipif(
     subprocess.run(["git", "cat-file", "-e", data.SYNTHETIC_COMMIT], cwd=data.REPO, capture_output=True).returncode != 0,
-    reason="synthetic-data commit not fetched")
+    reason="synthetic data commit not in this clone")
 
 
 @needs_ami
@@ -33,6 +33,13 @@ def test_ami_eval_and_dev_load_with_gold_and_groups():
     assert all(len({l["id"] for l in m.lines}) == len(m.lines) for m in meetings)
     for m in meetings:
         assert not any(g.text.strip("*").upper() == "NA" for g in m.gold)
+
+
+@needs_ami
+def test_no_actions_placeholder_is_not_a_gold_item():
+    """Some summaries write "none" as "NA." or "*NA*." (training meetings): no gold item."""
+    for mid in ("ES2012d", "IS1000d", "TS3010a"):
+        assert not any(t.strip("*. ").upper() == "NA" for _, t in data.ami_gold_sentences(mid))
 
 
 @needs_ami

@@ -19,7 +19,7 @@ AMI (5_data/ami, read only):
               from the downloaded zip; fetch_data.py doesn't extract that folder). Used to set the match threshold.
   speakers    shown by role (speaker "PM" -> "Project Manager"), as ami.py labels them.
 
-Synthetic (5_data/synthetic on the synthetic-data branch, read only, from git at SYNTHETIC_COMMIT):
+Synthetic (5_data/synthetic, read only, from git at SYNTHETIC_COMMIT, which is in main's history):
   transcript  the segments; gold = action_items with status active or reassigned (a dropped task is not an action
               item at the end of the meeting); owner = the final owner's label, null = unassigned.
   evidence    each item's evidence_segments and history segments.
@@ -43,7 +43,8 @@ import ami  # noqa: E402
 import ami_settings  # noqa: E402
 from common.due import due_key  # noqa: E402
 
-# The synthetic data lives on the synthetic-data branch (not on main yet). Read it from this exact commit.
+# The synthetic data, read from this exact commit (main has the same files since 562983e), so later edits to
+# 5_data/synthetic can't change the scores without changing this line.
 SYNTHETIC_COMMIT = "d0cbb4b3670d12611553648b2b571cc0f4efc914"
 SYNTHETIC_DIR = "5_data/synthetic/data"
 SMOKE = {"ami": ["ES2003a", "IS1008a"], "synthetic": ["SY0201a"]}   # dev meetings only
@@ -123,21 +124,26 @@ ROLE_MENTIONS = {
     "UI": ("user interface designer", "interface designer", "ui designer"),
 }
 
-# Role words in an AMI action sentence, for its owner. "designers" (plural) = both designers.
+# Role words in an AMI action sentence, for its owner (any case). "designers" (plural) = both designers.
+# The summary writers also say "interface specialist" / "industrial specialist", "marketing manager" (the Marketing
+# Expert, not the Project Manager), and once "Industrial Deigner" (ES2014a).
 ROLE_PATTERNS = [
-    ("PM", r"project manager|\bpm\b|\bmanager\b"),
+    ("PM", r"project manager|\bpm\b|(?<!marketing )\bmanager\b"),
     ("ME", r"marketing"),
-    ("ID", r"industrial design"),
-    ("UI", r"user interface|interface designer|\bui\b"),
+    ("ID", r"industrial (?:des?ign|specialist)"),
+    ("UI", r"user interface|interface (?:designer|specialist)|\bui\b"),
 ]
+ROLE_CODES = re.compile(r"\b(PM|ME|ID|UI)\b")   # "The ID will ...", "The ME is going to ...": capitals only ("me")
 
 
 MODAL = r"(?:will|would|shall|should|must|is to|are to|has to|have to|needs? to|is going to|are going to)"
 
 
 def roles_in(text):
-    owners = {role for role, pattern in ROLE_PATTERNS if re.search(pattern, text)}
-    if re.search(r"\bdesigners\b", text):   # "the designers" = both designers
+    """Roles named in text (keep its case: "ME" is a role, "me" is not)."""
+    owners = {role for role, pattern in ROLE_PATTERNS if re.search(pattern, text, re.IGNORECASE)}
+    owners |= set(ROLE_CODES.findall(text))
+    if re.search(r"\bdesigners\b", text, re.IGNORECASE):   # "the designers" = both designers
         owners |= {"ID", "UI"}
     return owners
 
@@ -150,12 +156,13 @@ def ami_owners(sentence, previous=frozenset()):
     - a second task in the sentence: '... and the Industrial Designer will work on ...' adds ID.
     - 'He / She will also ...' -> the owners of the sentence before."""
     s = sentence.lower()
-    told = re.search(r"\b(?:instructed|asked|told|assigned|requested|tasked|charged)\b(.*?)\bto\b", s)
+    told = re.search(r"\b(?:instructed|asked|told|assigned|requested|tasked|charged)\b(.*?)\bto\b", sentence,
+                     re.IGNORECASE)
     if told and roles_in(told.group(1)):
         return frozenset(roles_in(told.group(1)))
     verb = re.search(r"\b(will|would|shall|should|must|is|are|was|were|has|have|had|needs?|to|can|could|"
-                     r"agreed|decided|plans?|wants?|got|received|gets?)\b", s)
-    owners = roles_in(s[:verb.start()] if verb else s)
+                     r"agreed|decided|plans?|wants?|got|received|gets?)\b", sentence, re.IGNORECASE)
+    owners = roles_in(sentence[:verb.start()] if verb else sentence)
     for role, mentions in ROLE_MENTIONS.items():   # a person noun right before a modal: a second task
         if re.search(rf"\b(?:{'|'.join(mentions)})\s+{MODAL}\b", s):
             owners.add(role)
@@ -214,7 +221,7 @@ def ami_gold_sentences(meeting):
     for section in root.iter("actions"):
         for s in section.iter("sentence"):
             text = (s.text or "").strip()
-            if text and text.strip("*").upper() not in ("NA", "N/A", "NONE"):
+            if text and text.strip("*. ").upper() not in ("NA", "N/A", "NONE"):   # also "NA." and "*NA*."
                 out.append((s.get(ami.NITE + "id"), text))
     return out
 
