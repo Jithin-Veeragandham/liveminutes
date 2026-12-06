@@ -14,10 +14,12 @@ meeting (cosine SAME or more: the same task worded by another seed) is skipped.
 The LLM gives no transcript lines. The lines shown are the ones around the transcript line most similar to the task
 (the same embedder), so they can be the wrong place; the label should come from the meeting, not from these lines.
 
-SUGGESTED holds a first reading of each item. It is not a human check: the "Aatmaj's label" column is for that.
+SUGGESTED holds a first reading of each item. CHECKED holds Aatmaj's labels, from his own reading of each meeting:
+only those make this a human check.
 """
 import argparse
 import os
+import re
 import sys
 
 import numpy as np
@@ -99,6 +101,18 @@ SUGGESTED = {
                    "drawing on the SMARTboard is a gold item, already matched in this seed."),
 }
 
+# Aatmaj's labels: (meeting, seed) -> label. Checked by hand on 2026-12-06; the same as SUGGESTED for all 15 items.
+CHECKED_BY, CHECKED_ON = "Aatmaj", "2026-12-06"
+CHECKED = {
+    ("ES2004b", 43): REAL, ("ES2004b", 44): NOT_REAL, ("ES2004c", 45): REAL, ("ES2014a", 45): REAL,
+    ("ES2014b", 44): REAL, ("ES2014c", 42): REAL, ("ES2014c", 43): REAL, ("IS1009a", 46): NOT_REAL,
+    ("IS1009c", 44): DUPLICATE, ("IS1009c", 45): REAL, ("TS3003a", 45): REAL, ("TS3003a", 46): REAL,
+    ("TS3003b", 46): NOT_REAL, ("TS3003c", 45): REAL, ("TS3007c", 44): NOT_REAL,
+}
+# Minutes tasks: the AMI gold lists one in 8 meetings (ES2008a, ES2008b, ES2009b, TS3006b, TS3008a, TS3008b,
+# TS3008c, TS3011b: 8 of its 284 action sentences), but not in the meetings below where Gemini found one.
+MINUTES = re.compile(r"\bminutes\b", re.I)
+
 
 def false_positives(meetings, runs, embed, threshold):
     """{meeting id: [(seed, item, matched pairs of that seed)]} for every unmatched prediction."""
@@ -161,6 +175,9 @@ def details(k, m, seed, item, pairs, embed):
     label, why = SUGGESTED.get((m.id, seed, task), ("", ""))
     if label:
         head.append(f"- **Suggested label:** {label}. {why}")
+    checked = CHECKED.get((m.id, seed), "")
+    if checked:
+        head.append(f"- **{CHECKED_BY}'s label:** {checked}")
     head += ["", f"Transcript around the line most similar to the task ({line_sim[at]:.3f}, marked >>):", "", "```"]
     for n in range(max(0, at - AROUND), min(len(m.lines), at + AROUND + 1)):
         l = m.lines[n]
@@ -168,7 +185,7 @@ def details(k, m, seed, item, pairs, embed):
         head.append(f"{'>>' if n == at else '  '} {clock(l['start']):>6} {l['speaker'][:24]:24} {text}")
     head += ["```", ""]
     closest = f"\"{gold[best].text}\" ({sim[best]:.2f})" if best is not None else "none (no gold in this meeting)"
-    return "\n".join(head), (m.id, seed, task, closest, label)
+    return "\n".join(head), (m.id, seed, task, closest, label, checked)
 
 
 def main():
@@ -190,11 +207,27 @@ def main():
         blocks.append(block)
         rows.append(row)
     total = sum(len(v) for v in fps.values())
+    if all(r[5] for r in rows):
+        count = {x: sum(r[5] == x for r in rows) for x in LABELS}
+        minutes = [r for r in rows if r[5] == REAL and MINUTES.search(r[2])]
+        top = (f"**Checked by {CHECKED_BY}** ({CHECKED_ON}), n = {len(rows)} items from {len({r[0] for r in rows})} "
+               f"meetings: {count[REAL]} real tasks missing from the gold, {count[DUPLICATE]} duplicate of a gold task, "
+               f"{count[NOT_REAL]} not real tasks. So {count[REAL] + count[DUPLICATE]} of the {len(rows)} counted false "
+               f"positives were correct predictions. {len(minutes)} of the real tasks are \"write the minutes\" items "
+               f"({', '.join(r[0] for r in minutes)}): AMI's annotators didn't list them in these meetings, though they "
+               "list a minutes task in 8 other meetings (8 of 284 AMI action sentences).")
+        agree = sum(r[4] == r[5] for r in rows)
+        tally = (f"- **Suggested labels:** {', '.join(f'{sum(r[4] == x for r in rows)} {x}' for x in LABELS)}. "
+                 f"{CHECKED_BY}'s labels agree on {agree} of {len(rows)}.")
+    else:
+        top = ("**Not checked by a person yet.** The \"Suggested label\" column is a first reading of each item. The "
+               f"\"{CHECKED_BY}'s label\" column is empty until {CHECKED_BY} fills it in; only then can this be "
+               "reported as human-checked.")
+        tally = "- **Suggested, not checked:** " + ", ".join(f"{sum(r[4] == x for r in rows)} {x}" for x in LABELS) + "."
     out = [
         "# Manual check: Gemini's AMI false positives",
         "",
-        "**Not checked by a person yet.** The \"Suggested label\" column is a first reading of each item. The "
-        "\"Aatmaj's label\" column is empty until Aatmaj fills it in; only then can this be reported as human-checked.",
+        top,
         "",
         f"- **What:** {a.n} of the {total} Gemini action items on AMI eval that the automatic matching counted as false "
         f"positives (no gold item at cosine 0.70 or more, one to one), over {len(runs)} seeds "
@@ -218,13 +251,13 @@ def main():
         "  - A to-do the group states for after the meeting (\"that's something we have to find out\") was counted "
         "as a real task even without one owner: the AMI gold has such items too (\"The team members will look at the "
         "corporate website\").",
-        "- **Suggested, not checked:** " + ", ".join(f"{sum(r[4] == x for r in rows)} {x}" for x in LABELS) + ".",
+        tally,
         "",
-        "| # | Meeting | Seed | Model task | Closest gold task (similarity) | Suggested label | Aatmaj's label |",
+        f"| # | Meeting | Seed | Model task | Closest gold task (similarity) | Suggested label | {CHECKED_BY}'s label |",
         "|---|---|---|---|---|---|---|",
     ]
-    for k, (mid, seed, task, closest, label) in enumerate(rows, 1):
-        out.append(f"| {k} | {mid} | {seed} | {task} | {closest} | {label} | |")
+    for k, (mid, seed, task, closest, label, checked) in enumerate(rows, 1):
+        out.append(f"| {k} | {mid} | {seed} | {task} | {closest} | {label} | {checked} |")
     out += ["", "## The items", ""] + blocks
     with open(a.out, "w") as f:
         f.write("\n".join(out).rstrip() + "\n")
