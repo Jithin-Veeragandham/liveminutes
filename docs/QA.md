@@ -109,7 +109,7 @@ The bridge runs the knowledge base in-process (`1_ingestion/ui/knowledge.py` →
 
 **Approved wording leads.** The meeting card's summary is the approved summary (people checked it), and when an approved summary or action item was said in the cited moment, the answer quotes it ("Ask legal about the store listing. Owner: Leo Martins. Due 2026-11-21. (approved minutes, Orbit launch sync (Nov 18)) [1]").
 
-**Without the embedding model** (the bridge image has no torch), `embed.make_embedder` falls back to `NoEmbedder` and two-stage runs on BM25 alone (`two_stage_kw` below); the bridge log says which. `LIVEMINUTES_KB=0` turns the knowledge base off (sample answers).
+**Embeddings in the bridge image:** the image installs PyTorch's CPU build and transformers and bakes in the pinned bge-small revision (`1_ingestion/Dockerfile`, ~+330 MB), so approved meetings are embedded in the app too. **Without the embedding model** (an image built with `--build-arg KB_EMBEDDINGS=0`), `embed.make_embedder` falls back to `NoEmbedder` and two-stage runs on BM25 alone (`two_stage_kw` below); the bridge log says which. `LIVEMINUTES_KB=0` turns the knowledge base off (sample answers).
 
 ## 4.7 Confidence score and citations
 
@@ -118,7 +118,7 @@ Every answer carries a **confidence score**: the estimated chance that the cited
 | Mode | Test answers | AUROC | Calibration error (ECE) | "high" (≥ 0.7): right in top 3 | "medium": right in top 3 |
 |---|---|---|---|---|---|
 | hybrid (with the model) | 741 | 0.72 | 0.04 | 83% (76% of answers) | 53% (24%) |
-| keywords only (bridge image) | 739 | 0.69 | 0.06 | 83% (54% of answers) | 58% (44%) |
+| keywords only (`KB_EMBEDDINGS=0` image) | 739 | 0.69 | 0.06 | 83% (54% of answers) | 58% (44%) |
 
 "low" (< 0.4) is rare (under 2% of answers, right 0-36% of the time); the answer then starts "Not sure; the closest match:". The Ask panel shows the label, the percentage, and a one-line reason ("67% of your question's key words appear in the sources; keyword and meaning search agree").
 
@@ -157,7 +157,7 @@ The extractive answer (quote the best line) is correct 22% of the time (grader o
 ## 4.10 Known gaps / next
 
 - Answer LLM that rewrites the extractive answer from the same citations (`4_qa/answer/`).
-- The embedding model in the bridge image (torch is ~2 GB; an ONNX export of the same pinned bge-small revision needs only `onnxruntime`), or Postgres + pgvector on Cloud SQL for a shared index.
+- Postgres + pgvector on Cloud SQL for a shared, persistent index (today: in memory, rebuilt from the approvals at start-up).
 - Stronger vector side: a larger embedding model or a cross-encoder / LightGBM reranker (`4_qa/retrieval/reranker/`).
 - Better card summaries (BART or LLM); LLM extraction of decisions/actions (Feature 2).
 - Human-reviewed live-question set (`5_data/synthetic/qa/`).

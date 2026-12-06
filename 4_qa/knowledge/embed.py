@@ -39,9 +39,9 @@ class Embedder:
 
 
 class NoEmbedder:
-    """Keyword-only mode, for where the embedding stack (torch + transformers) isn't installed, e.g. the bridge's
-    Docker image. Passages get zero vectors (stored but never searched); query() returns None, which the two-stage
-    retriever reads as "BM25 only". Answers still work; the meaning half of the search is off."""
+    """Keyword-only mode, for where the embedding stack (torch + transformers) isn't installed, e.g. a bridge
+    image built with KB_EMBEDDINGS=0. Passages get zero vectors (stored but never searched); query() returns
+    None, which the two-stage retriever reads as "BM25 only". Answers still work; the meaning half of the search is off."""
     version = "none"
 
     def __init__(self, dim):

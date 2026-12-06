@@ -55,7 +55,7 @@ WHEN SOMEONE ASKS  (ask.py)
 | `chunking.py` | Splits a meeting into ~60-second chunks (220-word cap; a tiny last chunk is merged into the one before). |
 | `items.py` | Finds decisions ("we agreed…") and action items ("I'll…") with phrase rules and guesses each owner. |
 | `cards.py` | Builds a meeting card (title, date, attendees, topic words, TextRank summary, decisions/actions). |
-| `embed.py` | Loads the `bge-small-en-v1.5` model and turns text into 384-number unit vectors; `NoEmbedder` = keywords only (no torch). |
+| `embed.py` | Loads the `bge-small-en-v1.5` model and turns text into 384-number unit vectors; `NoEmbedder` = keywords only (an image built without torch). |
 | `store.py` | The knowledge base itself: `PgStore` (Postgres + pgvector) and `MemoryStore` (numpy, saved to a folder), same methods. |
 | `indexer.py` | Runs the whole "meeting ends" pipeline: chunk → items → card → embed → save. |
 
@@ -350,6 +350,5 @@ the top 3 for **16/16**; plain hybrid finds it for 15/16.
 ## 9. Not built yet
 
 - An LLM that rewrites the extractive answer from the same citations (`answer/`).
-- The embedding model inside the bridge's Docker image (it runs keyword-only there today).
 - A stronger meaning search: a bigger embedding model or a reranker (`retrieval/reranker/`).
 - A human-reviewed question set to tune the hand-set weights.

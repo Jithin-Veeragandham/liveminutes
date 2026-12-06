@@ -9,8 +9,9 @@ the meeting app, through the adapters (ui/adapters.py):
   ask(question, m)   from ask_source: the answer, a confidence score, and citations (meeting, time, quoted line,
                      why it was picked, the transcript line ids and knowledge-base chunk it came from).
 
-LIVEMINUTES_KB=0 in .env turns it off (the Ask panel then shows the sample answers). Without the embedding model
-(torch + transformers aren't in the bridge image) it searches by keywords only; the log says which.
+LIVEMINUTES_KB=0 in .env turns it off (the Ask panel then shows the sample answers). The bridge image includes the
+embedding model (CPU PyTorch + the pinned bge-small, 1_ingestion/Dockerfile); without it (KB_EMBEDDINGS=0) it searches
+by keywords only. The log says which.
 """
 import asyncio
 import logging
