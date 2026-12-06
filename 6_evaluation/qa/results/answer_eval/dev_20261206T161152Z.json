@@ -1,0 +1,2226 @@
+{
+ "split": "dev",
+ "limit": 40,
+ "commit": "feaa0d635b8d8f5c017dd17e94063d0c55c934c8",
+ "answer_model": "groq:qwen/qwen3.8-27b",
+ "judge_model": "groq:openai/gpt-oss-120b",
+ "report": {
+  "ami/dev": {
+   "all": {
+    "n": 40,
+    "hit@3": 0.575,
+    "hit@5": 0.65,
+    "accuracy_extractive": 0.1282,
+    "accuracy_extractive_when_hit@5": 0.16,
+    "accuracy_extractive_when_miss@5": 0.0714,
+    "accuracy_llm": 0.3421,
+    "accuracy_llm_when_hit@5": 0.44,
+    "accuracy_llm_when_miss@5": 0.1538,
+    "llm_said_not_in_minutes": 0.3158
+   }
+  },
+  "synthetic/dev": {
+   "all": {
+    "n": 40,
+    "hit@3": 0.8,
+    "hit@5": 0.925,
+    "accuracy_extractive": 0.3158,
+    "accuracy_extractive_when_hit@5": 0.3429,
+    "accuracy_extractive_when_miss@5": 0,
+    "accuracy_llm": 0.8421,
+    "accuracy_llm_when_hit@5": 0.9143,
+    "accuracy_llm_when_miss@5": 0,
+    "llm_said_not_in_minutes": 0.0789
+   },
+   "B:People": {
+    "n": 8,
+    "hit@3": 0.75,
+    "hit@5": 0.875,
+    "accuracy_extractive": 0.2857,
+    "accuracy_extractive_when_hit@5": 0.3333,
+    "accuracy_extractive_when_miss@5": 0,
+    "accuracy_llm": 0.8571,
+    "accuracy_llm_when_hit@5": 1,
+    "accuracy_llm_when_miss@5": 0,
+    "llm_said_not_in_minutes": 0.1429
+   },
+   "B:Intent": {
+    "n": 6,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "accuracy_extractive": 0.1667,
+    "accuracy_extractive_when_hit@5": 0.1667,
+    "accuracy_extractive_when_miss@5": null,
+    "accuracy_llm": 0.8333,
+    "accuracy_llm_when_hit@5": 0.8333,
+    "accuracy_llm_when_miss@5": null,
+    "llm_said_not_in_minutes": 0
+   },
+   "B:Time": {
+    "n": 4,
+    "hit@3": 0.75,
+    "hit@5": 0.75,
+    "accuracy_extractive": 0.6667,
+    "accuracy_extractive_when_hit@5": 1,
+    "accuracy_extractive_when_miss@5": 0,
+    "accuracy_llm": 0.6667,
+    "accuracy_llm_when_hit@5": 1,
+    "accuracy_llm_when_miss@5": 0,
+    "llm_said_not_in_minutes": 0.3333
+   }
+  }
+ },
+ "rows": [
+  {
+   "id": "ES2003a.rdhillon.s.1",
+   "dataset": "ami",
+   "question": "How did everyone introduce themselves at the start of the first meeting?",
+   "reference": "The team members introduced themselves to each other by name and by their roles in the project.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 8,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2003a (Jan 5), Project Manager said at 01:03: \u201cThis is the agenda for today's meeting. As you can see, w opening, acquaintance, tool training, project plan discussion, and closing.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state that the team members introduced themselves by name and role; instead it provides an unrelated agenda quote, failing to convey the reference's key fact."
+    },
+    "llm": {
+     "answer": "The approved minutes don't say how everyone introduced themselves at the start of the first meeting.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate claims the minutes don't say how introductions were made, contradicting the reference which states that team members introduced themselves by name and role. Therefore the key fact is missed/contradicted."
+    }
+   }
+  },
+  {
+   "id": "ES2003a.rdhillon.s.7",
+   "dataset": "ami",
+   "question": "What is the selling price of the remote?",
+   "reference": "The remote will sell for 25 Euro.",
+   "b_slice": [],
+   "type": "decisions",
+   "first_right_rank": 4,
+   "hit@3": 0.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2003a (Jan 5), User Interface Designer said at 12:18: \u201cone thing I'm aware of is, th there uh um at the sort of v very high price end of the market there's there's a em emerging market for sort of touch screen L_C_D_ remotes\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state the selling price of the remote (25 Euro) as given in the reference; it only provides an unrelated quote and fails to provide the required fact."
+    },
+    "llm": {
+     "answer": "The remote is planned to be sold for twenty-five euros.",
+     "sources": [
+      4
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly restates the reference's key fact that the remote will sell for 25 euros, matching the amount and unit without contradiction."
+    }
+   }
+  },
+  {
+   "id": "ES2003b.rdhillon.s.15",
+   "dataset": "ami",
+   "question": "Did we settle on including a display on the remote?",
+   "reference": "The remote will have LCD.",
+   "b_slice": [],
+   "type": "decisions",
+   "first_right_rank": null,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2003b (Jan 6), User Interface Designer said at 24:41: \u201cum would that include um access to say interactive functions on digital or cable?\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state the reference's key fact that the remote will have an LCD display. It only quotes an unrelated question and fails to confirm that a display was settled on."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say whether a display was settled on for the remote.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The reference states that the remote will have an LCD display, indicating a decision to include a display. The candidate says the minutes do not say whether a display was settled on, which contradicts the reference."
+    }
+   }
+  },
+  {
+   "id": "ES2003b.rdhillon.s.24",
+   "dataset": "ami",
+   "question": "What issue came up about the find-my-remote feature's hardware?",
+   "reference": "What sort of components are necessary for the feature which allows the user to locate a misplaced remote.",
+   "b_slice": [],
+   "type": "problems",
+   "first_right_rank": null,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2003b (Jan 6), Marketing Expert said at 07:42: \u201cUm, will people will people be willing to wait for the the period that it'll take to train the remote,\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not mention the issue of determining what hardware components are needed for the find\u2011my\u2011remote feature; it instead talks about user willingness to wait for training, which does not match the reference's key fact."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate says the minutes do not mention anything, contradicting the reference which states the issue was about what components are needed for the find\u2011my\u2011remote hardware."
+    }
+   }
+  },
+  {
+   "id": "ES2003c.rdhillon.s.10",
+   "dataset": "ami",
+   "question": "What will the remote case be made of?",
+   "reference": "The remote will have a case made of rubber.",
+   "b_slice": [],
+   "type": "decisions",
+   "first_right_rank": null,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2003b (Jan 6), Marketing Expert said at 25:59: \u201cif we made a perf if we made a ks for every remote we made someone bought it, then we have to sell a lot of remote controls.\u201d [1] Also related: ES2003c.",
+     "correct": false,
+     "reason": "The candidate answer does not state that the remote case will be made of rubber, which is the key fact from the reference. It provides an unrelated quote and fails to answer the question."
+    }
+   },
+   "error": "Groq HTTP 400: {\"error\":{\"message\":\"Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_"
+  },
+  {
+   "id": "ES2003c.rdhillon.s.7",
+   "dataset": "ami",
+   "question": "What does the marketing expert have to work on next?",
+   "reference": "The marketing expert will work on a product evaluation",
+   "b_slice": [],
+   "type": "actions",
+   "first_right_rank": 3,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2003c (Jan 7), Marketing Expert said at 20:02: \u201cI come on to that in the next in the next slide.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state that the marketing expert will work on a product evaluation, which is the key fact from the reference. It only provides an unrelated quote and fails to answer the question."
+    },
+    "llm": {
+     "answer": "The approved minutes do not state what the marketing expert has to work on next.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate says the minutes do not state what the marketing expert has to work on next, which contradicts the reference that clearly states the marketing expert will work on a product evaluation."
+    }
+   }
+  },
+  {
+   "id": "ES2003d.rdhillon.s.15",
+   "dataset": "ami",
+   "question": "What was undecided about the curve of the case?",
+   "reference": "Whether to have a double curved or single curved case.",
+   "b_slice": [],
+   "type": "problems",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2003d (Jan 8), User Interface Designer said at 18:32: \u201cIt's uh it's just it's just it's just that the case would come in t would be made in two parts and then joined together with an articulation.\u201d [1] Also related: ES2003c.",
+     "correct": false,
+     "reason": "The candidate answer does not state the key fact from the reference (whether the case should be double curved or single curved). It provides unrelated detail about the case being made in two parts, which does not answer the question."
+    },
+    "llm": {
+     "answer": "The team was undecided whether to use a single curved or double curved case, as the cost difference between the two options was unknown.",
+     "sources": [
+      1,
+      3
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly identifies the undecided decision as whether to use a single curved or double curved case, matching the reference's key fact. The added cost detail does not contradict the reference."
+    }
+   }
+  },
+  {
+   "id": "ES2011a.JacquelinePalmer.s.1",
+   "dataset": "ami",
+   "question": "How did the first meeting start off?",
+   "reference": "The group introduced themselves to each other.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2011a (Jan 12), Marketing Expert said at 02:56: \u201cWe ought to decide who starts and all that.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state that the group introduced themselves, which is the key fact from the reference. Instead it provides an unrelated quote, so it fails to match the reference."
+    },
+    "llm": {
+     "answer": "The first meeting started with the Project Manager, Abigail Claflin, welcoming everyone and introducing herself, followed by introductions from the Marketing Expert and Industrial Designer.",
+     "sources": [
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that the meeting began with introductions, matching the reference that the group introduced themselves, and adds compatible extra details without contradiction."
+    }
+   }
+  },
+  {
+   "id": "ES2011a.JacquelinePalmer.s.7",
+   "dataset": "ami",
+   "question": "What did people say about the number of buttons, and what was suggested?",
+   "reference": "They also complained that remotes had too many buttons, and suggested incorporating a screen to simplify the interface but retain all of the functions.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2011a (Jan 12), Project Manager said at 10:43: \u201cUm so do we have any initial ideas for uh how this remote control should be designed or formatted or the the buttons it should have.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not mention the reference's key facts: the complaint that remotes have too many buttons and the suggestion to incorporate a screen to simplify the interface while retaining all functions. Instead, it only quotes a question about design ideas, which does not answer the quest"
+    },
+    "llm": {
+     "answer": "The User Interface Designer said the remote should not have too many buttons, noting that people rarely use half of them. The Project Manager then suggested adding a small screen to reduce the number of buttons while keeping all functions.",
+     "sources": [
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that the remote had too many buttons and that a screen should be added to simplify the interface while retaining all functions, matching the reference's key facts without contradiction."
+    }
+   }
+  },
+  {
+   "id": "ES2011b.JacquelinePalmer.s.15",
+   "dataset": "ami",
+   "question": "Will the remote come with a stand?",
+   "reference": "There will not be a stand in which the remote is placed when not in use.",
+   "b_slice": [],
+   "type": "decisions",
+   "first_right_rank": null,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2011b (Jan 13), Industrial Designer said at 11:18: \u201cwhich would probably be a separate um thing that we'd have to sell with the remote and people could stick it on their T_V_ or stick it on their wall.\u201d [1]",
+     "correct": true,
+     "reason": "The candidate states that the remote would require a separate accessory rather than having an integrated stand, which aligns with the reference that there will not be a stand for the remote when not in use. No contradiction is present."
+    },
+    "llm": {
+     "answer": "The approved minutes don't say.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate answer does not state the reference's key fact that there will be no stand; instead it claims the minutes don't say, which contradicts the known answer."
+    }
+   }
+  },
+  {
+   "id": "ES2011b.JacquelinePalmer.s.3",
+   "dataset": "ami",
+   "question": "What did the user interface designer present, and what remotes did he show?",
+   "reference": "The User Interface Designer presented some questions that should be considered in making the device user-friendly and displayed two existing remote controls for comparison.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 4,
+   "hit@3": 0.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2011a (Jan 12), Project Manager said at 10:43: \u201cUm so do we have any initial ideas for uh how this remote control should be designed or formatted or the the buttons it should have.\u201d [1] Also related: ES2011b.",
+     "correct": false,
+     "reason": "The candidate answer does not mention the User Interface Designer presenting questions or showing two existing remote controls; instead it attributes a statement to the Project Manager, which contradicts the reference."
+    },
+    "llm": {
+     "answer": "The user interface designer presented a design for the technical functions, focusing on user-friendly and fashionable features. He showed two general remotes, one that looked like it was for a VCR and the other for a television.",
+     "sources": [
+      4,
+      5
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The reference says the UI designer presented questions to consider for user-friendliness, but the candidate says he presented a design for technical functions. This misstates the key fact, so the answer is incorrect."
+    }
+   }
+  },
+  {
+   "id": "ES2011c.JacquelinePalmer.s.11",
+   "dataset": "ami",
+   "question": "What did they say about using fruit colours?",
+   "reference": "They discussed including fruit colors in addition to the company colors.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {},
+   "error": "Groq HTTP 400: {\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_"
+  },
+  {
+   "id": "ES2011c.JacquelinePalmer.s.21",
+   "dataset": "ami",
+   "question": "What was undecided about the changeable casing?",
+   "reference": "The group wanted to include a changeable outer casing but could not decide whether the spongy or the hard plastic component should be the removable casing.",
+   "b_slice": [],
+   "type": "problems",
+   "first_right_rank": 7,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2011c (Jan 14), Industrial Designer said at 03:55: \u201cUm, and the rubber case requires rubber buttons, so if we definitely want plastic buttons, we shouldn't have a rubber case.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state the reference's key fact about being unable to decide between the spongy or hard plastic component as the removable casing; it provides unrelated information about a rubber case and buttons."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say what was undecided about the changeable casing.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate claims the minutes do not state what was undecided, contradicting the reference which clearly says the group could not decide whether the spongy or hard plastic component should be the removable casing."
+    }
+   }
+  },
+  {
+   "id": "ES2011c.JacquelinePalmer.s.9",
+   "dataset": "ami",
+   "question": "How would the television menu function be programmed?",
+   "reference": "The group discussed how the menu function would be programmed.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2011c (Jan 14), User Interface Designer said at 16:11: \u201clike bringing up the menu screen if you need to like change the date or whatever, you know.\u201d [1] Also related: ES2011b.",
+     "correct": true,
+     "reason": "The candidate correctly states that the group discussed how the television menu function would be programmed, providing a specific quote from the UI Designer without contradicting the reference."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say how the television menu function would be programmed.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate says the minutes do not say how the menu function would be programmed, contradicting the reference which states the group discussed how it would be programmed."
+    }
+   }
+  },
+  {
+   "id": "ES2011d.JacquelinePalmer.s.17",
+   "dataset": "ami",
+   "question": "Did the final cost and goals check out well enough to proceed?",
+   "reference": "The group decided that the final production cost and all of the other initial goals were met sufficiently to be able to continue with the project.",
+   "b_slice": [],
+   "type": "decisions",
+   "first_right_rank": 3,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2011a (Jan 12), User Interface Designer said at 09:11: \u201cSorry can you just say that what's the what are our price goals again?\u201d [1] Also related: ES2011c, ES2011d.",
+     "correct": false,
+     "reason": "The candidate answer does not state that the group decided the final production cost and initial goals were met sufficiently to continue; it only quotes a question about price goals, which does not answer the reference's key fact."
+    },
+    "llm": {
+     "answer": "The team agreed the product is satisfactory, fits the budget, and is trendy, so they proceeded to write final reports.",
+     "sources": [
+      3
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly conveys that the team found the product satisfactory and within budget, indicating the final cost and goals were met, and that they moved forward, matching the reference's decision to continue the project."
+    }
+   }
+  },
+  {
+   "id": "ES2011d.JacquelinePalmer.s.7",
+   "dataset": "ami",
+   "question": "What did the group go over after the ratings?",
+   "reference": "The group discussed the areas in which the prototype did not meet these goals.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": null,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In ES2011b (Jan 13), Project Manager said at 16:38: \u201cSo do you think even though we're not talking about speek speech recognition our target group should still be teenagers and young professionals.\u201d [1] Also related: ES2011d.",
+     "correct": false,
+     "reason": "The candidate answer does not mention that the group discussed the areas where the prototype did not meet its goals after the ratings. Instead it provides an unrelated quote about target groups, which fails to convey the reference's key fact."
+    },
+    "llm": {
+     "answer": "The approved minutes don't say.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate answer claims the minutes don't say what was discussed, contradicting the reference which states the group discussed the areas where the prototype did not meet its goals."
+    }
+   }
+  },
+  {
+   "id": "IS1008a.JacquelinePalmer.s.14",
+   "dataset": "ami",
+   "question": "What was the problem with preparing the project plan in the first meeting?",
+   "reference": "The group did not receive sufficient information about the project in advance to be prepared to create a project plan in the first meeting.",
+   "b_slice": [],
+   "type": "problems",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In IS1008a (Jan 19), Project Manager said at 08:53: \u201cokay, so then it's it's difficult for me to say, okay, that's the reason I need uh some kind of plan from you, initially, okay,\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer only quotes the Project Manager saying it is difficult and that a plan is needed, but it does not state the key fact from the reference that the group lacked sufficient information in advance, which was the problem with preparing the project plan."
+    },
+    "llm": {
+     "answer": "The project manager could not present the project to management without a written plan, and the team had not yet agreed on the project goal or started the design work.",
+     "sources": [
+      1,
+      2,
+      5
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate answer does not state the reference's key fact that the group lacked sufficient information in advance to prepare a project plan; instead it gives unrelated reasons about the manager lacking a written plan and the team not agreeing on goals, which does not match the reference."
+    }
+   }
+  },
+  {
+   "id": "IS1008b.JacquelinePalmer.s.1",
+   "dataset": "ami",
+   "question": "What new requirements did the project manager give for the product?",
+   "reference": "The Project Manager gave new requirements for the product: the remote will not include a teletext function, will only be used for television, and must show the corporate image.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In IS1008b (Jan 20), Project Manager said at 02:33: \u201cAnd the third point, it's very very important to establish our uh marketing or uh corporate image, okay, with this new project or new product.\u201d [1] Also related: IS1008a.",
+     "correct": false,
+     "reason": "The candidate only mentions the corporate image requirement and does not state the other two key requirements (no teletext function and TV\u2011only use) that the reference lists, so the answer is incomplete."
+    },
+    "llm": {
+     "answer": "The project manager stated that teletext is outmoded and should not be considered, the remote control should be used only for the TV, and the project must establish the corporate image.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly restates all three new requirements from the reference: no teletext function, remote only for television, and must show the corporate image, with no contradictions."
+    }
+   }
+  },
+  {
+   "id": "IS1008b.JacquelinePalmer.s.2",
+   "dataset": "ami",
+   "question": "What did the industrial designer present?",
+   "reference": "The Industrial Designer presented  possible components to consider.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In IS1008b (Jan 20), Industrial Designer said at 04:16: \u201cum and then uh we might wanna talk eventually about the materials that are appropriate to use in uh in the construction, especially in the the uh the outside of the product\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer describes the industrial designer talking about materials for construction, which does not match the reference's key fact that the industrial designer presented possible components to consider."
+    },
+    "llm": {
+     "answer": "The industrial designer presented a history of remote controls, functional requirements like being easy to find and waterproof, and personal preferences such as a flexible, inflatable design that changes size.",
+     "sources": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate answer describes the industrial designer presenting a history, functional requirements, and personal preferences, which does not match the reference that the industrial designer presented possible components to consider. It neither states the same fact nor aligns with the reference con"
+    }
+   }
+  },
+  {
+   "id": "IS1008c.JacquelinePalmer.s.1",
+   "dataset": "ami",
+   "question": "What did the industrial designer's components presentation cover?",
+   "reference": "The Industrial Designer gave her components concept presentation, which presented the components that will be used and how they will be integrated into the functional design.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In IS1008c (Jan 21), Industrial Designer said at 02:23: \u201cwe were looking he specifically at the components uh the following components,\u201d [1] Also related: IS1008b.",
+     "correct": false,
+     "reason": "The candidate only mentions that the industrial designer discussed the components, but does not state that the presentation also covered how those components will be integrated into the functional design, which is a key part of the reference answer."
+    },
+    "llm": {
+     "answer": "The presentation covered the case, the power supply, and the means of communications with the television set.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly identifies that the industrial designer's presentation covered components (case, power supply, communications) and their integration, which aligns with the reference stating the presentation covered the components to be used and how they will be integrated. No contradiction i"
+    }
+   }
+  },
+  {
+   "id": "IS1008c.JacquelinePalmer.s.4",
+   "dataset": "ami",
+   "question": "What did the marketing expert say about a display?",
+   "reference": "The Marketing Expert presented the marketing concept and discussed including a display to facilitate use.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In IS1008c (Jan 21), Marketing Expert said at 18:03: \u201cSo maybe if we can incorporate the easiness of use, trendy, fancy, feels good, uh with a display, wood, designer wood, designer colours\u201d [1] Also related: IS1008b.",
+     "correct": true,
+     "reason": "The candidate correctly reports that the Marketing Expert discussed incorporating a display, matching the reference\u2019s key fact that the Marketing Expert discussed including a display to facilitate use. Extra details do not contradict the reference."
+    },
+    "llm": {
+     "answer": "The marketing expert suggested that adding a display would make the device easier to use and allow users to see what they are doing, while also incorporating trendy and designer elements. They also noted that once the cost of the display is determined, it can be marketed.",
+     "sources": [
+      1,
+      2,
+      5
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that the marketing expert discussed adding a display to make the device easier to use, matching the reference's key fact about including a display to facilitate use. The extra details do not contradict the reference."
+    }
+   }
+  },
+  {
+   "id": "IS1008d.JacquelinePalmer.s.12",
+   "dataset": "ami",
+   "question": "When will we evaluate the product?",
+   "reference": "The group will evaluate the product after real units have been produced.",
+   "b_slice": [],
+   "type": "actions",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In IS1008d (Jan 22), Project Manager said at 16:33: \u201cokay then, l uh let's wait for the production, okay, then uh you can evaluate the product,\u201d [1]",
+     "correct": true,
+     "reason": "The candidate correctly states that the product will be evaluated after production (real units have been produced), matching the reference's key fact. Extra details do not contradict the reference."
+    },
+    "llm": {
+     "answer": "The product evaluation will take place in two weeks, with a maximum timeframe of four weeks.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate states a specific two\u2011to\u2011four\u2011week timeline, which contradicts the reference that evaluation will occur after real units have been produced. The key fact about timing is wrong."
+    }
+   }
+  },
+  {
+   "id": "IS1008d.JacquelinePalmer.s.2",
+   "dataset": "ami",
+   "question": "What features did the product have?",
+   "reference": "The product featured an LCD display, a flip panel, and a customizable case back.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In IS1008d (Jan 22), Industrial Designer said at 22:15: \u201cit is one of the first consumer products that was launched about thirty years that was a disposable consumer product,\u201d [1] Also related: IS1008c.",
+     "correct": false,
+     "reason": "The candidate answer does not mention the LCD display, flip panel, or customizable case back from the reference and instead provides unrelated commentary, so it fails to state the key facts."
+    },
+    "llm": {
+     "answer": "The product was a remote control for television with features including a numeric pad, channel changing, menu access, voice recognition with an off switch, a battery life indicator, audio and tactile feedback, and customizable backing.",
+     "sources": [
+      2,
+      3
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate answer does not mention the LCD display or flip panel that are the key features in the reference, and adds unrelated features. It only loosely matches the customizable backing but fails to state the reference's main facts."
+    }
+   }
+  },
+  {
+   "id": "TS3004a.JacquelinePalmer.s.10",
+   "dataset": "ami",
+   "question": "What did the project manager ask the marketing expert to prepare?",
+   "reference": "The Project Manager instructed the Marketing Expert to prepare the user requirement specification and to research which devices the remote will control.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 4,
+   "hit@3": 0.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3004a (Jan 26), Marketing Expert said at 07:10: \u201cbut it's an animal it's an animal that lives in the water.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state what the Project Manager asked the Marketing Expert to prepare; it provides an unrelated quote, failing to convey the user requirement specification and device research mentioned in the reference."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say what the project manager asked the marketing expert to prepare.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate says the minutes do not state what the Project Manager asked the Marketing Expert to prepare, which contradicts the reference that clearly states the Project Manager instructed the Marketing Expert to prepare the user requirement specification and research which devices the remote will"
+    }
+   }
+  },
+  {
+   "id": "TS3004a.JacquelinePalmer.s.5",
+   "dataset": "ami",
+   "question": "What did the group say about initial design ideas?",
+   "reference": "The group discussed their initial ideas about the product design.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": null,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3004a (Jan 26), Project Manager said at 09:46: \u201cUh we d only have twenty five minutes,\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state that the group discussed their initial design ideas; it only quotes an unrelated remark about time, missing the key fact from the reference."
+    },
+    "llm": {
+     "answer": "The group discussed making the remote control foldable like a mobile phone to make it smaller and trendier, but the Project Manager suggested keeping it as a normal square shape due to strength concerns. They also agreed it should be just big enough for the necessary buttons.",
+     "sources": [
+      2,
+      5
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate states that the group discussed initial design ideas, matching the reference's key fact, and adds extra details without contradicting the reference."
+    }
+   }
+  },
+  {
+   "id": "TS3004b.JacquelinePalmer.s.12",
+   "dataset": "ami",
+   "question": "What topic was the marketing expert told to report on?",
+   "reference": "The Marketing Expert was instructed to report on trendwatching.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": null,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3004b (Jan 27), Marketing Expert said at 04:30: \u201cI've used a marketing report on uh the site.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state that the Marketing Expert was instructed to report on trendwatching, which is the key fact in the reference. It only quotes an unrelated remark, so it fails to provide the required information."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say what specific topic the marketing expert was told to report on.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate claims the minutes do not specify the topic, contradicting the reference which states the marketing expert was instructed to report on trendwatching."
+    }
+   }
+  },
+  {
+   "id": "TS3004b.JacquelinePalmer.s.3",
+   "dataset": "ami",
+   "question": "Why did we skip speech recognition and a screen?",
+   "reference": "The group decided not to use speech recognition or an LCD screen to target the older demographic.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 3,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3004b (Jan 27), User Interface Designer said at 32:44: \u201cI don't think it's uh useful enough to take the effort to design something with uh speech recognition.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate only quotes the UI designer about speech recognition and does not state the group's decision to also skip an LCD screen or the reason to target the older demographic, missing key facts from the reference."
+    },
+    "llm": {
+     "answer": "Speech recognition was skipped because it was not reachable for twenty-five euros, and the screen was skipped because it was considered too expensive and not usable on a remote control.",
+     "sources": [
+      1,
+      2,
+      3,
+      5
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate provides different reasons (cost and remote\u2011control usability) for skipping speech recognition and the screen, which contradicts the reference that the decision was made to target the older demographic."
+    }
+   }
+  },
+  {
+   "id": "TS3004c.JacquelinePalmer.s.11",
+   "dataset": "ami",
+   "question": "What did the group decide on batteries, plastic and the screen?",
+   "reference": "The group decided to use rechargeable batteries and a stand, to use plastic for the casing and buttons, and to not include an LCD screen.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3004a (Jan 26), Project Manager said at 17:34: \u201cUh if you th look at the market, it's probably it's still the best way just to put batteries in it,\u201d [1] Also related: TS3004c.",
+     "correct": false,
+     "reason": "The candidate answer only quotes a vague comment about batteries and does not state the group's decisions about using rechargeable batteries and a stand, using plastic for casing and buttons, or not including an LCD screen, thus missing the key facts from the reference."
+    },
+    "llm": {
+     "answer": "The group decided to use rechargeable batteries and a plastic case. The sources do not state a decision regarding the screen.",
+     "sources": [
+      2,
+      3
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate mentions rechargeable batteries and a plastic case, but omits the decision to use a stand, omits that plastic was also for buttons, and incorrectly states that no decision on the screen was provided, whereas the reference says the group decided not to include an LCD screen."
+    }
+   }
+  },
+  {
+   "id": "TS3004c.JacquelinePalmer.s.2",
+   "dataset": "ami",
+   "question": "What did the marketing expert present?",
+   "reference": "The Marketing Expert gave a trendwatching report.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3004b (Jan 27), Marketing Expert said at 04:30: \u201cI've used a marketing report on uh the site.\u201d [1] Also related: TS3004c.",
+     "correct": false,
+     "reason": "The candidate answer does not state that the Marketing Expert gave a trendwatching report as in the reference; it only mentions the expert saying they used a marketing report, which does not match the key fact."
+    },
+    "llm": {
+     "answer": "The marketing expert presented a market investigation showing that a fancy look-and-feel is the most important aspect for remote controls, and proposed ideas like changeable fronts and a spongy, stress-ball-like shape.",
+     "sources": [
+      3,
+      5
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The reference states the marketing expert gave a trendwatching report, but the candidate says the marketing expert presented a market investigation with specific design ideas, which does not match the reference and contradicts it."
+    }
+   }
+  },
+  {
+   "id": "TS3004c.JacquelinePalmer.s.6",
+   "dataset": "ami",
+   "question": "What did the user interface designer discuss?",
+   "reference": "The User Interface Designer discussed the look of the interface with the group.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3004b (Jan 27), User Interface Designer said at 11:07: \u201cTechnical functions design.\u201d [1] Also related: TS3004c.",
+     "correct": false,
+     "reason": "The candidate says the UI Designer talked about \"Technical functions design,\" which does not match the reference that the UI Designer discussed the look of the interface. It fails to state the key fact and contradicts the reference."
+    },
+    "llm": {
+     "answer": "The user interface designer discussed keeping the remote control simple with large, clear buttons for elderly users, using standardized methods, and exploring features like favorites and speech control.",
+     "sources": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The reference says the UI Designer discussed the look of the interface, but the candidate describes discussing remote\u2011control simplicity, large buttons, and features, which does not match the reference's key fact."
+    }
+   }
+  },
+  {
+   "id": "TS3004d.dharshi.s.15",
+   "dataset": "ami",
+   "question": "What was missing from the designers' prototype drawing?",
+   "reference": "The designers had not included the slide-out second level in their drawing of the prototype.",
+   "b_slice": [],
+   "type": "problems",
+   "first_right_rank": 9,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3004c (Jan 28), User Interface Designer said at 26:57: \u201cUh I_D_ and U_I_D_ work together on prototype drawing on smart board.\u201d [1] Also related: TS3004d.",
+     "correct": false,
+     "reason": "The candidate answer does not state that the designers' prototype drawing was missing the slide-out second level, which is the key fact from the reference. It only quotes unrelated discussion and provides no answer to the question."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say what was missing from the designers' prototype drawing.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate says the minutes do not specify what was missing, contradicting the reference which clearly states that the designers omitted the slide-out second level from the prototype drawing."
+    }
+   }
+  },
+  {
+   "id": "TS3004d.dharshi.s.5",
+   "dataset": "ami",
+   "question": "Does the remote have buttons, a scroll wheel, or both?",
+   "reference": "The remote has both buttons and a scroll wheel.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": null,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3004d (Jan 29), Marketing Expert said at 19:49: \u201cBecause because I think I think the scroll wheel, uh it's very handy, but the first time you get this thing in your hands, it's not to use the scroll wheel.\u201d [1] Also related: TS3004c.",
+     "correct": false,
+     "reason": "The candidate answer only mentions the scroll wheel and does not state that the remote has both buttons and a scroll wheel as the reference indicates, thus it fails to provide the key fact."
+    },
+    "llm": {
+     "answer": "The remote has both buttons and a scroll wheel. The team discussed using flat buttons and a scroll wheel for volume control.",
+     "sources": [
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that the remote has both buttons and a scroll wheel, matching the reference\u2019s key fact. The additional detail does not contradict the reference."
+    }
+   }
+  },
+  {
+   "id": "TS3006a.elana.s.13",
+   "dataset": "ami",
+   "question": "What is the selling price?",
+   "reference": "The product will be sold at 25 Euros.",
+   "b_slice": [],
+   "type": "decisions",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3006a (Feb 2), Project Manager said at 10:07: \u201cthe aim is to reach uh uh to sell as much as fifty million Euros.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not provide the selling price of 25 Euros; instead it mentions a goal of fifty million Euros, which contradicts the reference."
+    },
+    "llm": {
+     "answer": "The selling price is twenty-five Euros.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states the selling price as twenty-five Euros, matching the reference's fact of 25 Euros."
+    }
+   }
+  },
+  {
+   "id": "TS3006a.elana.s.7",
+   "dataset": "ami",
+   "question": "What assumption did they make about the remote's devices?",
+   "reference": "They decide to first assume it is only for TV and video, but allowing the possibility to add more features.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3006a (Feb 2), Marketing Expert said at 18:14: \u201clike l li like some like some some remotes who are out there, which I know, there's one button which is very easy to switch between devices.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state the reference's key fact that the team assumed the remote would be only for TV and video (with possibility for more features). Instead it quotes a remark about a button for switching devices, which does not match or convey the assumed scope."
+    },
+    "llm": {
+     "answer": "They assumed the remote would only be for TV and video, while reserving the possibility to add other features later.",
+     "sources": [
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly restates the reference's key fact: they assumed the remote was only for TV and video, while allowing for the possibility of adding more features later."
+    }
+   }
+  },
+  {
+   "id": "TS3006b.dharshi.s.14",
+   "dataset": "ami",
+   "question": "Will the remote have an LCD screen and speech recognition?",
+   "reference": "The remote will have an LCD screen and speech recognition.",
+   "b_slice": [],
+   "type": "decisions",
+   "first_right_rank": null,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3006b (Feb 3), Marketing Expert said at 04:49: \u201cUm it takes too much time to learn how to use a new remote control.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state that the remote will have an LCD screen and speech recognition, nor does it address the question; it only quotes an unrelated comment, missing the reference's key fact."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say whether the remote will have speech recognition, but they confirm it will have an LCD screen for menus and advanced options.",
+     "sources": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate says the minutes do not indicate speech recognition, contradicting the reference which states the remote will have both an LCD screen and speech recognition. The key fact about speech recognition is missing/incorrect."
+    }
+   }
+  },
+  {
+   "id": "TS3006b.dharshi.s.22",
+   "dataset": "ami",
+   "question": "What trouble did people have with the computers?",
+   "reference": "Some people had problems using the computers.",
+   "b_slice": [],
+   "type": "problems",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3006b (Feb 3), Industrial Designer said at 00:49: \u201cHey what's wrong with my computer?\u201d [1]",
+     "correct": true,
+     "reason": "The candidate reports that the Industrial Designer had a problem with their computer, which aligns with the reference stating that some people had problems using the computers. The answer provides extra detail but does not contradict the reference."
+    },
+    "llm": {
+     "answer": "The Industrial Designer's computer was not functioning properly, and the Project Manager accidentally unlocked it, requiring a change to the desktop size.",
+     "sources": [
+      1,
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate states that there were issues with the computers (Industrial Designer's computer not functioning and a desktop size change), which aligns with the reference's key fact that some people had problems using the computers, and does not contradict any detail."
+    }
+   }
+  },
+  {
+   "id": "TS3006b.dharshi.s.9",
+   "dataset": "ami",
+   "question": "How will basic and advanced functions be split?",
+   "reference": "They decided to have buttons for the basic functions and make the advanced functions accessible through the screen.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 8,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3006b (Feb 3), User Interface Designer said at 09:44: \u201cUm this one is the the yeah the advanced one with a lot of options and functions and buttons.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate does not state that basic functions will use buttons and advanced functions will be accessed through the screen. Instead it mentions advanced functions with buttons, contradicting the reference and missing the key decision."
+    },
+    "llm": {
+     "answer": "The team agreed to place the screen on top and draw a line between the advanced and basic functions, with the menu button positioned on top.",
+     "sources": [
+      3
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate answer does not state that basic functions will be accessed via buttons and advanced functions via the screen as in the reference. Instead it mentions placing the screen on top, drawing a line between functions, and positioning a menu button, which contradicts or omits the key decision"
+    }
+   }
+  },
+  {
+   "id": "TS3006c.dharshi.s.16",
+   "dataset": "ami",
+   "question": "What was left open about flipping open and colours?",
+   "reference": "The group were unsure about whether the remote should flip open or not and had trouble agreeing on a colour scheme.",
+   "b_slice": [],
+   "type": "problems",
+   "first_right_rank": 3,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3006c (Feb 4), Marketing Expert said at 39:34: \u201cIt's better to to have this like this I guess, and then flip it like this.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate only quotes a comment about flipping and does not state the group's uncertainty about flip-open or the trouble agreeing on a colour scheme, missing the reference's key facts."
+    },
+    "llm": {
+     "answer": "The team agreed to keep the flipping mechanism, but the User Interface Designer questioned its necessity because there was enough space to integrate the screen directly. Regarding colours, they discussed red, black, and green for the buttons, noting that green is trendy but red buttons on a green background might be a bad contrast for colourblind people.",
+     "sources": [
+      1,
+      2,
+      4
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate says the team agreed to keep the flipping mechanism and discusses specific colour choices, contradicting the reference which states the group were unsure about flipping open and had trouble agreeing on a colour scheme."
+    }
+   }
+  },
+  {
+   "id": "TS3006d.dharshi.s.1",
+   "dataset": "ami",
+   "question": "Why did the project manager look at costs before the prototype?",
+   "reference": "The project manager decided to start by looking at costs instead of the prototype presentation because the original design was too expensive and had to be changed.",
+   "b_slice": [],
+   "type": "abstract",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3006d (Feb 5), Project Manager said at 00:12: \u201cDon't know if you al already had a look or not?\u201d [1] Also related: TS3006a, TS3006c.",
+     "correct": false,
+     "reason": "The candidate answer does not state the reason the project manager looked at costs (the original design was too expensive and needed to be changed). It only provides an unrelated quote and does not convey the key fact from the reference."
+    },
+    "llm": {
+     "answer": "The project manager stated that costs would influence the design, so they addressed them first.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate omitted the specific key fact that the original design was too expensive and had to be changed, providing only a generic statement that costs would influence the design."
+    }
+   }
+  },
+  {
+   "id": "TS3006d.dharshi.s.20",
+   "dataset": "ami",
+   "question": "When should the group have had the cost information?",
+   "reference": "The group felt they should have been given the information about costs before designing the prototype.",
+   "b_slice": [],
+   "type": "problems",
+   "first_right_rank": null,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In TS3006b (Feb 3), Marketing Expert said at 06:37: \u201cWell we got an update for the for the audience. Or the the the targeted group.\u201d [1] Also related: TS3006c.",
+     "correct": false,
+     "reason": "The candidate answer does not state that the group should have received cost information before designing the prototype; it provides unrelated quotation and does not address the timing of cost information."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say when the group should have had the cost information.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The reference states the group felt cost information should have been provided before designing the prototype, but the candidate says the minutes do not specify when, which contradicts and fails to provide the key fact."
+    }
+   }
+  },
+  {
+   "id": "SY0106a.f1",
+   "dataset": "synthetic",
+   "question": "Why was Priya missing from the kickoff meeting?",
+   "reference": "The user interface designer (Priya) was absent because she was at an accessibility standards workshop in Leeds all week; she returns on Monday.",
+   "b_slice": [
+    "People"
+   ],
+   "type": "absence",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: kickoff meeting (Mar 2), Marcus said at 00:09: \u201cSo, welcome to the first meeting, the kickoff for the new project.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not address why Priya was missing; it provides unrelated meeting dialogue and omits the reference fact that Priya was at an accessibility standards workshop in Leeds."
+    },
+    "llm": {
+     "answer": "Priya was missing because she was attending an accessibility standards workshop in Leeds for the entire week.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that Priya was absent because she was attending an accessibility standards workshop in Leeds for the whole week, matching the reference's key fact."
+    }
+   }
+  },
+  {
+   "id": "SY0106a.f11",
+   "dataset": "synthetic",
+   "question": "Was paying overdue fines by card at the kiosk ever agreed?",
+   "reference": "The marketing expert proposed paying overdue fines at the kiosk by bank card; it was left open until the user interface designer can give her view.",
+   "b_slice": [
+    "Intent",
+    "People"
+   ],
+   "type": "unagreed_proposal",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: kickoff meeting (Mar 2), Helen said at 05:37: \u201cWhat about paying fines on it? Like if you've got an overdue book, you tap your bank card and it's cleared.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate only quoted Helen's suggestion and did not state that the proposal was left open/not agreed, so it does not answer the question about whether it was ever agreed."
+    },
+    "llm": {
+     "answer": "No, paying overdue fines by card was proposed but not agreed; the team decided to leave it open until Priya returned.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that paying overdue fines by card was only proposed, not agreed, and that the decision was left open until the UI designer (Priya) could give her view, matching the reference."
+    }
+   }
+  },
+  {
+   "id": "SY0106b.f1",
+   "dataset": "synthetic",
+   "question": "Did Priya get the minutes from the kickoff meeting?",
+   "reference": "The user interface designer confirmed she received the kickoff minutes from the project manager, including the brief, the screen and pad height question, and the fines payment idea.",
+   "b_slice": [],
+   "type": "reference_to_prior_meeting",
+   "first_right_rank": 5,
+   "hit@3": 0.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: kickoff meeting (Mar 2), Marcus said at 07:25: \u201cAnd for Priya, I'll give her the functional design of the interface, what screens there are, the flow from card to receipt.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state that Priya received the kickoff minutes; it instead mentions Marcus giving her a functional design, which does not match the reference that she confirmed receiving the minutes."
+    },
+    "llm": {
+     "answer": "Yes, Priya confirmed she received the minutes on Monday, which included the brief, the height question, and the fines idea.",
+     "sources": [
+      5
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that Priya (the user interface designer) received the kickoff minutes and lists the same items as the reference, with no contradictions."
+    }
+   }
+  },
+  {
+   "id": "SY0106b.f11",
+   "dataset": "synthetic",
+   "question": "What do we do about fines on the kiosk now?",
+   "reference": "The kiosk will display outstanding fines after the card scan, but payment will be made at the desk, not at the kiosk.",
+   "b_slice": [],
+   "type": "decision",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {},
+   "error": "Groq HTTP 400: {\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_"
+  },
+  {
+   "id": "SY0106c.f2",
+   "dataset": "synthetic",
+   "question": "How many languages will the kiosk support?",
+   "reference": "The kiosk will support up to six languages, configurable per library.",
+   "b_slice": [],
+   "type": "decision",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: conceptual design meeting (Mar 6), Helen said at 01:49: \u201cAnd then languages. Um, most libraries need English plus two or three others, but the city ones, it went up to five or six.\u201d [1] Also related: A library self-checkout kiosk: functional design meeting.",
+     "correct": true,
+     "reason": "The candidate indicates the kiosk supports up to five or six languages, which includes the reference's key fact of supporting up to six languages. This does not contradict the reference and correctly conveys the maximum number of languages."
+    },
+    "llm": {
+     "answer": "The kiosk will support up to six languages, with each library choosing which ones to enable.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate repeats the reference's key fact that the kiosk will support up to six languages and that each library can configure which ones to enable, matching the reference without contradiction."
+    }
+   }
+  },
+  {
+   "id": "SY0106c.f12",
+   "dataset": "synthetic",
+   "question": "Did Tomasz look for cheaper sheet metal as planned last time?",
+   "reference": "The industrial designer followed up on the action from the functional design meeting to look for cheaper sheet metal.",
+   "b_slice": [
+    "Time"
+   ],
+   "type": "reference_to_prior_meeting",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: conceptual design meeting (Mar 6), Tomasz said at 06:33: \u201cI did look at the cheaper sheet metal like we said. Powder-coated mild steel is about two fifty.\u201d [1] Also related: A library self-checkout kiosk: functional design meeting.",
+     "correct": true,
+     "reason": "The candidate confirms that Tomasz, the industrial designer, looked for cheaper sheet metal, which matches the reference that the industrial designer followed up on that action. No contradictions are present."
+    },
+    "llm": {
+     "answer": "Yes, Tomasz reported that powder-coated mild steel costs about two fifty, which is cheaper than the aluminium option.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate confirms Tomasz looked for cheaper sheet metal and provides consistent details, matching the reference that the industrial designer followed up on that action."
+    }
+   }
+  },
+  {
+   "id": "SY0106d.f3",
+   "dataset": "synthetic",
+   "question": "What heights does the foam model use for screen and pad?",
+   "reference": "The foam model uses the screen and pad heights agreed in the functional design meeting: screen at one metre and pad at 80 centimetres.",
+   "b_slice": [],
+   "type": "reference_to_prior_meeting",
+   "first_right_rank": 3,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: kickoff meeting (Mar 2), Tomasz said at 03:24: \u201cI was thinking maybe a tilted screen at about a metre, and the pad lower, sort of counter height.\u201d [1] Also related: A library self-checkout kiosk: detailed design meeting, A library self-checkout kiosk: functional design meeting.",
+     "correct": false,
+     "reason": "The candidate only vaguely mentions a screen \"about a metre\" and says the pad is \"lower, sort of counter height\" without providing the specific 80\u202fcm height from the reference, and frames it as a suggestion rather than the agreed values. This fails to state the key facts correctly."
+    },
+    "llm": {
+     "answer": "The foam model uses a screen height of one metre and a pad height of eighty centimetres.",
+     "sources": [
+      3
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states the screen height as one metre and the pad height as eighty centimetres, matching the reference answer."
+    }
+   }
+  },
+  {
+   "id": "SY0106d.f14",
+   "dataset": "synthetic",
+   "question": "What finish will the birch veneer front panel have?",
+   "reference": "The veneer front panel will be natural birch with a matt lacquer, not honey-stained.",
+   "b_slice": [
+    "Time"
+   ],
+   "type": "decision",
+   "first_right_rank": 9,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: conceptual design meeting (Mar 6), Helen said at 06:40: \u201cAnd if it's powder-coated it can be a warm colour, and you could do the front panel in wood, birch veneer or something.\u201d [1] Also related: A library self-checkout kiosk: detailed design meeting.",
+     "correct": false,
+     "reason": "The candidate answer only quotes a suggestion about using birch veneer and does not state the specific decision that the front panel will be natural birch with a matt lacquer and not honey\u2011stained, which is the key fact from the reference."
+    },
+    "llm": {
+     "answer": "The approved minutes do not state the final finish for the birch veneer front panel, though Helen proposed natural birch with a matt lacquer or a slightly honey stain.",
+     "sources": [
+      4
+     ],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate says the minutes do not state the final finish and suggests Helen proposed either a matt lacquer or a honey stain, contradicting the reference which states the finish is decided as natural birch with a matt lacquer and explicitly not honey\u2011stained."
+    }
+   }
+  },
+  {
+   "id": "SY0107a.f3",
+   "dataset": "synthetic",
+   "question": "What is the selling price for the timer?",
+   "reference": "The selling price is 25 euros (initially misstated as 35 euros and corrected).",
+   "b_slice": [
+    "Time"
+   ],
+   "type": "other",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: kickoff meeting (Mar 9), Nadia said at 06:26: \u201cJust to check, twenty-five is the selling price, yeah?\u201d [1]",
+     "correct": true,
+     "reason": "The candidate correctly states the selling price as twenty-five euros, matching the reference's key fact. No contradictions or missing information."
+    },
+    "llm": {
+     "answer": "The selling price for the timer is twenty-five euros.",
+     "sources": [
+      1,
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states the selling price as twenty\u2011five euros, which matches the reference's corrected price of 25 euros."
+    }
+   }
+  },
+  {
+   "id": "SY0107a.f13",
+   "dataset": "synthetic",
+   "question": "What is Rafael working on, including microphones?",
+   "reference": "The industrial designer will work on the working design, including affordable microphones.",
+   "b_slice": [],
+   "type": "action_item",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: kickoff meeting (Mar 9), Helen said at 03:40: \u201cOkay, so that's in. Multiple timers, we'll work out the number later.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not mention Rafael or his work on the working design with affordable microphones; it provides unrelated meeting dialogue, thus failing to state the reference's key fact."
+    },
+    "llm": {
+     "answer": "Rafael is working on the working design, which includes the components and the microphone stuff.",
+     "sources": [
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that Rafael (the industrial designer) is working on the working design and that it includes microphones, matching the reference's key fact."
+    }
+   }
+  },
+  {
+   "id": "SY0107b.f6",
+   "dataset": "synthetic",
+   "question": "What was the main complaint in the survey of home cooks?",
+   "reference": "The marketing expert surveyed about forty home cooks; the top complaint was the timer and user not hearing each other over noise such as extractor fans.",
+   "b_slice": [],
+   "type": "other",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: functional design meeting (Mar 11), Nadia said at 01:36: \u201cSo I did a little survey, um, I asked around, and I also looked at some online forums for home cooks.\u201d [1] Also related: A voice-controlled kitchen timer: kickoff meeting.",
+     "correct": false,
+     "reason": "The candidate only notes that Nadia conducted a survey but does not state the main complaint (timer and users not hearing each other over noise such as extractor fans) which is the key fact from the reference."
+    },
+    "llm": {
+     "answer": "The main complaint was not hearing the timer, or the timer not hearing the user when the extractor fan was on.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly identifies the main complaint as the hearing issue between the timer and user caused by noise such as extractor fans, matching the reference."
+    }
+   }
+  },
+  {
+   "id": "SY0107b.f16",
+   "dataset": "synthetic",
+   "question": "How loud does the alarm speaker need to be?",
+   "reference": "The alarm speaker must be loud enough to be heard over an extractor fan; this was added to the industrial designer's tasks.",
+   "b_slice": [
+    "People",
+    "Time"
+   ],
+   "type": "other",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {},
+   "error": "Groq HTTP 400: {\"error\":{\"message\":\"Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"json_validate_failed\",\"failed_"
+  },
+  {
+   "id": "SY0107c.f4",
+   "dataset": "synthetic",
+   "question": "Is the stop button, speaker and LEDs feasible and cheap?",
+   "reference": "The physical stop button is confirmed as cheap and feasible. The speaker (about 1.20 euros) is loud enough over a fan, and the three coloured LEDs cost almost nothing.",
+   "b_slice": [],
+   "type": "decision",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: conceptual design meeting (Mar 13), Rafael said at 03:30: \u201cAnd the stop button, no problem, it's a big rubber button, it's a few cents.\u201d [1] Also related: A voice-controlled kitchen timer: functional design meeting.",
+     "correct": false,
+     "reason": "The candidate only mentions the stop button being cheap, but does not address the speaker and LEDs, which are part of the question and reference answer. Missing these key facts makes the answer incorrect."
+    },
+    "llm": {
+     "answer": "Yes, the stop button, speaker, and LEDs are described as feasible and very cheap, with the button costing a few cents and the LEDs costing basically nothing.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that the stop button, speaker, and LEDs are feasible and cheap, matching the reference that the button is cheap and feasible, the speaker is inexpensive (~1.20\u202f\u20ac) and loud enough, and the LEDs cost almost nothing. No contradictions are present."
+    }
+   }
+  },
+  {
+   "id": "SY0107c.f15",
+   "dataset": "synthetic",
+   "question": "Who writes the minutes this time?",
+   "reference": "The project manager will write up the minutes.",
+   "b_slice": [],
+   "type": "action_item",
+   "first_right_rank": 4,
+   "hit@3": 0.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: kickoff meeting (Mar 9), Tomasz said at 04:28: \u201cUm, what about a wake word? Like 'hey timer'. Otherwise it'll go off every time someone says 'minutes'.\u201d [1] Also related: A voice-controlled kitchen timer: functional design meeting.",
+     "correct": false,
+     "reason": "The candidate answer does not state that the project manager (Helen) will write the minutes; it provides unrelated dialogue and fails to answer the question."
+    },
+    "llm": {
+     "answer": "Helen writes the minutes this time.",
+     "sources": [
+      4
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The reference states the project manager will write the minutes; the candidate correctly identifies Helen (the project manager) as the person writing the minutes, matching the key fact."
+    }
+   }
+  },
+  {
+   "id": "SY0107d.f7",
+   "dataset": "synthetic",
+   "question": "What voice commands does the timer understand?",
+   "reference": "The voice command list stays fixed: wake word, colour, time, plus stop, cancel, how long, and add time.",
+   "b_slice": [],
+   "type": "decision",
+   "first_right_rank": 3,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: detailed design meeting (Mar 15), Nadia said at 06:54: \u201cOne, it hears you over kitchen noise. Two, you can set a timer in one sentence. Three, trendy look. Four, easy to clean. Five, within budget.\u201d [1] Also related: A voice-controlled kitchen timer: functional design meeting.",
+     "correct": false,
+     "reason": "The candidate answer does not provide the voice command list (wake word, colour, time, stop, cancel, how long, add time) as stated in the reference; it gives unrelated remarks and fails to answer the question."
+    },
+    "llm": {
+     "answer": "The timer uses the wake word 'Okay Timer' followed by a colour and time, and also understands commands to stop, cancel a specific colour, check the remaining time, or add minutes to a timer.",
+     "sources": [
+      1,
+      3,
+      5
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate lists the same fixed voice commands as the reference\u2014wake word, colour, time, stop, cancel, how long (check remaining time), and add time\u2014adding extra detail but not contradicting the reference."
+    }
+   }
+  },
+  {
+   "id": "SY0107d.f17",
+   "dataset": "synthetic",
+   "question": "Who is making the quick start card?",
+   "reference": "The user interface designer will make a quick start card with the command list.",
+   "b_slice": [],
+   "type": "action_item",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: detailed design meeting (Mar 15), Tomasz said at 08:05: \u201cAnd I could do a little quick start card with the command list, to go in the box.\u201d [1] Also related: A voice-controlled kitchen timer: functional design meeting.",
+     "correct": true,
+     "reason": "The candidate correctly identifies the user interface designer (Tomasz) as the person who will make the quick start card, matching the reference's key fact."
+    },
+    "llm": {
+     "answer": "Tomasz is making the quick start card with the command list to go in the box.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly identifies Tomasz (the user interface designer) as the person making the quick start card with the command list, matching the reference."
+    }
+   }
+  },
+  {
+   "id": "SY0201a.f9",
+   "dataset": "synthetic",
+   "question": "What is the most the step counter can cost to produce?",
+   "reference": "The maximum production cost is 12.50 euros per unit. The project manager first misread it as 15 euros and then corrected it.",
+   "b_slice": [],
+   "type": "other",
+   "first_right_rank": 3,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A wearable step counter for seniors: kickoff meeting (Mar 16), Helen said at 01:33: \u201cUm, the brief says step counter first. Anything beyond that is up to us, within budget.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not provide the maximum production cost (12.50 euros per unit) and instead only quotes a vague statement about the brief, missing the key fact required."
+    },
+    "llm": {
+     "answer": "The maximum production cost for the step counter is twelve euros fifty.",
+     "sources": [
+      3,
+      4
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states the maximum production cost as twelve euros fifty, which matches the reference's figure of 12.50 euros per unit. No contradictions are present."
+    }
+   }
+  },
+  {
+   "id": "SY0201a.f19",
+   "dataset": "synthetic",
+   "question": "Who is working on the user requirements?",
+   "reference": "The marketing expert is to prepare the user requirements.",
+   "b_slice": [],
+   "type": "action_item",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A wearable step counter for seniors: kickoff meeting (Mar 16), Helen said at 06:16: \u201cAnd Tom, user requirements, on top of the competitor stuff.\u201d [1]",
+     "correct": true,
+     "reason": "The candidate identifies Tom (the marketing expert) as the person handling the user requirements, which matches the reference that the marketing expert is to prepare the user requirements. No contradiction is present."
+    },
+    "llm": {
+     "answer": "Tom is working on the user requirements, which includes looking at what users want and the market.",
+     "sources": [
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly identifies Tom (the marketing expert) as the person working on the user requirements, matching the reference's key fact."
+    }
+   }
+  },
+  {
+   "id": "SY0201b.f9",
+   "dataset": "synthetic",
+   "question": "What display did we decide on for the step counter?",
+   "reference": "The team decided on a high-contrast segment display, with big black digits on a light grey background, rather than a colour screen.",
+   "b_slice": [],
+   "type": "decision",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A wearable step counter for seniors: functional design meeting (Mar 18), Priya said at 04:17: \u201cSo the main thing is it counts steps and shows them. That's the number one function.\u201d [1] Also related: A wearable step counter for seniors: kickoff meeting.",
+     "correct": false,
+     "reason": "The candidate answer does not state the decided display (high\u2011contrast segment display with black digits on light grey background) and provides unrelated information, thus missing the reference's key fact."
+    },
+    "llm": {
+     "answer": "The team agreed on a large, high-contrast segment display with big black digits on a light grey background.",
+     "sources": [
+      1,
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly restates the reference's key decision: a high\u2011contrast segment display with big black digits on a light grey background, matching the reference without contradiction."
+    }
+   }
+  },
+  {
+   "id": "SY0201b.f20",
+   "dataset": "synthetic",
+   "question": "Who is emailing Tom the decisions and his tasks?",
+   "reference": "The project manager will email the absent marketing expert with the decisions and his tasks.",
+   "b_slice": [
+    "People"
+   ],
+   "type": "action_item",
+   "first_right_rank": 6,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A wearable step counter for seniors: functional design meeting (Mar 18), Helen said at 00:44: \u201cTom was going to do user requirements and the competitor stuff, but, um, we'll have to do without that for now.\u201d [1] Also related: A wearable step counter for seniors: kickoff meeting.",
+     "correct": false,
+     "reason": "The candidate answer does not state that the project manager (Helen) will email Tom the decisions and his tasks; it only quotes a remark about Tom's tasks and does not address the emailing, thus missing the key fact from the reference."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say who is emailing Tom the decisions and his tasks.",
+     "sources": [],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate says the minutes do not specify who will email Tom, contradicting the reference which states that the project manager (Helen) will email the absent marketing expert Tom the decisions and his tasks."
+    }
+   }
+  },
+  {
+   "id": "SY0201c.f6",
+   "dataset": "synthetic",
+   "question": "What did management say about the logo and colours?",
+   "reference": "Management said the company logo must be visible on the device, but the colours are up to the team.",
+   "b_slice": [],
+   "type": "other",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A wearable step counter for seniors: conceptual design meeting (Mar 20), Tom said at 02:19: \u201cYes. They said the company logo has to be on the device somewhere visible, but the colours are up to us.\u201d [1] Also related: A wearable step counter for seniors: functional design meeting.",
+     "correct": true,
+     "reason": "The candidate correctly states that management said the logo must be visible on the device and the colours are up to the team, matching the reference. No contradictions."
+    },
+    "llm": {
+     "answer": "Management said the company logo has to be on the device somewhere visible, but the colours are up to the team.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate accurately restates the reference: management requires the logo to be visible on the device and leaves colour choices to the team, matching the key facts without contradiction."
+    }
+   }
+  },
+  {
+   "id": "SY0201c.f16",
+   "dataset": "synthetic",
+   "question": "Did we go with a magnetic clasp?",
+   "reference": "The user interface designer suggested a magnetic clasp. The industrial designer said it adds about a euro and comes undone more easily.",
+   "b_slice": [
+    "Intent"
+   ],
+   "type": "unagreed_proposal",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A wearable step counter for seniors: conceptual design meeting (Mar 20), Marcus said at 07:40: \u201cMagnetic adds about a euro, and they come undone more easily.\u201d [1] Also related: A wearable step counter for seniors: functional design meeting.",
+     "correct": false,
+     "reason": "The candidate only repeats the industrial designer's comment about cost and ease of undoing, and does not mention the UI designer's suggestion of a magnetic clasp nor address whether the team decided to use it. The reference\u2019s key facts (suggestion by the UI designer and the industrial designer\u2019s co"
+    },
+    "llm": {
+     "answer": "No, the team decided to use a pin and loop clasp instead of a magnetic one.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The reference only says the UI designer suggested a magnetic clasp and the industrial designer noted drawbacks; it does not state a decision was made. The candidate asserts a decision to use a pin and loop clasp, which contradicts the reference."
+    }
+   }
+  },
+  {
+   "id": "SY0201d.f1",
+   "dataset": "synthetic",
+   "question": "Why was Tom missing from the detailed design meeting?",
+   "reference": "The marketing expert, Tom, was absent from the detailed design meeting because he was at a regional sales meeting.",
+   "b_slice": [
+    "People"
+   ],
+   "type": "absence",
+   "first_right_rank": 5,
+   "hit@3": 0.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A wearable step counter for seniors: conceptual design meeting (Mar 20), Helen said at 00:13: \u201cRight, so this is the conceptual design meeting, uh, the third one.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not address why Tom was missing; it provides unrelated meeting details and does not mention Tom's absence or the regional sales meeting, thus missing the key fact from the reference."
+    },
+    "llm": {
+     "answer": "Tom was missing because he was attending the regional sales meeting all afternoon.",
+     "sources": [
+      5
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that Tom was missing because he was attending the regional sales meeting, matching the reference answer."
+    }
+   }
+  },
+  {
+   "id": "SY0201d.f11",
+   "dataset": "synthetic",
+   "question": "How long do you hold the button in setup now?",
+   "reference": "The setup hold will be three seconds instead of two.",
+   "b_slice": [],
+   "type": "decision",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A wearable step counter for seniors: detailed design meeting (Mar 22), Helen said at 01:15: \u201cBut, um, three of them didn't get the setup. Holding the button down, they didn't know when to let go.\u201d [1] Also related: A wearable step counter for seniors: functional design meeting.",
+     "correct": false,
+     "reason": "The candidate answer does not state the key fact that the setup hold is three seconds (instead of two); it provides unrelated dialogue and omits the duration, thus contradicting or missing the reference."
+    },
+    "llm": {
+     "answer": "You hold the button for three seconds to enter setup.",
+     "sources": [
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that the button is held for three seconds in setup, matching the reference's key fact."
+    }
+   }
+  },
+  {
+   "id": "SY0201d.f21",
+   "dataset": "synthetic",
+   "question": "What final screen specification is Priya sending to Marcus?",
+   "reference": "The user interface designer will send the final screen specification to the industrial designer for the display supplier.",
+   "b_slice": [],
+   "type": "action_item",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A wearable step counter for seniors: conceptual design meeting (Mar 20), Helen said at 08:53: \u201cPriya, final screens with the goal bar and the setup sequence.\u201d [1] Also related: A wearable step counter for seniors: detailed design meeting, A wearable step counter for seniors: functional design meeting.",
+     "correct": false,
+     "reason": "The candidate answer does not state that Priya (the user interface designer) will send the final screen specification to Marcus (the industrial designer); it only mentions Helen's comment about Priya's final screens and omits the key fact of the transfer."
+    },
+    "llm": {
+     "answer": "The approved minutes do not say what specific details are in the final screen specification Priya is sending to Marcus.",
+     "sources": [
+      2
+     ],
+     "answerable": false,
+     "correct": false,
+     "reason": "The candidate does not state the key fact that Priya (the user interface designer) will send the final screen specification to Marcus (the industrial designer); instead it claims the minutes do not specify the details, contradicting the reference."
+    }
+   }
+  },
+  {
+   "id": "SY0208a.f5",
+   "dataset": "synthetic",
+   "question": "Did we decide whether to support RFID and barcodes?",
+   "reference": "The user interface designer suggested the kiosk might need to support both RFID and barcodes; this was not decided and was passed to the industrial designer.",
+   "b_slice": [
+    "Intent",
+    "People"
+   ],
+   "type": "unagreed_proposal",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: kickoff meeting (Mar 23), Priya said at 03:43: \u201cI'll put that on Tomasz. He can look at RFID pads versus barcode scanners, and whether we can fit both in the budget.\u201d [1]",
+     "correct": true,
+     "reason": "The candidate correctly indicates that the decision on supporting RFID and barcodes was not made and was delegated to Tomasz (the industrial designer), matching the reference\u2019s key fact despite attributing the suggestion to Priya instead of the UI designer, which does not affect the decision status "
+    },
+    "llm": {
+     "answer": "No, the team did not decide whether to support both RFID and barcodes. Priya assigned Tomasz to investigate the hardware options and budget feasibility, but no final decision was made.",
+     "sources": [
+      1,
+      3
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that no decision was made about supporting RFID and barcodes and that the matter was passed to Tomasz (the industrial designer), which aligns with the reference. The extra detail about Priya assigning Tomasz does not contradict the reference."
+    }
+   }
+  },
+  {
+   "id": "SY0208a.f15",
+   "dataset": "synthetic",
+   "question": "Who is researching existing kiosks and their complaints?",
+   "reference": "Helen will research existing kiosks on the market, their costs and common complaints.",
+   "b_slice": [],
+   "type": "action_item",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: kickoff meeting (Mar 23), Priya said at 06:52: \u201cHelen's looking at the existing kiosks on the market.\u201d [1]",
+     "correct": true,
+     "reason": "The candidate correctly identifies Helen as the person researching existing kiosks, matching the reference's key fact. No contradiction or missing essential information regarding who is doing the research."
+    },
+    "llm": {
+     "answer": "Helen is researching the existing kiosks on the market, including what they cost and what people complain about.",
+     "sources": [
+      1,
+      5
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly identifies Helen as the person researching existing kiosks, their costs, and complaints, matching the reference without contradiction."
+    }
+   }
+  },
+  {
+   "id": "SY0208b.f5",
+   "dataset": "synthetic",
+   "question": "Did we agree on voice instructions for the kiosk?",
+   "reference": "The user interface designer suggested voice instructions that read the steps out loud; it was parked over noise concerns in the library.",
+   "b_slice": [
+    "Intent"
+   ],
+   "type": "unagreed_proposal",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: functional design meeting (Mar 25), Marcus said at 06:26: \u201cAnd I was thinking, maybe voice instructions? Like it reads the steps out loud.\u201d [1] Also related: A library self-checkout kiosk: kickoff meeting.",
+     "correct": false,
+     "reason": "The candidate only repeats Marcus's suggestion of voice instructions but does not answer whether it was agreed. The reference indicates the idea was suggested and set aside due to noise concerns, i.e., not agreed. The candidate fails to state that it was not decided, so the answer is incorrect."
+    },
+    "llm": {
+     "answer": "No, voice instructions were proposed but not agreed; the team decided to park the idea.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that voice instructions were proposed but not agreed and were parked, matching the reference's key fact."
+    }
+   }
+  },
+  {
+   "id": "SY0208b.f16",
+   "dataset": "synthetic",
+   "question": "How much does an RFID pad cost versus a barcode scanner?",
+   "reference": "The industrial designer first said an RFID pad costs about 900 euros, then corrected this to about 600 euros for the pad alone; a barcode scanner costs about 150 euros.",
+   "b_slice": [],
+   "type": "other",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: kickoff meeting (Mar 23), Priya said at 03:43: \u201cI'll put that on Tomasz. He can look at RFID pads versus barcode scanners, and whether we can fit both in the budget.\u201d [1] Also related: A library self-checkout kiosk: functional design meeting.",
+     "correct": false,
+     "reason": "The candidate answer does not provide the cost figures for the RFID pad (600\u202feuros after correction) or the barcode scanner (150\u202feuros) as stated in the reference, thus missing the key factual information."
+    },
+    "llm": {
+     "answer": "An RFID pad costs about six hundred euros, while a barcode scanner costs about one hundred and fifty euros.",
+     "sources": [
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly reports the RFID pad cost as about 600 euros (the corrected amount in the reference) and the barcode scanner cost as about 150 euros, matching the reference facts."
+    }
+   }
+  },
+  {
+   "id": "SY0208c.f4",
+   "dataset": "synthetic",
+   "question": "What did Tomasz say about gate alarms from the earlier findings?",
+   "reference": "The industrial designer referred to the marketing expert's finding from the last meeting that gate alarms from non-deactivated tags are a common complaint.",
+   "b_slice": [],
+   "type": "reference_to_prior_meeting",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: conceptual design meeting (Mar 27), Helen said at 01:58: \u201cBut we need it though, don't we? That was like the number two complaint, the gate going off.\u201d [1] Also related: A library self-checkout kiosk: functional design meeting.",
+     "correct": false,
+     "reason": "The candidate attributes the comment about gate alarms to Helen, the marketing expert, and does not state that Tomasz (the industrial designer) referred to that finding. This contradicts the reference, which says Tomasz referred to the marketing expert's finding that gate alarms from non\u2011deactivated"
+    },
+    "llm": {
+     "answer": "Tomasz confirmed that the gate alarms going off at the door were the number two complaint mentioned in the earlier findings.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate changes the key fact: the reference says gate alarms from non\u2011deactivated tags are a common complaint, while the candidate says they were the number\u2011two complaint and describes them differently, contradicting the reference."
+    }
+   }
+  },
+  {
+   "id": "SY0208c.f14",
+   "dataset": "synthetic",
+   "question": "What extra screen will the interface have for the item count?",
+   "reference": "The interface will include a count-check screen so borrowers can confirm how many items were detected.",
+   "b_slice": [
+    "People"
+   ],
+   "type": "decision",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: conceptual design meeting (Mar 27), Priya said at 07:03: \u201cOkay, so I'll put that on Marcus. Redo the sketches for the landscape screen and add a count check screen for missed items.\u201d [1] Also related: A library self-checkout kiosk: functional design meeting.",
+     "correct": true,
+     "reason": "The candidate correctly identifies that the interface will have a count\u2011check screen, matching the reference\u2019s key fact about an extra screen for confirming item count."
+    },
+    "llm": {
+     "answer": "The interface will have a count check screen that asks the user to confirm the number of books found, such as 'we found four books, is that right?'.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly identifies the extra screen as a count\u2011check screen for confirming the number of items detected, matching the reference answer. No contradictions or missing key facts."
+    }
+   }
+  },
+  {
+   "id": "SY0208d.f3",
+   "dataset": "synthetic",
+   "question": "What did Priya recap about screen height and body colour from earlier meetings?",
+   "reference": "The project manager recapped the earlier decisions: a fixed screen at about 90 cm with knee space, and a grey body with a swappable front panel.",
+   "b_slice": [],
+   "type": "reference_to_prior_meeting",
+   "first_right_rank": 4,
+   "hit@3": 0.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: functional design meeting (Mar 25), Priya said at 07:32: \u201cHelen, can you look at accessibility, like screen height for wheelchair users and kids?\u201d [1] Also related: A library self-checkout kiosk: conceptual design meeting.",
+     "correct": false,
+     "reason": "The candidate answer does not mention Priya's recap of a fixed screen at about 90\u202fcm with knee space nor the grey body with a swappable front panel, which are the key facts from the reference."
+    },
+    "llm": {
+     "answer": "Priya recapped that the team went with a fixed screen at about ninety centimetres with knee space underneath, and a grey body with a swappable front panel.",
+     "sources": [
+      4
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate accurately restates the reference: a fixed screen about 90\u202fcm with knee space and a grey body with a swappable front panel, matching the key facts."
+    }
+   }
+  },
+  {
+   "id": "SY0208d.f13",
+   "dataset": "synthetic",
+   "question": "Whose idea was it to bring back voice instructions from last time?",
+   "reference": "The user interface designer brought back the voice instructions idea from the functional design meeting.",
+   "b_slice": [],
+   "type": "reference_to_prior_meeting",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A library self-checkout kiosk: detailed design meeting (Mar 29), Marcus said at 05:36: \u201cAnd, um, one thing I wanted to bring back is the voice instructions we talked about in the functional meeting.\u201d [1] Also related: A library self-checkout kiosk: conceptual design meeting, A library self-checkout kiosk: functional design meeting.",
+     "correct": true,
+     "reason": "The candidate correctly identifies Marcus (the user interface designer) as the person who brought back the voice instructions idea, matching the reference's key fact."
+    },
+    "llm": {
+     "answer": "It was Marcus who brought back the idea of voice instructions from the previous functional design meeting.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The reference states the user interface designer brought back the voice instructions idea; the candidate correctly identifies Marcus (the UI designer) as the person who did so, matching the key fact."
+    }
+   }
+  },
+  {
+   "id": "SY0302a.f1",
+   "dataset": "synthetic",
+   "question": "Why was Gareth missing from the kickoff meeting?",
+   "reference": "Gareth (D), the marketing expert, was absent from the kick-off meeting because he was at a client meeting.",
+   "b_slice": [
+    "People"
+   ],
+   "type": "absence",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: kickoff meeting (Mar 30), Rachel said at 00:09: \u201cSo this is our first meeting, the kick-off meeting for the new project.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate answer does not state that Gareth was absent because he was at a client meeting; it only quotes unrelated meeting dialogue and fails to address the reason for Gareth's absence."
+    },
+    "llm": {
+     "answer": "Gareth was missing because he was at a client thing all day.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that Gareth was missing because he was at a client meeting, matching the reference's key fact."
+    }
+   }
+  },
+  {
+   "id": "SY0302a.f12",
+   "dataset": "synthetic",
+   "question": "Did we agree that the timer should be splash-proof?",
+   "reference": "The industrial designer proposed that the timer be at least splash-proof. This was left as an open question for the next meeting.",
+   "b_slice": [
+    "Intent"
+   ],
+   "type": "unagreed_proposal",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: kickoff meeting (Mar 30), Tomas said at 06:52: \u201cI'd say at least splash-proof, it's going next to the sink.\u201d [1]",
+     "correct": false,
+     "reason": "The candidate only repeats Tomas's proposal that the timer be at least splash\u2011proof but does not indicate that it was left as an open question and not agreed, so it fails to answer the question about agreement."
+    },
+    "llm": {
+     "answer": "No, it was not agreed. Tomas suggested it should be at least splash-proof, but Rachel said to put it down as an open question and revisit it next time.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly reports that Tomas (the industrial designer) suggested the timer be at least splash\u2011proof and that the team left it as an open question for the next meeting, matching the reference."
+    }
+   }
+  },
+  {
+   "id": "SY0302b.f7",
+   "dataset": "synthetic",
+   "question": "Did we agree to number timers instead of naming them?",
+   "reference": "The project manager suggested numbering timers instead of naming them. The user interface designer and marketing expert argued against it and it was not adopted.",
+   "b_slice": [
+    "Intent"
+   ],
+   "type": "unagreed_proposal",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: functional design meeting (Apr 1), Rachel said at 03:55: \u201cCould we just drop the names and number them? Timer one, timer two?\u201d [1]",
+     "correct": false,
+     "reason": "The candidate only repeats Rachel's suggestion to number timers but does not state the outcome. The reference says the suggestion was rejected, so the answer fails to convey that we did not agree to number timers."
+    },
+    "llm": {
+     "answer": "No, the team decided to keep names for the timers because people do not remember which number corresponds to which timer.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that the team did not adopt numbering timers and kept names, which matches the reference that the suggestion was argued against and not adopted."
+    }
+   }
+  },
+  {
+   "id": "SY0302b.f17",
+   "dataset": "synthetic",
+   "question": "How did people react to 'Hey Chef' as a wake word?",
+   "reference": "The marketing expert reported that the 'Hey Chef' wake word name got a mixed reaction, with some people finding it cheesy.",
+   "b_slice": [],
+   "type": "other",
+   "first_right_rank": 1,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: functional design meeting (Apr 1), Gareth said at 06:13: \u201cWell, \"Hey Chef\" was mixed. Some people thought it was a bit cheesy.\u201d [1] Also related: A voice-controlled kitchen timer: kickoff meeting.",
+     "correct": true,
+     "reason": "The candidate correctly reports that the marketing expert (Gareth) said the 'Hey Chef' wake word received a mixed reaction and that some people thought it was cheesy, matching the reference's key facts without contradiction."
+    },
+    "llm": {
+     "answer": "People had mixed reactions to 'Hey Chef'; some thought it was a bit cheesy.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate accurately reflects the reference: it states that reactions to the 'Hey Chef' wake word were mixed and that some people thought it was cheesy, matching the marketing expert's report."
+    }
+   }
+  },
+  {
+   "id": "SY0302c.f10",
+   "dataset": "synthetic",
+   "question": "Which voice chip are we using and what does it cost?",
+   "reference": "The timer will use the larger two-hundred-word chip at 5.20 Euro.",
+   "b_slice": [],
+   "type": "decision",
+   "first_right_rank": 4,
+   "hit@3": 0.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: functional design meeting (Apr 1), Rachel said at 07:13: \u201cTomas, the cost breakdown, chip, two mics, display, and whether we need the bigger chip for the vocabulary.\u201d [1] Also related: A voice-controlled kitchen timer: conceptual design meeting.",
+     "correct": false,
+     "reason": "The candidate answer does not state the specific voice chip (the larger two\u2011hundred\u2011word chip) nor its cost (5.20\u202fEuro) as given in the reference; it only mentions a discussion about the chip without providing the required details."
+    },
+    "llm": {
+     "answer": "The team agreed to use the bigger voice chip, which supports two hundred words and costs five euros and twenty cents per unit.",
+     "sources": [
+      3,
+      4,
+      5
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly identifies the larger two\u2011hundred\u2011word voice chip and its cost of \u20ac5.20, matching the reference answer."
+    }
+   }
+  },
+  {
+   "id": "SY0302c.f20",
+   "dataset": "synthetic",
+   "question": "What did Rachel recap from the functional design meeting?",
+   "reference": "The project manager recapped the functional design meeting's decisions: offline recognition, named timers, up to three timers, the stop button, and a wake word still to be named.",
+   "b_slice": [],
+   "type": "reference_to_prior_meeting",
+   "first_right_rank": 8,
+   "hit@3": 0.0,
+   "hit@5": 0.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: functional design meeting (Apr 1), Rachel said at 00:08: \u201cSo this is the functional design meeting.\u201d [1] Also related: A voice-controlled kitchen timer: kickoff meeting.",
+     "correct": false,
+     "reason": "The candidate answer does not mention the recapped decisions (offline recognition, named timers, up to three timers, stop button, wake word) that the reference specifies, providing only a generic statement and thus missing the key fact."
+    },
+    "llm": {
+     "answer": "Rachel recapped that the team had previously agreed on supporting multiple timers at once and including one physical stop button as a backup, while leaving the device versus online choice, wake word, and splash-proofing open.",
+     "sources": [
+      1
+     ],
+     "answerable": true,
+     "correct": false,
+     "reason": "The candidate omits the reference's key fact that offline recognition was decided and instead says the device/online choice was left open, contradicting the reference. While it mentions multiple timers and a stop button, the contradiction on offline recognition makes the answer incorrect."
+    }
+   }
+  },
+  {
+   "id": "SY0302d.f10",
+   "dataset": "synthetic",
+   "question": "What happens with timer names that aren't in the vocabulary?",
+   "reference": "Timers with names not on the vocabulary list will fall back to 'timer one', 'timer two' and so on.",
+   "b_slice": [],
+   "type": "decision",
+   "first_right_rank": 2,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "answers": {
+    "extractive": {
+     "answer": "In A voice-controlled kitchen timer: functional design meeting (Apr 1), Rachel said at 03:55: \u201cCould we just drop the names and number them? Timer one, timer two?\u201d [1] Also related: A voice-controlled kitchen timer: detailed design meeting.",
+     "correct": true,
+     "reason": "The candidate correctly states that timers not in the vocabulary will be numbered as 'timer one', 'timer two', matching the reference's key fact, with no contradictions."
+    },
+    "llm": {
+     "answer": "If a requested timer name is not on the list, the device falls back to using generic names like \"timer one\" or \"timer two\".",
+     "sources": [
+      2
+     ],
+     "answerable": true,
+     "correct": true,
+     "reason": "The candidate correctly states that timers with names not on the vocabulary list fall back to generic names such as \"timer one\" or \"timer two\", matching the reference answer."
+    }
+   }
+  }
+ ]
+}

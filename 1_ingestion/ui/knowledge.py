@@ -69,26 +69,28 @@ def make_answerer():
         return None
 
 
-def _load(embedder=None):
+def _load(embedder=None, answerer=None):
     service = service_module()
     import qa_settings
     from embed import make_embedder
 
     import ui
     embedder = embedder or make_embedder(qa_settings.EMBEDDING, log)
-    kb = service.KnowledgeBase(ui.approved_minutes, embedder, log=log, answerer=make_answerer())
+    kb = service.KnowledgeBase(ui.approved_minutes, embedder, log=log,
+                               answerer=answerer if answerer is not None else make_answerer())
     return kb, kb.rebuild(ui.all_approved_minutes())
 
 
-async def start(embedder=None):
-    """embedder: for tests (e.g. embed.NoEmbedder); default the real model, or keywords only without torch."""
+async def start(embedder=None, answerer=None):
+    """embedder / answerer: for tests (embed.NoEmbedder, an LLMAnswerer on a fake provider). Defaults: the real
+    model (keywords only without torch) and the answer LLM on the live notes' provider (none without a key)."""
     global _kb
     if not ENABLED:
         log.info("knowledge base: off (LIVEMINUTES_KB=0)")
         return
     loop = asyncio.get_running_loop()
     try:
-        kb, n = await loop.run_in_executor(None, _load, embedder)
+        kb, n = await loop.run_in_executor(None, _load, embedder, answerer)
     except Exception:
         log.exception("knowledge base: failed to start; the Ask panel keeps the sample answers")
         return
@@ -135,7 +137,7 @@ def ask(question, meeting=None):
     conf = out["confidence"]
     return {"question": question, "answer": out["answer"], "source_meetings": sources, "sample": False,
             "confidence": {k: conf[k] for k in ("score", "label", "explanation")} if conf else None,
-            "answered_by": out.get("answered_by", "extractive")}
+            "answered_by": out.get("answered_by", "extractive"), "answerable": out.get("answerable", True)}
 
 
 def info():

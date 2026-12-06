@@ -139,7 +139,22 @@ Storyboard B, synthetic test, two-stage team, right moment in the top 3: **Time 
 
 **What changed because of these sets (decided on dev):** the people filter kept only meetings the named person *attended*, so "what was Tom asked to do while he was away?" dropped exactly the meeting it was about (14 of the 16 synthetic dev questions where two-stage lost to hybrid). It now also counts people mentioned in a meeting. Synthetic test two-stage team hit@5 went 0.883 → 0.936, People 0.55 → 0.85, absences 0.10 → 0.70; AMI unchanged (AMI questions name no one). Both test runs are kept in `6_evaluation/qa/results/kb_benchmark/` (`test_20261206T012905Z` before, `test_20261206T013149Z` after). Also: BM25 now uses Lucene's always-positive IDF (`bm25.py`), because with rank_bm25's IDF a word in half the chunks scored 0, and a knowledge base of one or two meetings returned nothing.
 
-## 4.9 Known gaps / next
+## 4.9 Answer LLM and answer accuracy
+
+Flow: question → two-stage search over approved meetings → top 5 moments (+ approved items said there) → the answer LLM (`4_qa/answer/llm_answer.py`) writes 1-3 sentences **only from those sources**, citing `[n]`, or says the approved minutes don't say. In the app it uses the live notes' provider and key; without one, or on any error, the extractive answer is shown. The Ask panel says which ("Written by AI from the sources below" / "Quoted from the best matching moment").
+
+Two metrics per question (`6_evaluation/qa/answer_eval.py`): **search** hit@3 / hit@5, and **answer accuracy**, 1 or 0: a second, larger LLM compares the answer with the dataset's known answer (given the meeting's name-to-role list); correct only if it states the key fact without contradicting it; "don't know" = 0. Because a confident answer can still be wrong, **every answer in the sample was also checked by hand** (`results/answer_eval/human_audit_dev.json`); the grader agreed with the hand check on 95%.
+
+Dev sample (40 questions per set, 76 answered; Qwen 3.8 27B answers, GPT-OSS 120B grades, both on Groq; `results/answer_eval/summary_dev_audited.json`):
+
+| | Right moment in top 5 | LLM answer correct (hand-checked) | Correct when hit@5 | Correct when miss | Answered but wrong | Said "not in the minutes" |
+|---|---|---|---|---|---|---|
+| Synthetic | 92% | **89%** (34/38) | 97% | 0% (3) | 3% | 8% |
+| AMI | 66% | **39%** (15/38) | 52% | 15% | 29% | 32% |
+
+The extractive answer (quote the best line) is correct 22% of the time (grader only). AMI is harder: its references are short general summary sentences, and search finds the moment less often. The full test sets are next (the sample was limited by Groq's rate limit).
+
+## 4.10 Known gaps / next
 
 - Answer LLM that rewrites the extractive answer from the same citations (`4_qa/answer/`).
 - The embedding model in the bridge image (torch is ~2 GB; an ONNX export of the same pinned bge-small revision needs only `onnxruntime`), or Postgres + pgvector on Cloud SQL for a shared index.

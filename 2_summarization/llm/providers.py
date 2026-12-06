@@ -151,7 +151,7 @@ class GroqProvider:
     name = "groq"
     URL = "https://api.groq.com/openai/v1/chat/completions"
     RETRY = {429, 500, 502, 503, 504}
-    TRIES = 6
+    TRIES = 4
 
     def __init__(self, model, effort=None, fallbacks=None, timeout=120, key=None):
         load_env()
@@ -181,8 +181,11 @@ class GroqProvider:
                 detail = e.read().decode(errors="replace")[:300]
                 if e.code in (401, 403):
                     raise SystemExit(f"Groq rejected the API key (HTTP {e.code}): check GROQ_API_KEY in .env")
-                if e.code not in self.RETRY or attempt == self.TRIES:
+                bad_json = e.code == 400 and "JSON" in detail      # the model's JSON failed Groq's check: ask again
+                if (e.code not in self.RETRY and not bad_json) or attempt == self.TRIES:
                     raise LLMError(f"Groq HTTP {e.code}: {detail}") from e
+                if bad_json:
+                    continue
             except (urllib.error.URLError, TimeoutError) as e:
                 if attempt == self.TRIES:
                     raise LLMError(f"Groq request failed {self.TRIES} times: {e}") from e

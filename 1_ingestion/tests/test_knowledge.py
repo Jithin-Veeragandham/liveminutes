@@ -9,7 +9,7 @@ import json
 import pytest
 
 import settings
-from tests.test_ui import SID, approve_all, env, join  # noqa: F401  (env is a fixture)
+from tests.test_ui import SID, approve_all, clean, env, join  # noqa: F401  (clean, env: fixtures; clean is autouse)
 from ui import access, adapters, knowledge
 
 ORG_BOB = {"X-CSRF-Token": access.ORGANIZER_TOKEN, "X-LM-Name": "Bob Stone"}
@@ -166,3 +166,35 @@ def test_disabled_knowledge_base_keeps_the_sample_answers(monkeypatch):
     assert adapters.ask_source("What did we decide about the launch date?")["sample"] is True
     assert settings  # (keeps the import: settings is patched by the shared fixtures)
     json.dumps(adapters.ask_info())
+
+
+class FakeLLM:
+    name, model = "fake", "fake-1"
+
+    def generate_json(self, system, user, schema, max_tokens):
+        assert "Sources:" in user and "[1]" in user        # the top moments, numbered
+        return {"answer": "The launch moved to Tuesday, December 9 [1].", "sources": [1], "answerable": True}
+
+
+async def test_the_answer_llm_answers_in_the_ask_panel_with_its_sources(env, monkeypatch):  # noqa: F811
+    """The whole flow through the real API: approve -> indexed -> question -> top moments -> LLM -> answer + citations."""
+    b, client, s, code = env
+    t0 = s.t0_ms
+    s.lines += [(t0 + 20_000 * n, t0 + 20_000 * n + 9000, who, text) for n, (who, text) in enumerate(TALK, 1)]
+    for name in ("summary_source", "actions_source"):
+        monkeypatch.setattr(adapters, name, lambda m: {"items": [], "sample": False, "label": None, "note": ""})
+    monkeypatch.setattr(knowledge, "ENABLED", True)
+    knowledge.stop()
+    knowledge.service_module()
+    from embed import NoEmbedder
+    from llm_answer import LLMAnswerer
+    await knowledge.start(embedder=NoEmbedder(384), answerer=LLMAnswerer(FakeLLM()))
+    try:
+        csrf = await join(client, code, "Ann Lee")
+        await approve_all(client, csrf)
+        await settle()
+        out = await ask(client, csrf, "What date did we move the launch to?")
+        assert out["answer"] == "The launch moved to Tuesday, December 9 [1]." and out["answered_by"] == "fake:fake-1"
+        assert out["answerable"] is True and [x["n"] for x in out["source_meetings"]] == [1] and out["confidence"]
+    finally:
+        knowledge.stop()

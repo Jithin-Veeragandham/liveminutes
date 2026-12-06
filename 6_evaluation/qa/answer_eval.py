@@ -2,7 +2,7 @@
 
     python 6_evaluation/qa/answer_eval.py --split dev --limit 40           # a cheap first look
     python 6_evaluation/qa/answer_eval.py --split test                      # report (every question)
-    python 6_evaluation/qa/answer_eval.py --answer-provider groq --answer-model llama-3.3-70b-versatile \\
+    python 6_evaluation/qa/answer_eval.py --answer-provider groq --answer-model qwen/qwen3.8-27b \\
                                           --judge-provider groq --judge-model openai/gpt-oss-120b
 
 Flow for each question in 5_data/qa (AMI + synthetic), asked the day after its meeting over the team's meetings:
@@ -35,6 +35,7 @@ from llm import providers  # noqa: E402
 from llm_answer import LLMAnswerer  # noqa: E402
 
 OUT_DIR = os.path.join(S.RESULTS_DIR, "answer_eval")
+ROLES = {"PM": "project manager", "ME": "marketing expert", "UI": "user interface designer", "ID": "industrial designer"}
 CACHE = os.path.join(OUT_DIR, "llm_cache.jsonl")
 
 JUDGE_SYSTEM = """You grade answers to questions about a team's meetings.
@@ -43,7 +44,12 @@ correct = true only if the candidate states the reference's key fact correctly: 
 person, owner or outcome. Different wording is fine. Extra details are fine unless they contradict the reference.
 correct = false if the candidate contradicts the reference, misses its key fact, only quotes something related \
 without answering, or says it doesn't know.
-If the reference says something was proposed but NOT agreed, a candidate that presents it as decided is wrong."""
+If the reference says something was proposed but NOT agreed, a candidate that presents it as decided is wrong.
+People: the reference often names a role ("the marketing expert") where the candidate names the person. Use the \
+PEOPLE list to match names to roles; the right person by name is correct.
+Vague references: some references are general summary sentences ("X presented the components"). A candidate that \
+gives a more specific account of that same thing, without contradicting it, is correct. If the question asks for \
+two or more things and the candidate leaves out or gets one wrong, it is wrong."""
 JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["correct", "reason"],
                 "properties": {"correct": {"type": "boolean"}, "reason": {"type": "string"}}}
 
@@ -72,8 +78,9 @@ class Cached:
         return reply
 
 
-def judge(provider, q, answer):
-    user = f"Question: {q['question']}\nREFERENCE answer: {q['answer']}\nCANDIDATE answer: {answer}"
+def judge(provider, q, answer, people=""):
+    user = (f"PEOPLE: {people or 'not given'}\nQuestion: {q['question']}\nREFERENCE answer: {q['answer']}\n"
+            f"CANDIDATE answer: {answer}")
     out = provider.generate_json(JUDGE_SYSTEM, user, JUDGE_SCHEMA, 400)
     return {"correct": bool(out.get("correct")), "reason": str(out.get("reason", ""))[:300]}
 
@@ -102,7 +109,7 @@ def main():
     p.add_argument("--split", choices=["dev", "test"], default="dev")
     p.add_argument("--limit", type=int, default=0, help="per dataset: every n-th question so that about this many are asked")
     p.add_argument("--answer-provider", default="groq")
-    p.add_argument("--answer-model", default="llama-3.3-70b-versatile")
+    p.add_argument("--answer-model", default="qwen/qwen3.8-27b")
     p.add_argument("--judge-provider", default="groq")
     p.add_argument("--judge-model", default="openai/gpt-oss-120b")
     p.add_argument("--workers", type=int, default=4)
@@ -119,6 +126,14 @@ def main():
             step = len(qs) / a.limit
             qs = [qs[int(i * step)] for i in range(a.limit)]
         retriever = KB.make("two_stage", store, embedder)
+        people = {}
+        for m in meetings:
+            if dataset == "synthetic":
+                j = json.load(open(os.path.join(KB.SYN, "raw", "meetings", f"{m}.json")))
+                people[m] = ", ".join(f"{p['name']} = {ROLES[p['role']]}{' (absent)' if p['status'] != 'present' else ''}"
+                                      for p in j["participants"])
+            else:
+                people[m] = "speakers are named by role: Project Manager, Marketing Expert, User Interface designer, Industrial Designer"
         meta = {m.meeting_id: {"title": m.title or m.meeting_id, "date": m.started_at.strftime("%Y-%m-%d"),
                                "label": f"{m.started_at:%b} {m.started_at.day}"} for m in store.meetings()}
 
@@ -137,9 +152,9 @@ def main():
             q, res, row = item
             ext = row.pop("extractive")
             try:
-                row["answers"]["extractive"] = {"answer": ext, **judge(judge_llm, q, ext)}
+                row["answers"]["extractive"] = {"answer": ext, **judge(judge_llm, q, ext, people[q["meeting_id"]])}
                 llm = answerer.answer(q["question"], res, meta, {})
-                row["answers"]["llm"] = {**llm, **judge(judge_llm, q, llm["answer"])}
+                row["answers"]["llm"] = {**llm, **judge(judge_llm, q, llm["answer"], people[q["meeting_id"]])}
             except providers.LLMError as e:
                 row["error"] = str(e)[:200]
             return row

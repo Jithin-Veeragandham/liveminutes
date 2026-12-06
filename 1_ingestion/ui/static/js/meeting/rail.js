@@ -45,6 +45,10 @@ export function askView(ctx) {
       else if (m.typing) thread.appendChild(h("div", { class: "bubble bubble--a typing", attrs: { "aria-label": "Thinking" } }, h("span"), h("span"), h("span")));
       else if (m.error) thread.appendChild(h("div", { class: "bubble bubble--a", text: m.error }));
       else thread.appendChild(h("div", { class: "bubble bubble--a" }, h("div", { text: m.answer }),
+        m.answered_by ? h("div", { class: "fine answer-how", text: m.answered_by === "extractive"
+          ? "Quoted from the best matching moment in approved minutes"
+          : m.answerable === false ? "The approved minutes don't answer this; closest sources below"
+          : "Written by AI from the sources below, approved minutes only" }) : null,
         confidenceView(m.confidence),
         m.source_meetings.length ? h("div", { class: "sources", attrs: { "aria-label": "From these meetings" } }, m.source_meetings.map(sourceCard)) : null,
         m.sample ? h("div", { class: "fine", style: { marginTop: "8px" }, text: "Sample data · not from your meetings yet" }) : null));

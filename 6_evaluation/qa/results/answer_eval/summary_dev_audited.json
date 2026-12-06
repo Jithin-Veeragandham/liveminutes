@@ -1,0 +1,137 @@
+{
+ "run": "dev_20261206T161152Z.json",
+ "answer_model": "groq:qwen/qwen3.8-27b",
+ "judge_model": "groq:openai/gpt-oss-120b",
+ "note": "dev sample: 40 questions per dataset, 4 not answered (Groq errors); human = Claude's audit of every answer",
+ "metrics": {
+  "ami": {
+   "questions": 38,
+   "hit@3": [
+    22,
+    38
+   ],
+   "hit@5": [
+    25,
+    38
+   ],
+   "llm_correct_human": [
+    15,
+    38
+   ],
+   "llm_correct_judge": [
+    13,
+    38
+   ],
+   "llm_correct_when_hit@5": [
+    13,
+    25
+   ],
+   "llm_correct_when_miss@5": [
+    2,
+    13
+   ],
+   "answered_but_wrong": [
+    11,
+    38
+   ],
+   "said_not_in_minutes": [
+    12,
+    38
+   ],
+   "extractive_correct_judge": [
+    5,
+    38
+   ],
+   "judge_agrees_with_human": [
+    36,
+    38
+   ]
+  },
+  "synthetic": {
+   "questions": 38,
+   "hit@3": [
+    30,
+    38
+   ],
+   "hit@5": [
+    35,
+    38
+   ],
+   "llm_correct_human": [
+    34,
+    38
+   ],
+   "llm_correct_judge": [
+    32,
+    38
+   ],
+   "llm_correct_when_hit@5": [
+    34,
+    35
+   ],
+   "llm_correct_when_miss@5": [
+    0,
+    3
+   ],
+   "answered_but_wrong": [
+    1,
+    38
+   ],
+   "said_not_in_minutes": [
+    3,
+    38
+   ],
+   "extractive_correct_judge": [
+    12,
+    38
+   ],
+   "judge_agrees_with_human": [
+    36,
+    38
+   ]
+  },
+  "all": {
+   "questions": 76,
+   "hit@3": [
+    52,
+    76
+   ],
+   "hit@5": [
+    60,
+    76
+   ],
+   "llm_correct_human": [
+    49,
+    76
+   ],
+   "llm_correct_judge": [
+    45,
+    76
+   ],
+   "llm_correct_when_hit@5": [
+    47,
+    60
+   ],
+   "llm_correct_when_miss@5": [
+    2,
+    16
+   ],
+   "answered_but_wrong": [
+    12,
+    76
+   ],
+   "said_not_in_minutes": [
+    15,
+    76
+   ],
+   "extractive_correct_judge": [
+    17,
+    76
+   ],
+   "judge_agrees_with_human": [
+    72,
+    76
+   ]
+  }
+ }
+}
