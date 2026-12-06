@@ -118,6 +118,7 @@ def compose(question, results, meetings, approved_items, conf, top=TOP):
         item = approved_item_in(r, approved_items.get(r["meeting_id"], []), question)
         citations.append({
             "n": n, "meeting_id": r["meeting_id"], "title": m.get("title") or r["meeting_id"], "date": m.get("date", ""),
+            "space": m.get("space", ""),
             "span": r["span"], "start": r["start"], "end": r["end"], "chunk_id": r["chunk_id"],
             "line_ids": r.get("line_ids", []), "quote": line[2] if line else r["text"][:200],
             "speaker": line[1] if line else "", "at": mmss(line[0]) if line else mmss(r["start"]),

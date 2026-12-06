@@ -34,6 +34,7 @@ COPY 4_qa/retrieval/retrieval_common.py ./qa/retrieval/
 COPY 4_qa/retrieval/bm25/bm25.py ./qa/retrieval/bm25/
 COPY 4_qa/retrieval/two_stage/*.py ./qa/retrieval/two_stage/
 COPY 4_qa/answer/*.py 4_qa/answer/confidence_weights.json ./qa/answer/
+COPY 4_qa/demo/synthetic_demo.json ./qa/demo/
 
 # Its embedding model, so approved meetings are searched by meaning as well as keywords: PyTorch's CPU-only build
 # (~200 MB; the default build bundles ~2 GB of GPU libraries this VM can't use; torch alone from its CPU index,

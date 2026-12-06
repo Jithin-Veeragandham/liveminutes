@@ -213,3 +213,21 @@ def test_the_store_is_postgres_when_configured_and_memory_when_unreachable():
             assert isinstance(knowledge.open_store(url, 384), PgStore)
         finally:
             PgStore.drop(url)
+
+
+async def test_the_demo_meetings_load_and_answer_without_any_approval(env, monkeypatch):  # noqa: F811
+    _, client, _, code = env
+    monkeypatch.setattr(knowledge, "ENABLED", True)
+    monkeypatch.setattr(knowledge, "DEMO", True)
+    knowledge.stop()
+    knowledge.service_module()
+    from embed import NoEmbedder
+    await knowledge.start(embedder=NoEmbedder(384))
+    try:
+        assert len(knowledge._kb.demo_ids) == 20 and knowledge._kb.size() == 0
+        assert "20 demo meetings" in adapters.ask_info()["note"]
+        csrf = await join(client, code, "Ann Lee")
+        out = await ask(client, csrf, "What did we decide about receipts at the kiosk?")
+        assert out["source_meetings"] and out["source_meetings"][0]["space"] == "Demo: synthetic"
+    finally:
+        knowledge.stop()

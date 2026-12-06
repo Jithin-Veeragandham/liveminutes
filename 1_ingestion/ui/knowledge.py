@@ -23,9 +23,10 @@ from pathlib import Path
 
 log = logging.getLogger("knowledge")
 ENABLED = os.environ.get("LIVEMINUTES_KB", "1") != "0"
+DEMO = os.environ.get("LIVEMINUTES_KB_DEMO", "1") != "0"   # preload the synthetic demo meetings (4_qa/demo/)
 CONTEXT_LINES = 12          # the live meeting's latest lines, added to a question like "who was doing this?"
-SUGGESTIONS = ["What did we decide about the launch date?", "Who is following up with legal?",
-               "What did we agree last time about pricing?"]
+SUGGESTIONS = ["Why was Pepper turned down as a wake word?", "Did we go with solid oak for the casing?",
+               "What did we decide about receipts at the kiosk?"]   # answerable from the demo meetings (5_data/qa)
 
 _kb = None
 _pending = set()            # meetings whose hook fired before the knowledge base was ready
@@ -98,7 +99,19 @@ def _load(embedder=None, answerer=None):
     embedder = embedder or make_embedder(qa_settings.EMBEDDING, log)
     kb = service.KnowledgeBase(ui.approved_minutes, embedder, store=open_store(qa_settings.DB_URL, embedder.dim), log=log,
                                answerer=answerer if answerer is not None else make_answerer())
-    return kb, kb.rebuild(ui.all_approved_minutes())
+    n = kb.rebuild(ui.all_approved_minutes())
+    kb.seed(demo_set() if DEMO else None)      # None removes a stored demo set
+    return kb, n
+
+
+def demo_set():
+    """The demo meetings (4_qa/demo/synthetic_demo.json): 20 invented meetings, labelled "Demo: synthetic"."""
+    import json
+    path = code_dir() / "demo" / "synthetic_demo.json"
+    if not path.exists():
+        log.warning("knowledge base: demo set %s not found", path)
+        return None
+    return json.loads(path.read_text())
 
 
 async def start(embedder=None, answerer=None):
@@ -150,6 +163,7 @@ def ask(question, meeting=None):
     lines = meeting.lines()[-CONTEXT_LINES:] if meeting is not None and getattr(meeting, "live", False) else []
     out = _kb.ask(question, context_lines=lines)
     sources = [{"id": c["meeting_id"], "title": c["title"], "date": c["date"], "snippet": c["quote"],
+                "space": c.get("space", ""),
                 "n": c["n"], "at": c["at"], "span": c["span"], "speaker": c["speaker"], "why": c["why"],
                 "chunk_id": c["chunk_id"], "line_ids": c["line_ids"],
                 "approved_item": (c["approved_item"] or {}).get("text")}
@@ -161,7 +175,9 @@ def ask(question, meeting=None):
 
 
 def info():
-    n = _kb.size()
+    n, demo = _kb.size(), len(_kb.demo_ids)
     note = (f"Answers come only from approved minutes ({n} meeting{'s' if n != 1 else ''} so far)." if n else
             "No approved minutes yet: answers appear once a meeting's minutes are approved by everyone.")
+    if demo:
+        note += f" Also searching {demo} demo meetings (invented, labelled \"Demo: synthetic\")."
     return {"sample": False, "note": note, "suggestions": SUGGESTIONS}

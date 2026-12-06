@@ -69,7 +69,7 @@ export function askView(ctx) {
   // One citation: which meeting and moment, the quoted line, why it was picked, and a way back to it.
   function sourceCard(s) {
     const date = s.date ? new Date(s.date + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
-    const head = [s.n ? `[${s.n}]` : "", s.title].filter(Boolean).join(" ");
+    const head = [s.n ? `[${s.n}]` : "", s.title, s.space ? `· ${s.space}` : ""].filter(Boolean).join(" ");
     const when = [date, s.at].filter(Boolean).join(" · ");
     const first = (s.line_ids || [])[0];
     let open = null;

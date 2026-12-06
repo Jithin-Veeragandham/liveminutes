@@ -253,3 +253,34 @@ def test_keyword_only_vectors_are_accepted_by_postgres(pg_url):
         assert k.ask("How much is the starter plan?")["citations"][0]["meeting_id"] == "bot_b"
     finally:
         PgStore.drop(pg_url)
+
+
+# ---------------- the demo set (demo/synthetic_demo.json) ----------------
+def demo(n=2, version=1):
+    return {"space": "Demo: synthetic", "version": version, "meetings": [
+        {**record(f"seed-{i}", 0, PRICING if i == 0 else LAUNCH, title=f"Demo {i}"), "space": "Demo: synthetic",
+         "days_ago": 1 + i} for i in range(n)]}
+
+
+def test_demo_meetings_are_searchable_labelled_and_survive_approval_cleanup():
+    truth = Truth()                                    # no approvals at all
+    store = MemoryStore()
+    k = KnowledgeBase(truth, FakeEmbedder(), store=store)
+    assert k.seed(demo()) == 2 and k.size() == 0       # not counted as approved meetings
+    out = k.ask("What price did we set for the starter plan?")
+    assert out["citations"][0]["meeting_id"] == "seed-0" and out["citations"][0]["space"] == "Demo: synthetic"
+    assert k.rebuild([]) == 0 and len(store.meetings()) == 2          # cleanup leaves the demo set alone
+    again = KnowledgeBase(truth, FakeEmbedder(), store=store)        # restart: loaded, not embedded again
+    assert again.demo_ids == {"seed-0", "seed-1"} and again.seed(demo()) == 0
+    assert again.seed(demo(version=2)) == 2                          # a new demo set: embedded again
+    assert again.seed(None) == 0 and store.meetings() == []          # demo turned off: removed
+
+
+def test_demo_set_file_matches_the_qa_test_questions():
+    import json
+    import os
+    from conftest import REPO
+    d = json.load(open(os.path.join(REPO, "4_qa", "demo", "synthetic_demo.json")))
+    qs = [json.loads(line) for line in open(os.path.join(REPO, "5_data", "qa", "synthetic", "test.jsonl"))]
+    assert len(d["meetings"]) == 20 and {"seed-" + q["meeting_id"] for q in qs} <= {m["meeting_id"] for m in d["meetings"]}
+    assert all(m["transcript"] and m["days_ago"] >= 1 for m in d["meetings"])

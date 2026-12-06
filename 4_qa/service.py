@@ -20,7 +20,7 @@ import os
 import sys
 import threading
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 for folder in ["", "knowledge", "retrieval", "retrieval/bm25", "retrieval/two_stage", "answer"]:
@@ -70,9 +70,10 @@ def approved_items(record):
     return out
 
 
-def meta_of(title, started_at):
+def meta_of(title, started_at, space=""):
     when_ = started_at.astimezone()
-    return {"title": title or "Untitled meeting", "date": when_.strftime("%Y-%m-%d"), "label": f"{when_:%b} {when_.day}"}
+    return {"title": title or "Untitled meeting", "date": when_.strftime("%Y-%m-%d"), "label": f"{when_:%b} {when_.day}",
+            "space": space}
 
 
 def minutes_summary(record):
@@ -91,6 +92,7 @@ class KnowledgeBase:
         self.retriever = TwoStageRetriever(self.store, embedder, self.cfg)
         self.confidence = Confidence()
         self.indexed = {}            # meeting id -> approved_ms of the version in the index
+        self.demo_ids = set()        # preloaded demo meetings (seed()): searchable without an approval
         self.meta, self.items = {}, {}
         self._lock = threading.RLock()                    # the store and the dicts above
         self._meeting_locks = defaultdict(threading.Lock)  # one sync at a time per meeting
@@ -103,11 +105,13 @@ class KnowledgeBase:
         version = getattr(self.embedder, "version", "none")
         for m in self.store.meetings():
             src = m.source or {}
-            if src.get("kind") != "approved_minutes":
+            if src.get("kind") not in ("approved_minutes", "demo_dataset"):
                 continue
-            self.meta[m.meeting_id] = meta_of(m.title, m.started_at)
+            self.meta[m.meeting_id] = meta_of(m.title, m.started_at, src.get("space", ""))
             self.items[m.meeting_id] = src.get("approved_items", [])
-            if src.get("embedder") == version:
+            if src.get("kind") == "demo_dataset":
+                self.demo_ids.add(m.meeting_id)
+            elif src.get("embedder") == version:
                 self.indexed[m.meeting_id] = src.get("approved_ms")
 
     # ---------- writes
@@ -159,6 +163,46 @@ class KnowledgeBase:
             done += self.sync(mid) == "indexed"
         return done
 
+    def seed(self, dataset, now=None):
+        """Preload a demo set (demo/build_demo_seed.py: {"space", "version", "meetings": [record with days_ago]}),
+        or remove the stored one (dataset None). Demo meetings are labelled with their space, searchable without an
+        approval, and never touched by the approval hooks or rebuild(). Each one is embedded again only when the
+        set, the embedding model or the day changed (dates are "days ago", so "last week" stays true).
+        Returns how many were embedded."""
+        now = (now or datetime.now()).astimezone()
+        version = getattr(self.embedder, "version", "none")
+        with self._lock:
+            stored = {m.meeting_id: m.source or {} for m in self.store.meetings()
+                      if (m.source or {}).get("kind") == "demo_dataset"}
+        wanted = {r["meeting_id"] for r in (dataset or {}).get("meetings", [])}
+        for mid in set(stored) - wanted:
+            self._remove(mid)
+            self.demo_ids.discard(mid)
+        done = 0
+        stamp = {"set": (dataset or {}).get("version"), "embedder": version, "day": now.strftime("%Y-%m-%d")}
+        for rec in (dataset or {}).get("meetings", []):
+            mid = rec["meeting_id"]
+            src = stored.get(mid, {})
+            if src.get("seed") == stamp:
+                self.demo_ids.add(mid)
+                continue
+            started = (now - timedelta(days=rec["days_ago"])).replace(hour=15, minute=0, second=0, microsecond=0)
+            full = {**rec, "started_ms": int(started.timestamp() * 1000), "approved_ms": int(now.timestamp() * 1000)}
+            meeting = meeting_from_record(full)
+            meeting.source.update(kind="demo_dataset", space=rec.get("space", ""), seed=stamp, embedder=version)
+            cap = _Capture()
+            summary = minutes_summary(full)
+            index_meeting(cap, self.embedder, meeting, (lambda _u, s=summary: s) if summary else None, S.CHUNKING, S.CARD)
+            with self._lock:
+                self.store.put_meeting(*cap.args)
+                self.demo_ids.add(mid)
+                self.items[mid] = approved_items(full)
+                self.meta[mid] = meta_of(meeting.title, meeting.started_at, rec.get("space", ""))
+            done += 1
+        if done and self.log:
+            self.log.info("knowledge base: demo set %r: %d meetings embedded", (dataset or {}).get("space"), done)
+        return done
+
     # ---------- reads
     def ask(self, question, context_lines=None, now=None, k=5):
         """-> {"answer", "confidence", "citations", "debug"}. context_lines: the live meeting's latest lines."""
@@ -167,7 +211,8 @@ class KnowledgeBase:
             results = self.retriever.retrieve(question, k=k * 2, now=now or datetime.now().astimezone(),
                                               context=context or None)
             debug = self.retriever.last_debug
-            results = [r for r in results if self.lookup(r["meeting_id"]) is not None][:k]   # still approved?
+            results = [r for r in results                       # still approved? (demo meetings need no approval)
+                       if r["meeting_id"] in self.demo_ids or self.lookup(r["meeting_id"]) is not None][:k]
             for r in results:
                 r["line_ids"] = list(self.store.chunk(r["chunk_id"]).utterance_uids)
             conf = self.confidence.score(question, results)
