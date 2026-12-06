@@ -69,6 +69,25 @@ resource "google_sql_database" "attendee" {
   instance = google_sql_database_instance.db.name
 }
 
+# The knowledge base (Feature 3, ui/knowledge.py): its own database and user on the same instance. The bridge
+# creates the pgvector extension and its tables on first start (4_qa/knowledge/store.py); Cloud SQL's built-in
+# users may create extensions.
+resource "google_sql_database" "knowledge" {
+  name     = "knowledge"
+  instance = google_sql_database_instance.db.name
+}
+
+resource "random_password" "knowledge_db" {
+  length  = 32
+  special = false
+}
+
+resource "google_sql_user" "knowledge" {
+  name     = "knowledge"
+  instance = google_sql_database_instance.db.name
+  password = random_password.knowledge_db.result
+}
+
 resource "random_password" "db" {
   length  = 32
   special = false
@@ -111,7 +130,7 @@ resource "random_password" "redis" {
 }
 
 resource "google_secret_manager_secret" "scale" {
-  for_each  = toset(["db-password", "redis-password", "attendee-env", "bridge-ca-bundle"])
+  for_each  = toset(["db-password", "redis-password", "attendee-env", "bridge-ca-bundle", "knowledge-db-password"])
   secret_id = "liveminutes-${each.value}"
   replication {
     auto {}
@@ -122,6 +141,11 @@ resource "google_secret_manager_secret" "scale" {
 resource "google_secret_manager_secret_version" "db" {
   secret      = google_secret_manager_secret.scale["db-password"].id
   secret_data = random_password.db.result
+}
+
+resource "google_secret_manager_secret_version" "knowledge_db" {
+  secret      = google_secret_manager_secret.scale["knowledge-db-password"].id
+  secret_data = random_password.knowledge_db.result
 }
 
 resource "google_secret_manager_secret_version" "redis" {

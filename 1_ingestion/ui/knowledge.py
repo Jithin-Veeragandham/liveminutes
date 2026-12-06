@@ -9,7 +9,8 @@ the meeting app, through the adapters (ui/adapters.py):
   ask(question, m)   from ask_source: the answer, a confidence score, and citations (meeting, time, quoted line,
                      why it was picked, the transcript line ids and knowledge-base chunk it came from).
 
-LIVEMINUTES_KB=0 in .env turns it off (the Ask panel then shows the sample answers). The bridge image includes the
+Storage: Postgres + pgvector when LIVEMINUTES_DB_URL is set (the cloud: a `knowledge` database on the Cloud SQL
+instance), else in memory. LIVEMINUTES_KB=0 in .env turns it off (the Ask panel then shows the sample answers). The bridge image includes the
 embedding model (CPU PyTorch + the pinned bge-small, 1_ingestion/Dockerfile); without it (KB_EMBEDDINGS=0) it searches
 by keywords only. The log says which.
 """
@@ -70,6 +71,24 @@ def make_answerer():
         return None
 
 
+def open_store(url, dim):
+    """Postgres + pgvector when LIVEMINUTES_DB_URL is set (the cloud: a database on the Cloud SQL instance), so the
+    knowledge base survives restarts without embedding everything again; else in memory, rebuilt at start-up from
+    the approvals. A database that can't be reached falls back to memory, so Ask keeps working."""
+    from store import MemoryStore, PgStore
+    if not url:
+        log.info("knowledge base: in memory (no LIVEMINUTES_DB_URL)")
+        return MemoryStore()
+    try:
+        store = PgStore(url, dim)
+        log.info("knowledge base: Postgres + pgvector (%d meetings stored)", len(store.meetings()))
+        return store
+    except Exception as e:
+        log.error("knowledge base: database unreachable (%s: %s); using memory until the next restart",
+                  type(e).__name__, str(e).split("\n")[0][:200])
+        return MemoryStore()
+
+
 def _load(embedder=None, answerer=None):
     service = service_module()
     import qa_settings
@@ -77,7 +96,7 @@ def _load(embedder=None, answerer=None):
 
     import ui
     embedder = embedder or make_embedder(qa_settings.EMBEDDING, log)
-    kb = service.KnowledgeBase(ui.approved_minutes, embedder, log=log,
+    kb = service.KnowledgeBase(ui.approved_minutes, embedder, store=open_store(qa_settings.DB_URL, embedder.dim), log=log,
                                answerer=answerer if answerer is not None else make_answerer())
     return kb, kb.rebuild(ui.all_approved_minutes())
 

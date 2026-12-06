@@ -94,6 +94,7 @@ deploy/
   - **Memory:** one meeting bot (~2 GB) plus the rest of the stack (~1 GB). A 2 GB swap file absorbs peaks.
 - **Where the data lives**, all kept when a VM is rebuilt:
   - **Cloud SQL** (`liveminutes-db`, Postgres 15, private IP only): Attendee's database (bots, accounts, API
+  - It also holds the **knowledge base** (Feature 3): database `knowledge`, user `knowledge` (password in Secret Manager, `liveminutes-knowledge-db-password`), with the pgvector extension. The bridge creates its tables on first start and keeps only approved minutes there; `up.sh` passes `LIVEMINUTES_DB_URL`. Until `setup.sh` has created it, the bridge keeps the knowledge base in memory.
     key). Daily backups, kept 7 days.
   - **Data disk** (`liveminutes-data`, 30 GB, at `/mnt/data`): the transcripts and meeting folders, Redis, the
     certificates and the app. It survives a VM rebuild, and Terraform refuses to delete it. There are no disk

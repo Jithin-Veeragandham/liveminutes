@@ -198,3 +198,18 @@ async def test_the_answer_llm_answers_in_the_ask_panel_with_its_sources(env, mon
         assert out["answerable"] is True and [x["n"] for x in out["source_meetings"]] == [1] and out["confidence"]
     finally:
         knowledge.stop()
+
+
+def test_the_store_is_postgres_when_configured_and_memory_when_unreachable():
+    import os
+    knowledge.service_module()
+    from store import MemoryStore, PgStore
+    assert isinstance(knowledge.open_store("", 384), MemoryStore)
+    assert isinstance(knowledge.open_store("postgresql://nobody@127.0.0.1:1/none?connect_timeout=2", 384), MemoryStore)
+    url = os.environ.get("LIVEMINUTES_TEST_DB_URL")
+    if url:                       # a throwaway Postgres with pgvector (tables are dropped)
+        PgStore.drop(url)
+        try:
+            assert isinstance(knowledge.open_store(url, 384), PgStore)
+        finally:
+            PgStore.drop(url)

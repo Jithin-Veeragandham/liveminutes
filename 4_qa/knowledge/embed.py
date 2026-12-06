@@ -40,7 +40,7 @@ class Embedder:
 
 class NoEmbedder:
     """Keyword-only mode, for where the embedding stack (torch + transformers) isn't installed, e.g. a bridge
-    image built with KB_EMBEDDINGS=0. Passages get zero vectors (stored but never searched); query() returns
+    image built with KB_EMBEDDINGS=0. Passages get placeholder vectors (stored but never searched); query() returns
     None, which the two-stage retriever reads as "BM25 only". Answers still work; the meaning half of the search is off."""
     version = "none"
 
@@ -48,7 +48,10 @@ class NoEmbedder:
         self.dim = dim
 
     def passages(self, texts):
-        return np.zeros((len(list(texts)), self.dim), dtype=np.float32)
+        """Placeholder unit vectors (pgvector's cosine of an all-zero vector is NaN, which its index can't use)."""
+        out = np.zeros((len(list(texts)), self.dim), dtype=np.float32)
+        out[:, 0] = 1.0
+        return out
 
     def query(self, text):
         return None

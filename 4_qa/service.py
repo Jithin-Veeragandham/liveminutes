@@ -57,7 +57,8 @@ def meeting_from_record(record):
     return MeetingInput(meeting_id=record["meeting_id"], started_at=when(started), utterances=utterances,
                         title=record.get("title") or "", attendees=list(record.get("attendees") or []),
                         source={"kind": "approved_minutes", "approved_ms": record.get("approved_ms"),
-                                "approval": (record.get("approval") or {}).get("mode")})
+                                "approval": (record.get("approval") or {}).get("mode"),
+                                "approved_items": approved_items(record)})
 
 
 def approved_items(record):
@@ -67,6 +68,11 @@ def approved_items(record):
     out += [{"id": i["id"], "kind": "action", "text": i["text"], "owner": i.get("owner", ""), "due": i.get("due", ""),
              "line_ids": i.get("source_line_ids", [])} for i in record.get("actions", [])]
     return out
+
+
+def meta_of(title, started_at):
+    when_ = started_at.astimezone()
+    return {"title": title or "Untitled meeting", "date": when_.strftime("%Y-%m-%d"), "label": f"{when_:%b} {when_.day}"}
 
 
 def minutes_summary(record):
@@ -88,6 +94,21 @@ class KnowledgeBase:
         self.meta, self.items = {}, {}
         self._lock = threading.RLock()                    # the store and the dicts above
         self._meeting_locks = defaultdict(threading.Lock)  # one sync at a time per meeting
+        self._load_existing()
+
+    def _load_existing(self):
+        """A persistent store (Postgres) already holds meetings from before a restart: remember which approval
+        each one is, so only changed meetings are embedded again. A meeting embedded by another model (or with
+        no model, keyword-only) counts as not indexed, so it is embedded again with this one."""
+        version = getattr(self.embedder, "version", "none")
+        for m in self.store.meetings():
+            src = m.source or {}
+            if src.get("kind") != "approved_minutes":
+                continue
+            self.meta[m.meeting_id] = meta_of(m.title, m.started_at)
+            self.items[m.meeting_id] = src.get("approved_items", [])
+            if src.get("embedder") == version:
+                self.indexed[m.meeting_id] = src.get("approved_ms")
 
     # ---------- writes
     def sync(self, meeting_id):
@@ -100,6 +121,7 @@ class KnowledgeBase:
             if self.indexed.get(meeting_id) == version:
                 return "unchanged"
             meeting = meeting_from_record(record)
+            meeting.source["embedder"] = getattr(self.embedder, "version", "none")
             if not meeting.utterances:
                 return self._remove(meeting_id)
             cap = _Capture()
@@ -111,9 +133,7 @@ class KnowledgeBase:
                 self.store.put_meeting(*cap.args)
                 self.indexed[meeting_id] = version
                 self.items[meeting_id] = approved_items(record)
-                self.meta[meeting_id] = {"title": meeting.title or "Untitled meeting",
-                                         "date": meeting.started_at.strftime("%Y-%m-%d"),
-                                         "label": f"{meeting.started_at:%b} {meeting.started_at.day}"}
+                self.meta[meeting_id] = meta_of(meeting.title, meeting.started_at)
             if self.log:
                 self.log.info("knowledge base: indexed %s (approval %s, %s)", meeting_id, version,
                               (record.get("approval") or {}).get("mode"))
@@ -129,10 +149,14 @@ class KnowledgeBase:
         return "removed" if gone else "absent"
 
     def rebuild(self, records):
-        """Start-up: index every approved record (the hooks have no retry, so the edit logs are the truth)."""
+        """Start-up: make the store match every approved record (the hooks have no retry, so the edit logs are the
+        truth). Meetings already stored with the same approval are kept as they are; meetings in the store that are
+        no longer approved (withdrawn or deleted while the bridge was down) are removed."""
+        with self._lock:
+            stored = {m.meeting_id for m in self.store.meetings() if (m.source or {}).get("kind") == "approved_minutes"}
         done = 0
-        for r in records:
-            done += self.sync(r["meeting_id"]) == "indexed"
+        for mid in sorted({r["meeting_id"] for r in records} | stored):
+            done += self.sync(mid) == "indexed"
         return done
 
     # ---------- reads

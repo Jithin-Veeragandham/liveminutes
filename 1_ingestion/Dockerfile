@@ -10,9 +10,10 @@ WORKDIR /app
 COPY requirements.txt .
 # Install section 1 (ingestion) of the shared file; torch (CPU build) is added further down, for the knowledge base.
 # Plus summa (TextRank) for the baseline notes engine, pinned as in section 2 (numpy + scipy, no torch),
-# and the knowledge base's BM25 + Porter stemmer (rank-bm25, nltk and nltk's dependencies; still no torch).
+# and the knowledge base's BM25 + Porter stemmer (rank-bm25, nltk and its dependencies) and its Postgres client
+# (psycopg, pgvector: the cloud stores the knowledge base on Cloud SQL).
 RUN sed -n '/^# ---- 1\. Ingestion/,/^# ---- 2\./p' requirements.txt > ingestion.txt \
- && grep -E '^(summa|scipy|numpy|rank-bm25|nltk|click|joblib|regex|tqdm)==' requirements.txt >> ingestion.txt \
+ && grep -E '^(summa|scipy|numpy|rank-bm25|nltk|click|joblib|regex|tqdm|psycopg|psycopg-binary|pgvector)==' requirements.txt >> ingestion.txt \
  && pip install --no-cache-dir -r ingestion.txt && rm ingestion.txt
 COPY 1_ingestion/*.py ./
 COPY 1_ingestion/ui ./ui

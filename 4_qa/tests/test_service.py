@@ -12,6 +12,7 @@ import pytest
 from conftest import FakeEmbedder
 from embed import NoEmbedder
 from service import KnowledgeBase, meeting_from_record
+from store import MemoryStore
 
 T0 = 1795043210257   # 2026-11-17, ms
 
@@ -194,3 +195,61 @@ def test_sync_is_fast_enough_for_a_background_hook(kb):
     t0 = time.perf_counter()
     k.sync("bot_a")
     assert time.perf_counter() - t0 < 5
+
+
+# ---------------- restarts with a persistent store (the cloud: Postgres) ----------------
+def restart_cases(store_factory):
+    """Run the restart scenarios on a store that outlives the KnowledgeBase (a new KnowledgeBase = a bridge restart)."""
+    truth = Truth()
+    truth.set(record("bot_a", T0 + 1, LAUNCH))
+    truth.set(record("bot_b", T0 + 1, PRICING, title="Pricing sync"))
+    store = store_factory()
+    first = KnowledgeBase(truth, FakeEmbedder(), store=store)
+    assert first.rebuild([truth("bot_a"), truth("bot_b")]) == 2
+
+    # restart, nothing changed: nothing embedded again, answers still come with approved items and titles
+    again = KnowledgeBase(truth, FakeEmbedder(), store=store_factory(store))
+    assert again.indexed == {"bot_a": T0 + 1, "bot_b": T0 + 1}
+    assert again.rebuild([truth("bot_a"), truth("bot_b")]) == 0
+    assert again.ask("What price did we set for the starter plan?")["citations"][0]["title"] == "Pricing sync"
+
+    # while the bridge was down: bot_a withdrawn, bot_b edited and approved again -> removed / re-embedded
+    truth.clear("bot_a")
+    truth.set(record("bot_b", T0 + 2, PRICING[:2], title="Pricing sync"))
+    third = KnowledgeBase(truth, FakeEmbedder(), store=store_factory(store))
+    assert third.rebuild([truth("bot_b")]) == 1
+    assert {m.meeting_id for m in third.store.meetings()} == {"bot_b"} and third.indexed == {"bot_b": T0 + 2}
+
+    # a different embedding model (or a keyword-only image before): embedded again with the new one
+    class OtherModel(FakeEmbedder):
+        version = "other"
+    fourth = KnowledgeBase(truth, OtherModel(), store=store_factory(store))
+    assert fourth.indexed == {} and fourth.rebuild([truth("bot_b")]) == 1
+
+
+def test_a_restart_keeps_what_is_stored_and_fixes_what_changed_meanwhile():
+    restart_cases(lambda existing=None: existing or MemoryStore())
+
+
+@pytest.mark.pg
+def test_a_restart_with_postgres(pg_url):
+    from store import PgStore
+    PgStore.drop(pg_url)
+    try:
+        restart_cases(lambda existing=None: PgStore(pg_url, FakeEmbedder.dim))
+    finally:
+        PgStore.drop(pg_url)
+
+
+@pytest.mark.pg
+def test_keyword_only_vectors_are_accepted_by_postgres(pg_url):
+    from store import PgStore
+    PgStore.drop(pg_url)
+    try:
+        truth = Truth()
+        truth.set(record("bot_b", T0 + 1, PRICING, title="Pricing sync"))
+        k = KnowledgeBase(truth, NoEmbedder(384), store=PgStore(pg_url, 384))
+        assert k.sync("bot_b") == "indexed"
+        assert k.ask("How much is the starter plan?")["citations"][0]["meeting_id"] == "bot_b"
+    finally:
+        PgStore.drop(pg_url)

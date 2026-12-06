@@ -60,6 +60,13 @@ INTERNAL_IP=$(imeta network-interfaces/0/ip)
 REGION=$(meta lm-region)
 IMAGE="$REGION-docker.pkg.dev/$(curl -fsS -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/project/project-id)/liveminutes/attendee"
 secret allowed-emails > $STATE/allowed_emails.txt
+# The knowledge base's database (deploy/terraform/scale.tf). Before setup.sh has created it, the secret is empty
+# and the bridge keeps the knowledge base in memory.
+KNOWLEDGE_DB_PASSWORD=$(secret knowledge-db-password)
+KNOWLEDGE_DB_URL=""
+if [ -n "$KNOWLEDGE_DB_PASSWORD" ]; then
+  KNOWLEDGE_DB_URL="postgresql://knowledge:$KNOWLEDGE_DB_PASSWORD@$(meta lm-db-host):5432/knowledge"
+fi
 umask 077
 cat > $REPO/.env <<EOF
 # Written by deploy/vm/up.sh from Secret Manager on every deploy. Don't edit: change the secret, then redeploy.
@@ -81,6 +88,8 @@ CONTROL_HOST=$CONTROL_HOST
 INTERNAL_IP=$INTERNAL_IP
 DB_HOST=$(meta lm-db-host)
 DB_PASSWORD=$(secret db-password)
+# The knowledge base: its database on the same Cloud SQL instance (ui/knowledge.py). Empty = in memory.
+LIVEMINUTES_DB_URL=$KNOWLEDGE_DB_URL
 REDIS_PASSWORD=$(secret redis-password)
 ATTENDEE_DIR=$REPO/1_ingestion/attendee
 EOF
