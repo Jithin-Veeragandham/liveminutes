@@ -15,7 +15,7 @@ import notes
 import settings
 import ui
 from session import now_ms
-from tests.test_ui import Bridge, approve_all, clean, consented_meeting, edit, join  # noqa: F401  (clean: autouse fixture)
+from tests.test_ui import Bridge, approve_all, clean, consented_meeting, edit, end_meeting, join  # noqa: F401  (clean: autouse)
 from ui import adapters, demo, live_notes
 
 SID = "bot_ui_test"
@@ -154,21 +154,83 @@ async def test_edited_approved_and_deleted_items_survive_later_llm_runs(llm_env)
     assert "llm-a4" in acts                                             # new items still come in
 
 
-async def test_approved_minutes_stay_frozen_until_the_approval_is_undone(llm_env):
+def shown(d):
+    """What a reader sees: every summary point and action item, as text, owner and due date, in order."""
+    return ([(i["id"], i["text"], i["type"]) for i in d["summary"]["items"]],
+            [(i["id"], i["text"], i["owner"], i["due"]) for i in d["actions"]["items"]])
+
+
+# What an LLM might still return after the minutes were approved (it doesn't: the meeting is over by then).
+LATE = {"summary": "Something else entirely was discussed.",
+        "action_items": [{"task": "A task nobody said", "owner": "Ann Lee", "due": "tomorrow"}]}
+
+
+async def late_update(b, s):
+    """Force one more LLM update after the meeting ended, returning LATE."""
+    b.notes.provider.script.append(LATE)
+    b.notes.provider.calls = len(b.notes.provider.script) - 1
+    s.lines += [(T0 + 90_000, T0 + 92_000, "Bob Stone", "One more thing, said after the end.")]
+    await b.notes.maybe_update(s, final=True)
+
+
+async def test_llm_updates_after_an_approval_change_nothing_and_set_no_flag(llm_env):
+    """Nobody can approve while the meeting runs, so every LLM update until the end is in the minutes (an early
+    approval used to freeze them, and what was said after it never showed). After the approval nothing the LLM
+    returns changes them or sets "changed after approval"."""
     b, client, s, code = llm_env
     await update(b, s)
     csrf = await join(client, code, "Ann Lee")
-    r = await approve_all(client, csrf)
-    change = (await r.json())["change"]
-    approved = {i["id"]: i["text"] for i in (await snap(client))["summary"]["items"]}
+    first = await snap(client)
+    assert first["session"]["approve_wait"] == "live"
+    r = await client.post(f"/m/{SID}/api/approve", json={"content_version": first["session"]["minutes"]["content_version"]},
+                          headers={"X-CSRF-Token": csrf})
+    assert r.status == 409 and (await r.json())["state"] == "meeting_live"
+    # the meeting goes on: the next update comes in, with a new point and a new action item
     await update(b, s, [(T0 + 60_000, T0 + 63_000, "Ann Lee", "I'll draft the launch email.")])
+    assert b.notes.provider.calls == 2
     d = await snap(client)
-    now = {i["id"]: i["text"] for i in d["summary"]["items"]}
-    assert all(now[k] == v for k, v in approved.items())                # as approved, not the LLM's rewrite
-    assert d["session"]["minutes"]["changed_since"]                     # the LLM's new point is flagged
-    await client.post(f"/m/{SID}/api/undo", json={"item": "minutes", "change": change}, headers={"X-CSRF-Token": csrf})
-    after = {i["id"]: i["text"] for i in (await snap(client))["summary"]["items"]}
-    assert after["llm-s3"].endswith("now 2,000 euros.")                 # not approved any more: live again
+    assert "A new point about the launch email came up." in [i["text"] for i in d["summary"]["items"]]
+    assert "Draft the launch email" in [i["text"] for i in d["actions"]["items"]]
+    # the meeting ends and its last notes update is done: now the minutes can be approved
+    await end_meeting(b, s)
+    before = await snap(client)
+    assert before["session"]["approve_wait"] is None
+    r = await client.post(f"/m/{SID}/api/approve", json={"content_version": before["session"]["minutes"]["content_version"]},
+                          headers={"X-CSRF-Token": csrf})
+    assert r.status == 200
+    approved = await snap(client)
+    assert shown(approved) == shown(before)
+    # a late LLM update changes nothing and sets no flag
+    sent = len(b.notes.provider.prompts)
+    await late_update(b, s)
+    assert len(b.notes.provider.prompts) == sent + 1                    # the LLM did answer (with LATE)
+    d = await snap(client)
+    assert shown(d) == shown(approved)
+    m = d["session"]["minutes"]
+    assert not m["changed_since"] and m["cleared"] == [] and [a["name"] for a in m["approvals"]] == ["Ann Lee"]
+    assert m["content_version"] == approved["session"]["minutes"]["content_version"]   # Bob's approval still fits
+    # Bob approves too: everyone, locked, still unchanged
+    minutes = (await (await approve_all(client, csrf)).json())["minutes"]
+    assert minutes["locked"] and minutes["approved"]["approved_by"] == ["Ann Lee", "Bob Stone"]
+    d = await snap(client)
+    assert shown(d) == shown(approved) and not d["session"]["minutes"]["changed_since"]
+
+
+async def test_withdrawing_keeps_the_minutes_as_first_approved(llm_env):
+    b, client, s, code = llm_env
+    await update(b, s)
+    await end_meeting(b, s)
+    csrf = await join(client, code, "Ann Lee")
+    approved = await snap(client)
+    assert (await client.post(f"/m/{SID}/api/approve", json={}, headers={"X-CSRF-Token": csrf})).status == 200
+    await client.post(f"/m/{SID}/api/approve", json={"withdraw": True}, headers={"X-CSRF-Token": csrf})
+    await late_update(b, s)
+    d = await snap(client)
+    assert shown(d) == shown(approved) and d["session"]["minutes"]["approvals"] == []
+    assert not d["session"]["minutes"]["changed_since"]
+    # people can still edit them by hand
+    s3 = next(i for i in d["summary"]["items"] if i["id"] == "llm-s3")
+    assert (await edit(client, csrf, "llm-s3", s3["version"], text="Budget: 2,000 euros.")).status == 200
 
 
 async def test_status_line_with_countdown_and_latency_for_the_organizer_only(llm_env):

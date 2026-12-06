@@ -1,11 +1,14 @@
 // Summary and action items, and everything about editing them: inline edit, approve, status, add,
 // delete (with Undo), the conflict dialog (optimistic concurrency), the history drawer with diffs and
-// Undo, presence hints ("Jithin is editing"), and the minutes bar (Approve minutes).
+// Undo, presence hints ("Jithin is editing"), and the minutes bar: every attendee approves for themselves; the
+// approval closes (and the minutes lock) when everyone has, when the edit window ends, or when the organizer
+// closes it (Force approve). Wording: ../approval.js.
 
-import { h, clear, append, displayName, firstName, ago, clock, dueLabel, mmss, wordDiff, modKey } from "../util.js";
+import { h, clear, append, displayName, firstName, ago, dueLabel, mmss, wordDiff, modKey } from "../util.js";
 import { icon } from "../icons.js";
-import { avatar, nameEl, empty, toast, menu, dialog, drawer, confirmDialog, tooltip, iconButton, skeletonLines } from "../ui.js";
+import { avatar, empty, toast, menu, dialog, drawer, confirmDialog, tooltip, iconButton, skeletonLines } from "../ui.js";
 import { notesStatus } from "./notes.js";
+import { approvalState, approvalPeople, clearedNote, APPROVE_HINT } from "../approval.js";
 
 const FIELD_LABELS = { text: "Text", owner: "Owner", due: "Due", status: "Status", deleted: "Deleted", title: "Title", approved: "Minutes approval", signoff: "Their approval" };
 const STATUS_LABEL = { pending: "Pending", approved: "Approved", done: "Done", draft: "Draft" };
@@ -16,10 +19,26 @@ export function fieldValue(field, v) {
   if (field === "status") return STATUS_LABEL[v] || v;
   if (field === "due") return dueLabel(v).text;
   if (field === "deleted") return v ? "deleted" : "restored";
-  if (field === "approved") return v && v.by ? (v.mode === "forced" ? `approved for everyone by ${displayName(v.by)}${v.missing && v.missing.length ? ` (not approved by ${v.missing.map(displayName).join(", ")})` : ""}${v.reason ? `: "${v.reason}"` : ""}` : v.mode === "everyone" ? "approved by every attendee" : `approved by ${displayName(v.by)}`) : "not approved";
+  if (field === "approved") return approvalValue(v);
   if (field === "signoff") return v ? "approved" : "not approved";
   if (field === "owner") return displayName(v);
   return String(v);
+}
+
+/** The approval's close, as the edit log shows it. Older logs: {mode, by, missing, reason} or {by}. */
+function approvalValue(v) {
+  if (!v) return "open";
+  if (v.how) {
+    const by = v.approved_by || [];
+    const of = (v.attendees || []).length || by.length;
+    const reason = v.reason ? ` ("${v.reason}")` : "";
+    if (v.how === "everyone") return `closed: approved by everyone (${by.map(displayName).join(", ")})`;
+    if (v.how === "auto") return by.length ? `closed automatically: approved by ${by.length} of ${of} (${by.map(displayName).join(", ")})` : "closed automatically: not approved";
+    return by.length ? `closed by ${displayName(v.by || "Organizer")}: approved by ${by.length} of ${of} (${by.map(displayName).join(", ")})${reason}` : `closed by ${displayName(v.by || "Organizer")}: not approved${reason}`;
+  }
+  if (!v.by) return "not approved";
+  if (v.mode === "forced") return `approved for everyone by ${displayName(v.by)}${v.missing && v.missing.length ? ` (not approved by ${v.missing.map(displayName).join(", ")})` : ""}${v.reason ? `: "${v.reason}"` : ""}`;
+  return v.mode === "everyone" ? "approved by every attendee" : `approved by ${displayName(v.by)}`;
 }
 
 /** A diff row for one changed field: words struck/added for text, before → after otherwise. */
@@ -40,6 +59,14 @@ export function opVerb(c) {
   if (c.op === "delete") return "deleted this";
   if (c.op === "undo") return "undid a change";
   if (c.op === "signoff") return c.fields.some((f) => f.after) ? "approved the minutes" : "withdrew their approval of the minutes";
+  if (c.op === "reopen") return "withdrew their approval, so the minutes are open again";
+  if (c.op === "close") {
+    const v = (c.fields[0] && c.fields[0].after) || {};
+    const n = (v.approved_by || []).length;
+    if (v.how === "everyone") return "completed the approval: everyone approved, the minutes are locked";
+    if (v.how === "auto") return `closed the approval when the edit window ended: ${n ? `approved by ${n} of ${(v.attendees || []).length}` : "not approved"}`;
+    return `closed the approval (Force approve): ${n ? `approved by ${n} of ${(v.attendees || []).length}` : "not approved"}`;
+  }
   if (c.op === "approve") return c.kind === "minutes" ? (c.fields.some((f) => f.after && f.after.mode === "forced") ? "approved the minutes for everyone" : c.fields.some((f) => f.after && f.after.mode === "everyone") ? "completed the approval: every attendee approved" : "approved the minutes") : "approved this";
   return "edited this";
 }
@@ -58,10 +85,18 @@ export function itemsView(ctx) {
       if (!quiet && r.change) toast("Saved", { kind: "success", action: { label: "Undo", run: () => undo(r.item, r.change) } });
       return r;
     } catch (err) {
+      if (err.state === "locked") { lockedNow(err); return null; }
       if (err.status === 409) { conflict(item, changes, err.data); return null; }
       toast(err.message, { kind: "error" });
       throw err;
     }
+  }
+
+  /** The minutes locked meanwhile (approved, or closed): say so, and show them as they are. */
+  function lockedNow(err) {
+    toast(err.message || "The minutes are locked: they can't be changed any more.", { kind: "warning", timeout: 6000 });
+    ctx.editing = null;
+    ctx.refresh && ctx.refresh().catch(() => {});
   }
 
   async function undo(item, change) {
@@ -72,6 +107,7 @@ export function itemsView(ctx) {
       toast("Undone", { kind: "success" });
       return r;
     } catch (err) {
+      if (err.state === "locked") { lockedNow(err); return null; }
       toast(err.status === 409 ? "Can't undo: it changed again since. Open its history to see." : err.message, { kind: "error", timeout: 6000 });
       return null;
     }
@@ -83,7 +119,8 @@ export function itemsView(ctx) {
       ctx.replaceItem({ ...item, deleted: true });
       toast(`${item.kind === "action" ? "Action item" : "Summary item"} deleted`, { action: { label: "Undo", run: () => undo({ ...item, version: item.version + 1 }, r.change) } });
     } catch (err) {
-      if (err.status === 409) conflict(item, {}, err.data); else toast(err.message, { kind: "error" });
+      if (err.state === "locked") lockedNow(err);
+      else if (err.status === 409) conflict(item, {}, err.data); else toast(err.message, { kind: "error" });
     }
   }
 
@@ -149,8 +186,14 @@ export function itemsView(ctx) {
   }
 
   // ---------- editing ----------
+  /** Can't edit: say why (locked minutes), or ask for a name (view only). */
+  function cantEdit() {
+    if (ctx.locked()) toast("The minutes are locked: they can't be changed any more.", { kind: "info" });
+    else ctx.emit("need-name");
+  }
+
   function startEdit(item, { draft = null } = {}) {
-    if (!ctx.canEdit()) { ctx.emit("need-name"); return; }
+    if (!ctx.canEdit()) { cantEdit(); return; }
     ctx.editing = { kind: item.kind, id: item.id, base: item, draft: draft || { ...item } };
     setPresence(item.id);
     ctx.emit(item.kind === "summary" ? "summary" : "actions");
@@ -206,7 +249,7 @@ export function itemsView(ctx) {
           setPresence(null);
           ctx.replaceItem(r.item);
           toast("Action item added", { kind: "success", action: { label: "Undo", run: () => undo(r.item, r.change) } });
-        } catch (err) { saveBtn.disabled = false; toast(err.message, { kind: "error" }); }
+        } catch (err) { saveBtn.disabled = false; if (err.state === "locked") lockedNow(err); else toast(err.message, { kind: "error" }); }
         return;
       }
       const changes = {};
@@ -236,15 +279,17 @@ export function itemsView(ctx) {
   }
 
   // ---------- shared bits ----------
+  /** One chip per transcript line the item came from; it jumps to that line. Ids that aren't a line (yet) get no
+   *  chip: no chip is better than one that goes nowhere. */
   function sourceChips(item) {
-    return (item.source_line_ids || []).map((id) => {
+    return (item.source_line_ids || []).filter((id) => ctx.lineIndex.has(id)).map((id) => {
       const line = ctx.lineIndex.get(id);
       const b = h("button", {
-        class: "chip src-chip", type: "button", disabled: !line,
-        attrs: { "aria-label": line ? `Source: ${displayName(line.speaker)} at ${mmss(line.start)}` : "Source line not available" },
-        on: { click: (e) => { e.stopPropagation(); if (line) ctx.emit("goto-line", { id }); } },
-      }, icon("quote", { size: 11 }), line ? mmss(line.start) : "—");
-      if (line) tooltip(b, [h("strong", { text: displayName(line.speaker) }), document.createTextNode(`: ${line.text.slice(0, 140)}${line.text.length > 140 ? "…" : ""}`)]);
+        class: "chip src-chip", type: "button", dataset: { line: id },
+        attrs: { "aria-label": `Source: ${displayName(line.speaker)} at ${mmss(line.start)}` },
+        on: { click: (e) => { e.stopPropagation(); ctx.emit("goto-line", { id }); } },
+      }, icon("quote", { size: 11 }), mmss(line.start));
+      tooltip(b, [h("strong", { text: displayName(line.speaker) }), document.createTextNode(`: ${line.text.slice(0, 140)}${line.text.length > 140 ? "…" : ""}`)]);
       return b;
     });
   }
@@ -395,7 +440,7 @@ export function itemsView(ctx) {
   ctx.on("llm", () => { sStatus.render(); aStatus.render(); });
 
   function addNew() {
-    if (!ctx.canEdit()) { ctx.emit("need-name"); return; }
+    if (!ctx.canEdit()) { cantEdit(); return; }
     actionFilter = "all";
     startEdit({ id: "__new", kind: "action", text: "", owner: ctx.myName() && ctx.consented().includes(ctx.myName()) ? ctx.myName() : "", due: "", status: "pending", version: 0 });
   }
@@ -451,12 +496,15 @@ export function itemsView(ctx) {
     rebuild(aList, (reuse) => {
     if (ctx.editing && ctx.editing.id === "__new") aList.appendChild(reuse("__new", () => actionCard(ctx.editing.base)));
     if (!shown.length && !(ctx.editing && ctx.editing.id === "__new")) {
-      aList.appendChild(empty({
+      const m = ctx.snap.session.minutes || {};
+      aList.appendChild(h("div", { attrs: { role: "listitem" } }, empty({   // a list holds list items only (axe)
         iconName: "list-checks", kind: actionFilter === "all" ? "accent" : "",
-        title: actionFilter === "all" ? "No action items yet" : actionFilter === "mine" ? (me ? "Nothing assigned to you" : "Pick your name to see yours") : "Nothing pending",
-        text: actionFilter === "all" ? "Tasks with an owner and a due date show up here as people agree on them." : null,
+        title: actionFilter === "all" ? (ctx.locked() ? "No action items" : "No action items yet") : actionFilter === "mine" ? (me ? "Nothing assigned to you" : "Pick your name to see yours") : "Nothing pending",
+        text: actionFilter !== "all" || ctx.locked() ? null
+          : m.frozen_ms ? "The minutes were approved before any came up. Add one if something was agreed."
+            : "Tasks with an owner and a due date show up here as people agree on them.",
         action: actionFilter === "all" && ctx.canEdit() ? h("button", { class: "btn btn--sm", type: "button", on: { click: addNew } }, icon("plus", { size: 14 }), "Add one") : null,
-      }));
+      })));
     }
     shown.forEach((item) => aList.appendChild(reuse(item.id, () => actionCard(item))));
     });
@@ -464,88 +512,151 @@ export function itemsView(ctx) {
 
   // ================= minutes bar =================
   const minutesBar = h("div", { class: "minutes-bar", attrs: { role: "region", "aria-label": "Minutes" } });
-  function renderMinutes() {
-    if (!ctx.snap) return;
-    const m = ctx.snap.session.minutes || {};
-    clear(minutesBar);
-    const approved = m.approved;
-    const current = approved && !m.changed_since;
-    const required = ctx.consented();
-    const signed = (m.signoffs || []).map((x) => x.name);
+  let lockedBefore = null;
+
+  /** Who I am to the approval: an attendee who can approve, has approved, can withdraw; the organizer can close.
+   *  wait: why nobody can approve yet (the meeting still runs, or its final notes are being written), or null. */
+  function myApproval() {
+    const m = (ctx.snap && ctx.snap.session.minutes) || {};
+    const wait = (ctx.snap && ctx.snap.session.approve_wait) || null;
     const me = ctx.myName();
-    const mine = signed.includes(me);
-    const canSign = ctx.canEdit() && (!required.length || required.includes(me));
-    const waiting = required.filter((n) => !signed.includes(n));
-    let sub;
-    if (!approved) sub = required.length ? `Draft · ${signed.length} of ${required.length} approved` : `Draft · ${ctx.snap.log.changes} edit${ctx.snap.log.changes === 1 ? "" : "s"} so far`;
-    else if (approved.mode === "everyone") sub = `By everyone · ${clock(approved.ms)}`;
-    else if (approved.mode === "forced") sub = `For everyone, by ${displayName(approved.by)} · ${clock(approved.ms)}${approved.missing && approved.missing.length ? ` · ${approved.missing.length} hadn't approved` : ""}`;
-    else sub = `By ${displayName(approved.by)} · ${clock(approved.ms)}`;
-    if (m.changed_since) sub += " · edited since";
-    const who = [signed.length ? `Approved: ${signed.map(displayName).join(", ")}` : null, waiting.length ? `Waiting for: ${waiting.map(displayName).join(", ")}` : null].filter(Boolean).join("\n");
-    minutesBar.classList.toggle("is-approved", !!approved);
-    append(minutesBar, [
-      h("div", { class: "mb-icon" }, icon(approved ? "badge-check" : "scroll-text", { size: 16 })),
-      h("div", { class: "grow" },
-        h("h2", { text: approved ? "Minutes approved" : "Meeting minutes" }),
-        h("div", { class: "mb-sub ellipsis", attrs: { title: who || null } }, sub)),
-      approved && m.changed_since ? h("span", { class: "chip chip--warning hide-phone", text: "Changed after approval" }) : null,
-      h("button", { class: "btn btn--sm hide-tablet", type: "button", on: { click: () => ctx.emit("export") } }, icon("download", { size: 14 }), "Export"),
-      ctx.isOrg && !current ? h("button", { class: "btn btn--sm", type: "button", on: { click: approveForEveryone } }, icon("users", { size: 14 }), "Approve for everyone") : null,
-      canSign && mine ? h("button", { class: "btn btn--sm", type: "button", on: { click: () => signOff(true) } }, icon("undo-2", { size: 14 }), "Withdraw my approval") : null,
-      (canSign || !ctx.canEdit()) && !mine && !current ? h("button", { class: "btn btn--primary btn--sm", type: "button", on: { click: () => signOff(false) } }, icon("badge-check", { size: 14 }), "Approve minutes") : null]);
+    const attendees = m.attendees || [];
+    const mine = !!me && (m.approvals || []).some((a) => a.name === me);
+    const isAttendee = !!me && (attendees.length ? attendees.includes(me) : ctx.consented().includes(me));
+    const end = ctx.snap && ctx.snap.session.window_end_ms;
+    const windowOpen = !(end && ctx.now() >= end) && !(m.closed && m.closed.how === "auto");
+    const couldApprove = !m.closed && !mine && (isAttendee || (!ctx.isOrg && !ctx.canApprove()));   // view only: asks for a name
+    return {
+      m, mine, wait,
+      canApprove: couldApprove && !wait,
+      canWithdraw: mine && windowOpen && ctx.canApprove(),
+      canClose: ctx.isOrg && !m.closed && !wait,
+      // not yet: the bar's label says when, and ⌘K has a hint instead of the commands
+      later: !!wait && !m.closed && (couldApprove || ctx.isOrg),
+    };
   }
 
-  async function signOff(withdraw) {
-    if (!ctx.canEdit()) { ctx.emit("need-name"); return; }
-    if (!withdraw) {
+  function renderMinutes() {
+    if (!ctx.snap) return;
+    const a = myApproval();
+    const m = a.m;
+    const st = approvalState(m, a.wait);
+    const note = clearedNote(m, ctx.myName());
+    clear(minutesBar);
+    minutesBar.dataset.state = st.state;
+    minutesBar.classList.toggle("is-approved", st.state === "everyone");
+    append(minutesBar, [
+      h("div", { class: "mb-icon" }, icon(st.icon, { size: 16 })),
+      h("div", { class: "mb-text" },
+        h("div", { class: "mb-head" }, h("h2", { text: st.title }),
+          m.changed_since ? h("span", { class: "chip chip--warning", text: "Changed after approval" }) : null,
+          st.locked ? h("span", { class: "chip mb-lock" }, icon("lock", { size: 11 }), "Locked") : null),
+        h("div", { class: "mb-sub", attrs: { title: approvalPeople(m) }, dataset: { testid: "approval-label" }, text: st.label }),
+        note ? h("div", { class: "mb-note", attrs: { role: "status" } }, icon("alert", { size: 13 }), h("span", { text: note })) : null),
+      h("span", { class: "mb-actions" },
+        h("button", { class: "btn btn--sm hide-tablet", type: "button", on: { click: () => ctx.emit("export") } }, icon("download", { size: 14 }), "Export"),
+        a.canClose ? h("button", { class: "btn btn--sm", type: "button", attrs: { "aria-label": "Force approve: close the approval now with whoever has approved" }, on: { click: closeApproval } }, icon("lock", { size: 14 }), "Force approve") : null,
+        a.canWithdraw ? h("button", { class: "btn btn--sm", type: "button", on: { click: withdraw } }, icon("undo-2", { size: 14 }), "Withdraw my approval") : null,
+        a.canApprove ? h("button", { class: "btn btn--primary btn--sm", type: "button", on: { click: approve } }, icon("badge-check", { size: 14 }), (m.cleared || []).some((x) => x.name === ctx.myName()) ? "Approve again" : "Approve minutes") : null),
+    ]);
+    if (lockedBefore !== null && lockedBefore !== st.locked) { renderSummary(); renderActions(); ctx.emit("lock"); }
+    lockedBefore = st.locked;
+  }
+
+  function setMinutes(minutes) {
+    if (!minutes) return;
+    ctx.snap.session.minutes = minutes;
+    renderMinutes();
+  }
+
+  function approvalError(err) {
+    if (err.state === "minutes_changed") {
+      toast("The minutes changed just now. Have a look, then approve again.", { kind: "warning", timeout: 6000 });
+      ctx.refresh && ctx.refresh().catch(() => {});
+    } else if (err.state === "locked") lockedNow(err);
+    else if (err.state === "meeting_live" || err.state === "notes_finishing") {   // the page was behind: show the hint
+      toast(err.message, { kind: "info" });
+      ctx.refresh && ctx.refresh().catch(() => {});
+    } else toast(err.message, { kind: "error" });
+  }
+
+  async function approve() {
+    if (!ctx.canApprove()) { ctx.emit("need-name"); return; }
+    const m = ctx.snap.session.minutes || {};
+    const ok = await confirmDialog({
+      title: "Approve the minutes?", iconName: "badge-check",
+      description: `You approve them as they are now, as ${displayName(ctx.myName())}. If someone edits them before everyone has approved, you'll be asked to approve again. When every attendee has approved, the minutes lock.`,
+      confirm: "Approve",
+    });
+    if (!ok) return;
+    try {
+      const r = await ctx.api.post("/approve", { content_version: m.content_version });
+      setMinutes(r.minutes);
+      const st = approvalState(r.minutes);
+      toast(st.state === "everyone" ? "Everyone approved: the minutes are approved and locked" : `You approved the minutes. ${st.label}.`, { kind: "success" });
+    } catch (err) { approvalError(err); }
+  }
+
+  async function withdraw() {
+    const m = ctx.snap.session.minutes || {};
+    if (m.closed) {
       const ok = await confirmDialog({
-        title: "Approve the minutes?", iconName: "badge-check",
-        description: `You approve them as they are now, as ${displayName(ctx.myName())}. They're approved once every attendee has approved. If someone edits them afterwards, you'll be asked to approve again.`,
-        confirm: "Approve",
+        title: "Withdraw your approval?", iconName: "undo-2", danger: true,
+        description: "The minutes are closed now. Withdrawing reopens them: they're no longer approved, they can be edited again, and everyone else's approval stays as it is.",
+        confirm: "Withdraw",
       });
       if (!ok) return;
     }
     try {
-      const r = await ctx.api.post("/approve", { withdraw });
-      ctx.snap.session.minutes = r.minutes;
-      renderMinutes();
-      const m = r.minutes;
-      toast(withdraw ? "Your approval was withdrawn" : m.approved && !m.changed_since ? "Everyone approved: the minutes are approved" : "Approved. Waiting for the others.", { kind: withdraw ? "info" : "success" });
-    } catch (err) {
-      toast(err.message, { kind: "error" });
-    }
+      const r = await ctx.api.post("/approve", { withdraw: true });
+      setMinutes(r.minutes);
+      toast(m.closed ? "Your approval was withdrawn. The minutes are open again." : "Your approval was withdrawn", { kind: "info" });
+    } catch (err) { approvalError(err); }
   }
 
-  async function approveForEveryone() {
+  /** Organizer: Force approve = close the approval now with whoever has approved (nobody else is recorded). */
+  async function closeApproval() {
     const m = ctx.snap.session.minutes || {};
-    const signed = (m.signoffs || []).map((x) => x.name);
-    const waiting = ctx.consented().filter((n) => !signed.includes(n));
-    const reason = h("textarea", { class: "input", attrs: { rows: "2", maxlength: "300", placeholder: "Reason (optional), e.g. Ana left early and agreed by email", "aria-label": "Reason" } });
+    const approved = (m.approvals || []).map((x) => x.name);
+    const attendees = m.attendees || [];
+    const missing = attendees.filter((n) => !approved.includes(n));
+    const names = (list) => list.map(displayName).join(", ");
+    const reason = h("textarea", { class: "textarea", attrs: { rows: "2", maxlength: "300", placeholder: "Reason (optional), e.g. Leo left early and agreed by email", "aria-label": "Reason (optional)" } });
     const ok = await new Promise((resolve) => dialog({
-      title: "Approve for everyone?", iconName: "users", size: "sm",
-      description: waiting.length
-        ? `${waiting.map(displayName).join(", ")} ${waiting.length === 1 ? "hasn't" : "haven't"} approved yet. The minutes will be approved anyway, and the history will show that you did it, who hadn't approved, and your reason.`
-        : "The minutes will be approved now. The history will show that you approved them for everyone.",
+      title: "Force approve the minutes?", iconName: "lock", size: "sm",
+      description: approved.length
+        ? `This closes the approval now and locks the minutes as approved by ${approved.length} of ${attendees.length || approved.length} (${names(approved)}).${missing.length ? ` ${names(missing)} ${missing.length === 1 ? "is" : "are"} recorded as not approved.` : ""} Nobody is recorded as approving who didn't.`
+        : "Nobody has approved yet. This locks the minutes as Not approved, and nothing is sent to the knowledge base.",
       body: reason, onClose: (v) => resolve(v === true),
-      actions: [{ label: "Cancel", value: false }, { label: "Approve for everyone", primary: true, value: true }],
+      actions: [{ label: "Cancel", value: false, autofocus: true }, { label: "Close approval now", primary: true, icon: "lock", value: true }],
     }));
     if (!ok) return;
     try {
-      const r = await ctx.api.post("/approve", { force: true, reason: reason.value, base_version: m.version });
-      ctx.snap.session.minutes = r.minutes;
-      renderMinutes();
-      toast("Minutes approved for everyone", { kind: "success", action: { label: "Undo", run: () => undo({ id: "minutes", kind: "minutes" }, r.change) } });
-    } catch (err) {
-      toast(err.status === 409 ? "Someone approved or changed the minutes just now. Try again." : err.message, { kind: "error" });
-    }
+      const r = await ctx.api.post("/approve", { close: true, reason: reason.value, content_version: m.content_version });
+      setMinutes(r.minutes);
+      toast(`Approval closed. ${approvalState(r.minutes).label}`, { kind: approved.length ? "success" : "info" });
+    } catch (err) { approvalError(err); }
+  }
+
+  /** The palette's approval commands, the same ones the minutes bar offers. */
+  function approvalCommands() {
+    const a = myApproval();
+    return [
+      a.canApprove ? { group: "Minutes", label: "Approve minutes", icon: "badge-check", keywords: "sign off approve", run: approve } : null,
+      a.canWithdraw ? { group: "Minutes", label: "Withdraw my approval", icon: "undo-2", keywords: "unapprove", run: withdraw } : null,
+      a.canClose ? { group: "Minutes", label: "Force approve: close the approval now", icon: "lock", keywords: "force approve close lock", run: closeApproval } : null,
+      a.later ? { group: "Minutes", label: `Approve minutes: ${APPROVE_HINT[a.wait].replace(/^./, (c) => c.toLowerCase())}`, icon: "hourglass", keywords: "approve sign off force close", run: () => toast(`${APPROVE_HINT[a.wait]}.`, { kind: "info" }) } : null,
+    ].filter(Boolean);
   }
 
   function approveMinutes() {
-    const m = (ctx.snap && ctx.snap.session.minutes) || {};
-    const mine = (m.signoffs || []).some((x) => x.name === ctx.myName());
-    if (ctx.isOrg && !ctx.consented().includes(ctx.myName())) return approveForEveryone();
-    return signOff(mine);
+    const a = myApproval();
+    if (a.canApprove) return approve();
+    if (a.canWithdraw) return withdraw();
+    if (a.canClose) return closeApproval();
+    if (a.later) { toast(`${APPROVE_HINT[a.wait]}.`, { kind: "info" }); return null; }
+    toast(`${approvalState(a.m).label}.`, { kind: "info" });
+    return null;
   }
 
 
@@ -594,6 +705,6 @@ export function itemsView(ctx) {
   return {
     summary: { id: "summary", label: "Summary", iconName: "sparkles", panel: summaryPanel, render: renderSummary },
     actions: { id: "actions", label: "Action items", iconName: "list-checks", panel: actionsPanel, render: renderActions },
-    minutesBar, renderMinutes, render, move, editSelected, addNew, approveMinutes, history, stopEdit, gotoItem,
+    minutesBar, renderMinutes, render, move, editSelected, addNew, approveMinutes, approvalCommands, history, stopEdit, gotoItem,
   };
 }

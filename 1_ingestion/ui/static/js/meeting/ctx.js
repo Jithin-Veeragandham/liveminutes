@@ -31,7 +31,11 @@ export function createCtx(cfg) {
   ctx.emit = (part, data) => (ctx.listeners.get(part) || []).forEach((fn) => fn(data));
 
   ctx.me = () => (ctx.snap && ctx.snap.me) || { role: cfg.role, name: null, can_edit: false };
-  ctx.canEdit = () => !!ctx.me().can_edit && ctx.snap && ctx.snap.session.status !== "declined";
+  // canApprove: may approve or withdraw (has a name, the meeting wasn't wiped). canEdit: may change the minutes too,
+  // which stops when they lock (the approval closed: everyone approved, the edit window ended, or Force approve).
+  ctx.canApprove = () => !!ctx.me().can_edit && !!ctx.snap && ctx.snap.session.status !== "declined";
+  ctx.locked = () => !!(ctx.snap && ctx.snap.session.minutes && ctx.snap.session.minutes.locked);
+  ctx.canEdit = () => ctx.canApprove() && !ctx.locked();
   ctx.myName = () => ctx.me().name;
   ctx.people = () => (ctx.snap ? ctx.snap.people : []);
   ctx.consented = () => ctx.people().filter((p) => p.decision === "yes").map((p) => p.name);

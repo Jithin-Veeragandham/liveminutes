@@ -82,11 +82,11 @@ A request counts as "through a tunnel" when it carries proxy headers (`Cf-Connec
 
 | Area | What it does |
 |---|---|
-| **Header** | Meeting title (click to rename; logged), platform, Demo badge, a pulsing **Live** indicator or the recording state (Paused · waiting for Leo, Ended, Stopped), elapsed time. Participant avatars with a consent ring and "viewing now" dot (hover for details), **Share** (link, code, QR), ⌘K, theme, and who you are. |
+| **Header** | Meeting title (click to rename; logged), platform, Demo badge, a pulsing **Live** indicator or the recording state (Paused · waiting for Leo, Ended, Stopped), elapsed time. Participant avatars with a consent ring and "viewing now" dot (hover for details), **Stop LiveMinutes** (organizer, section 3.4), **Share** (link, code, QR), ⌘K, theme, and who you are. |
 | **Transcript** | Speaker names in a consistent color per person, timestamps, and new lines that slide in. Auto-scroll pauses when you scroll up, and a **Jump to live** pill counts new lines. Search with highlights (`/`), filter by speaker, styled "Multiple speakers" lines (Teams), and click to select a line. A small ✦ count marks lines cited by the summary. |
-| **Summary** | Bullets and decisions. Source chips (`00:42`) scroll to and flash the transcript lines they came from. Edit inline, approve, view history, delete. Under the heading, the **live notes status**: when the LLM last updated the notes and a countdown to the next update (section 3.1). |
+| **Summary** | Bullets and decisions. Source chips (`00:42`) scroll to and flash the transcript line they came from (section 3.2). Edit inline, approve, view history, delete. Under the heading, the **live notes status**: when the LLM last updated the notes and a countdown to the next update (section 3.1). |
 | **Action items** | Cards with the task, owner (avatar), due date (overdue in red; a due date said without a day, like "next meeting", shows as said), status (Pending, Approved, Done; tick to finish) and source chips. Filters: All, Mine, Pending. **Add** a missing one. |
-| **Minutes bar** | Every attendee approves with **Approve minutes** ("2 of 4 approved"; hover for who's missing). An edit afterwards means approving again. When the last one approves, the minutes are approved. The organizer can **Approve for everyone** (with a reason), which the history, export and print keep. **Withdraw my approval** takes yours back. If anything changes after approval it shows "edited since". **Export** downloads Markdown. **Print or save as PDF** lays out real minutes (title, date, attendees, summary, decisions, action items with owners, edit-history note). |
+| **Minutes bar** | Every attendee approves with **Approve minutes** ("Approved by 2 of 4 · waiting for Priya, Daniel"; hover for full names). When the approval closes it turns green (**Approved by everyone**) or says how it closed, and the minutes lock. The organizer's **Force approve** closes it early. **Withdraw my approval** takes yours back. A person's edit before the lock shows **Changed after approval** and asks those who had approved to approve again. Details in section 3.3. **Export** downloads Markdown. **Print or save as PDF** lays out real minutes (title, date, attendees, summary, decisions, action items with owners, edit-history note). |
 | **Ask** | A chat-style box for questions about past meetings. Answers say which meetings they came from. It's labelled **Preview · sample data** until Ashmit's knowledge base replaces `ask_source()`. |
 | **People** | Everyone, with consent state (said yes, via someone else, waiting, said no), "viewing now" and "editing". Participants can switch their name here. |
 
@@ -125,13 +125,92 @@ The summary and action items of a real meeting come from Jithin's live notes: `1
 - **Summary:** the LLM writes prose; each sentence becomes one point. A sentence that says decided, agreed, chose, settled or approved is a **decision**.
 - **Action items:** task → text, owner → one of the people who said yes ("Jithin Veeragandham" is "Veeragandham, Jithin"; a first name counts if only one person has it, else unassigned, and the text ends with "(owner said: …)"). "by Friday", "tomorrow", "tonight", "November 21" become dates counted from the meeting's day; "next meeting" stays as said.
 - **Stable ids:** each new point or item is matched to the last update's (best first, by text similarity). A match keeps its id (`llm-s3`, `llm-a2`) and its version goes up if the wording changed; anything else gets a new id. So an item someone edited, approved or deleted stays frozen by the edit log (section 4) whatever the LLM writes next, and approved minutes stay as approved.
-- **Source lines:** the LLM gives none. A new action item points to the 1–2 lines of the update it first appeared in that share the most words with it; a summary point to the 1–3 best-matching lines of the meeting so far. They follow the transcript when lines merge.
+- **Source lines:** the LLM gives none, so the page finds the line each item came from (section 3.2). They follow the transcript when lines merge.
 
 **Failures:** a slow or failing call never blocks the page. Gemini rate limits and server errors are retried inside the call (`llm/providers.py`); after that the call counts as failed, the last notes stay, and the next update resends the same lines. A missing or rejected key turns the notes off (the page falls back to sample data and says why); the rest of the bridge keeps running.
 
+### 3.2 Source chips
+
+Each summary point and action item has a chip like `03:13`. Clicking it scrolls the transcript to the line the item came from and highlights it. The LLM doesn't say which line that is, so [`ui/live_notes.py`](../1_ingestion/ui/live_notes.py) (`best_lines`) finds it:
+
+- **Words:** each line scores the words it shares with the item. Words are lightly stemmed ("testers" = "tester"), and a word said in few lines of the meeting counts more than one said all the time (idf).
+- **Action items:** lines from the update the item first appeared in count 3 times (that's when it was said). Lines said by the owner, or naming them, count 1.6 times.
+- **One chip:** the best line only (more only on an exact tie).
+- **No chip rather than a wrong one:** an action item needs 2 shared words covering 20% of its weight, a summary point 2 words and 15%. Below that the item shows no chip.
+- **Kept or matched again:** an item keeps its line, unless the LLM rewords it, its owner changes, or it has no line yet; then it's matched again. Notes saved by an older matcher are matched again once (from the version before the summary threshold change, only their summary points).
+- **Never a dead chip:** an id that isn't a transcript line any more is dropped, not shown.
+
+**How well it works.** Measured on the synthetic meetings' gold evidence lines (`5_data/synthetic`, each action item and fact fed in as the LLM's notes, one update per 30 s), on the held-out test split. "Before" is the old word-overlap matcher, which showed up to 2 or 3 chips per item:
+
+| | Items | No chip, before → now | Every chip right, before → now | A wrong chip, before → now |
+|---|---|---|---|---|
+| Action items | 116 | 6% → 4% | 54% → 89% | 40% → 7% |
+| Summary points | 382 | 3% → 3% | 31% → 82% | 66% → 16% |
+
+`tests/test_source_chips.py` checks this, plus a transcript where every item's line is known and the Demo meeting's chips.
+
+**How the thresholds are chosen.** [`tools/tune_source_chips.py`](../1_ingestion/tools/tune_source_chips.py) replays the synthetic meetings through the page's own code (`live_notes.rebuild`) and scores each threshold pair on a grid: 1 to 4 shared words, 5% to 40% of the item's word weight.
+- **Objective:** (every chip right) − 2 × (a wrong chip), so a wrong chip counts twice as bad as no chip.
+- **Constraint:** only settings that give at least 90% of the items a chip.
+- **Split:** chosen on dev. The test split is looked at once, after choosing (`--check test`).
+
+- **Summary points: 2 words, 15%**, the script's dev pick (dev: 6.8% no chip, 81.2% right, 12.0% wrong).
+  - The first version used 3 words. That left too many points without a chip: 15.6% on dev and 10.2% on test (76.7% right, 13.1% wrong on test).
+  - Lowering it to 2 words gives more points a chip and more right chips. The cost is a few more wrong chips on test (13.1% → 15.7%).
+- **Action items: 2 words, 20%**, kept from the first search. That search:
+  - ran on the train and dev splits together, with no 90% rule;
+  - used an earlier replay that is not in the repo;
+  - also set the 3× and 1.6× weights and one chip per item.
+
+  This script does not reproduce that choice:
+
+  | Run | Pick | No chip | Right | Wrong |
+  |---|---|---|---|---|
+  | Today's setting, train + dev | 2 words, 20% | 2.1% | 86.8% | 11.1% |
+  | Script, train + dev, no 90% rule | 2 words, 30% | 8.5% | 84.9% | 6.6% |
+  | Script, dev alone | 1 word, 30% | 9.9% | 86.8% | 3.3% |
+
+  Neither script pick was applied. Action items are left as they are, and they already give 96% of items a chip on test.
+
+### 3.3 Approving the minutes
+
+"Everyone" means the attendees: the people who said yes to the recording (the organizer only if they are one). Each approves for themselves, **once the meeting has ended** (or LiveMinutes was stopped) and its last notes update is done. Approving freezes the minutes, so it waits until everything said is in them.
+
+| The minutes bar says | When |
+|---|---|
+| Draft · you can approve once the meeting ends | The meeting is running: no Approve or Force approve button yet |
+| Draft · you can approve once the final notes are written | It just ended; the last notes update is still running (a few seconds) |
+| Draft · not approved yet | Nobody has said yes |
+| Approved by 2 of 4 · waiting for Priya, Daniel | Open: some have approved |
+| **Approved by everyone** (green, Locked) | The last attendee approved |
+| Approved by 3 of 4 · closed automatically (Locked) | The 7-day edit window ended with 3 approvals |
+| Closed by organizer · approved by 1 of 4 (Locked) | The organizer pressed **Force approve** |
+| Not approved (Locked) | The window ended, or the organizer closed it, before anyone approved |
+
+- **Approve minutes** asks you to confirm, then counts you. Approving twice does nothing; two people approving at once both count.
+- **Withdraw my approval** takes only yours back. After a close by everyone or by the organizer it reopens the minutes (with a confirm); after an automatic close it is final.
+- **Force approve** (organizer only) opens "Force approve the minutes?", with who approved, who didn't and an optional reason. **Close approval now** closes it with whoever approved so far. Nobody is recorded as approving who didn't.
+- **Locked:** once closed, every edit is refused, and the page shows the minutes read-only. The banner says "This meeting has ended. The minutes are locked: …".
+- **Changed after approval:** only a person's edit before the lock sets it. It clears the approvals given before it, with a note ("Leo edited the minutes, so the approvals of Maya, Daniel were cleared. They need to approve again."). Later LLM updates never change approved minutes, so they never set it.
+- **The same words everywhere:** the ⌘K palette (Approve, Withdraw, Force approve; while the meeting runs, a hint instead), the Markdown export, the print view and the home list's chip all say the same as the bar.
+
+When the knowledge-base hooks fire: [INTEGRATION.md section 4](INTEGRATION.md#4-approved-records-only-for-the-knowledge-base).
+
+![The minutes bar: open, approved by everyone, closed by the organizer](ui/approval.png)
+
+### 3.4 Stop LiveMinutes
+
+The organizer's red **Stop LiveMinutes** button in the header (also in ⌘K) asks to confirm, then:
+- the bot leaves the call (Attendee's "leave"; a Demo meeting's script stops);
+- the session ends the same way as when the meeting ends: the edit window starts, and one last notes update runs with the lines said before Stop;
+- after that, no transcript lines and no notes updates: audio still queued is dropped;
+- the minutes can be approved now (not before), and edited until they lock.
+
+API: `POST /live/<meeting>/api/stop` (organizer only; 410 if LiveMinutes isn't running there any more). It answers `{"stopped", "ended", "bot_left", "attendee_status"}`. `/api/end` is the same.
+
 ## 4. Editing and the edit log
 
-- **Inline edits:** summary text, and action item text, owner, due date and status. You can also approve, add an action item, delete (with Undo in the toast) and rename the meeting.
+- **Inline edits:** summary text, and action item text, owner, due date and status. You can also approve, add an action item, delete (with Undo in the toast) and rename the meeting. Once the minutes lock (section 3.3), nothing can be edited.
 - **Append-only log:** every change is a new line in `sessions/<meeting>/edits.jsonl`: who, when, item, field, before, after, version. Nothing is overwritten or removed. Undo writes new lines that put the old values back.
 - **Conflicts:** every item has a version. If two people edit the same item, the second save is refused, and a dialog shows **their version** next to **yours**: *Keep theirs*, *Edit again* or *Save mine*. While you edit, you see "Maya is editing this too" if someone else opens the same item. Everyone else sees "Maya is editing…" on it.
 - **History drawer** (per item): every change with a word-level before/after diff, who and when, and **Undo this change** for the latest one.
@@ -175,7 +254,7 @@ Delete demo meetings any time: `rm -rf 1_ingestion/sessions/demo_*`.
 | `e` | Edit the selected summary or action item |
 | `⌘`/`Ctrl` + `↵` | Save an edit |
 | `Esc` | Cancel the edit, close dialogs, clear the selection |
-| `⌘`/`Ctrl` + `K` | Command palette: go to a panel, theme, export, print, copy link or code, approve, add an action item |
+| `⌘`/`Ctrl` + `K` | Command palette: go to a panel, theme, export, print, copy link or code, approve, withdraw, force approve, stop LiveMinutes, add an action item |
 | `?` | Show shortcuts |
 
 Everything is reachable by keyboard: visible focus rings, focus kept inside dialogs and given back, arrow keys in menus and tabs.
@@ -221,13 +300,19 @@ From the repo root (packages: `requirements.txt` section 4):
 ```bash
 .venv/bin/python -m pytest 1_ingestion/tests                   # unit + API + contract tests, live notes (scripted LLM)
 .venv/bin/python -m playwright install chromium                # once, for the browser tests
-.venv/bin/python -m pytest 1_ingestion/tests -m e2e            # browser tests: Demo, two participants, conflict, undo, approve, export, print, axe
+.venv/bin/python -m pytest 1_ingestion/tests -m e2e            # browser tests: Demo, participants, conflict, undo, approval, stop, chips, export, print, axe
 .venv/bin/python 1_ingestion/tests/e2e/screenshots.py OUT_DIR  # every screen, light + dark, 1440/1024/768/390 px
 ```
 
 **Contract test** (`tests/test_contract.py`): checks whatever is in `ui/adapters.py` against [UI_CONTRACT.md](UI_CONTRACT.md), including a meeting with the LLM's live notes. Run it after plugging in real code (see [INTEGRATION.md](INTEGRATION.md)).
 
 **Live notes tests:** `tests/test_llm_ui.py` (items, stable ids, edits and approvals that later LLM runs can't change, status, failures, Demo untouched), `tests/test_notes_split.py` (a task said across two updates), `tests/e2e/test_llm_e2e.py` (the page with a scripted LLM, both themes, phone, axe). With a real Gemini key: `.venv/bin/python 1_ingestion/tests/llm_live_check.py` runs the demo transcript through Gemini and checks the same things for real, with each update's latency.
+
+**Approval, Stop and chips:**
+- `tests/test_approval.py`: every approval rule (one by one, all approve, the hold until the meeting ends, auto close after 7 days with a simulated clock, nobody approved, Force approve, withdraw, double click, two at once, meeting wiped, the hook firing once with the right list, locked minutes refusing edits, LLM updates after approval changing nothing).
+- `tests/test_stop.py`: the bot leaves, organizer only, no transcript line or notes update after Stop, editing and approving still work, Demo.
+- `tests/test_source_chips.py`: chips on a transcript where each item's line is known, rewording, the Demo meeting, and the gold evidence lines (section 3.2).
+- `tests/e2e/test_approval_e2e.py`: three participant browsers and the organizer in Demo mode, approving one by one with live counts, everyone → green, Force approve, Stop, chips jumping to their lines; light and dark, desktop and phone, axe.
 
 **Unit and API tests** (`tests/test_ui.py`) cover:
 - access codes (right, wrong, rate limit, expiry, consent withdrawn, new code);

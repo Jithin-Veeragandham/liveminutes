@@ -192,6 +192,8 @@ class LiveNotes:
         """Send the new lines if an update is due. final=True (the meeting ended): send what's left now."""
         if not self.enabled or s.declined or s.t0_ms is None or getattr(s, "demo", False):   # Demo: scripted notes
             return
+        if getattr(s, "finished", False) and not final:   # the meeting ended (or was stopped): finish() did the last
+            return
         st = self.state(s)
         now = now_ms()
         if st.next_due_ms is None:       # first update one interval after the first audio

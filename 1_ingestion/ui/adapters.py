@@ -118,14 +118,17 @@ def ask_info():
 
 
 def minutes_approved(meeting_id, record):
-    """A meeting's minutes were approved (or approved again after changes): index `record`, replacing any
-    earlier version of this meeting. `record` is described in docs/INTEGRATION.md ("Approved records only").
+    """A meeting's minutes were approved: the approval closed with at least one attendee's approval (everyone
+    approved, the 7-day edit window ended, or the organizer closed it). Called once per close. Index `record`,
+    replacing any earlier version of this meeting. record["approved_by"] is the list of the people who approved,
+    record["closed"] how it closed ("everyone" | "auto" | "organizer"); see docs/INTEGRATION.md section 4.
     Skip it if record["demo"] or record["sample"] is true. Today: nothing (no knowledge base yet)."""
     return None
 
 
 def minutes_unapproved(meeting_id):
-    """The approval was undone, or the meeting was deleted (someone said no): remove it from the index."""
+    """The minutes aren't approved any more: someone withdrew their approval after the close (it reopens), or the
+    meeting was deleted (someone said no). Remove it from the index."""
     return None
 
 
