@@ -84,7 +84,11 @@ UI_SECRET = os.environ.get("UI_SECRET", "")  # signs viewer cookies; "" = a rand
 # Uses 2_summarization/llm/summarizer.py. Provider, model and key come from the repo's .env
 # (LIVEMINUTES_LLM_PROVIDER, LIVEMINUTES_LLM_MODEL, GEMINI_API_KEY or ANTHROPIC_API_KEY; see .env.example).
 NOTES_ENABLED = os.environ.get("LIVE_NOTES", "1") != "0"   # LIVE_NOTES=0 in .env turns them off
-NOTES_INTERVAL_S = 30      # one update per 30 s of meeting: the new lines + the notes so far
+NOTES_INTERVAL_S = 30      # one update per 30 s of meeting: the new lines + the notes so far (the default)
+# The choices in Send bot, per meeting. 120 s is what the test evals measured (RELEASE_PLAN.md) and uses a quarter
+# of the calls; 30 s updates the page sooner.
+NOTES_INTERVALS = (30, 120)
+NOTES_INTERVAL_RECOMMENDED = 120
 NOTES_SETTLE_MS = 5000     # lines from the last 5 s wait for the next update (they can still arrive out of order)
 # Our own caps, shown as the rate-limit bars on the live page. At one call per 30 s a meeting uses ~2/min
 # and ~120/hour. Set these to your key's real free-tier limits (Google AI Studio > Usage) if they are lower.

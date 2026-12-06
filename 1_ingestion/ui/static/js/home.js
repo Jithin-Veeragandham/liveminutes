@@ -151,12 +151,21 @@ function sendBot() {
   const keyLabels = { free: "Free (about 500 updates a day)", paid: "Paid (billed, no daily cap)" };
   const keySel = h("select", { class: "input", attrs: { "aria-label": "Gemini key" } });
   const keyField = h("div", { class: "field", hidden: true }, h("label", { text: "Gemini key for the live notes" }), keySel);
+  // How often the live notes update: 30 s by default; 120 s is what the evals measured and uses a quarter of the calls.
+  const everySel = h("select", { class: "input", attrs: { "aria-label": "Notes update every" } });
+  const everyField = h("div", { class: "field", hidden: true }, h("label", { text: "Live notes update every" }), everySel);
   fetch("/live/api/ui-config", { cache: "no-store" }).then((r) => r.json()).then((c) => {
     const keys = c.gemini_keys || [];
     for (const k of keys) keySel.appendChild(h("option", { value: k, text: keyLabels[k] || k }));
     keySel.value = c.gemini_key_default || keys[0] || "";
     keyField.hidden = keys.length === 0 || c.notes_engine === "baseline";
-  }).catch(() => { /* no choice shown: the server's default key is used */ });
+    for (const s of c.notes_intervals || []) {
+      const tags = [s === c.notes_interval_default ? "default" : null, s === c.notes_interval_recommended ? "recommended: fewer calls, as tested" : null].filter(Boolean);
+      everySel.appendChild(h("option", { value: String(s), text: `${s} seconds${tags.length ? ` (${tags.join(", ")})` : ""}` }));
+    }
+    everySel.value = String(c.notes_interval_default || "");
+    everyField.hidden = !(c.notes_intervals || []).length;
+  }).catch(() => { /* no choice shown: the server's defaults are used */ });
   const msg = h("p", { class: "form-msg", attrs: { role: "status", "aria-live": "polite" }, text: "The bot joins, pauses itself and asks everyone for consent in the chat." });
   const logs = h("div", { class: "log-box", hidden: true, attrs: { "aria-label": "Bot logs" } });
   const open = h("a", { class: "btn btn--primary", hidden: true }, icon("arrow-up-right", { size: 15 }), "Open meeting");
@@ -165,7 +174,7 @@ function sendBot() {
     msg.classList.remove("is-error");
     msg.textContent = "Sending the bot…";
     try {
-      const r = await fetch("/live/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: link.value, name: name.value, gemini_key: keySel.value || undefined }) });
+      const r = await fetch("/live/api/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: link.value, name: name.value, gemini_key: keySel.value || undefined, notes_interval_s: Number(everySel.value) || undefined }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Couldn't send the bot.");
       msg.textContent = `Sent “${d.name}”. Admit it from the lobby; everyone then replies yes in the chat.`;
@@ -192,6 +201,7 @@ function sendBot() {
     h("div", { class: "field" }, h("label", { text: "Meeting link" }), link),
     h("div", { class: "field" }, h("label", { text: "Bot name" }), name),
     keyField,
+    everyField,
     msg, logs,
     h("button", { type: "submit", hidden: true }));
   dialog({ title: "Send the bot to a meeting", iconName: "bot", description: "Google Meet or Microsoft Teams.", body, size: "wide",

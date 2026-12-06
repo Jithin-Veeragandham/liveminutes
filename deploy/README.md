@@ -82,8 +82,11 @@ deploy/
  bridge ──▶ Groq (speech to text), Gemini (live notes; free or paid key per meeting)
 ```
 
+- **Bot warm-up:** after each deploy or boot (main VM, `vm/up.sh`) and when a bot server starts (`vm/launcher.sh`),
+  Chrome and the bots' code are loaded once, so the first meeting doesn't wait on the disk (Chrome: ~28 s cold, ~2 s warm).
 - **Main VM** (`e2-standard-2`: 2 vCPUs, 8 GB; e2-medium was too slow for Teams in Chrome), Debian 12, in `us-central1-a`.
-- **Nightly sleep** ([`terraform/schedule.tf`](terraform/schedule.tf)): the VM stops at midnight and starts at 10 am
+- **Nightly sleep** ([`terraform/schedule.tf`](terraform/schedule.tf)), **off for now** (`schedule_enabled = false` in
+  `terraform.tfvars`; remove that line and `terraform apply` to turn it on): the VM stops at midnight and starts at 10 am
   US Eastern (`sleep_cron`, `wake_cron`, `schedule_enabled` in `variables.tf`). On the way down,
   [`vm/shutdown.sh`](vm/shutdown.sh) removes the bot servers and turns the "is down" alert off (startup turns it back
   on). Wake it outside those hours: `deploy/scripts/wake.sh` (waits until the site answers), or Actions → Ops → wake.
@@ -159,6 +162,8 @@ workflow**). Both run the same scripts.
 **Meeting page features in the cloud:**
 - **Send bot:** the dialog has a **Gemini key** choice: **Paid** (the default here) or **Free** (~500 updates a
   day). That meeting's notes use the key picked.
+  It also has **Live notes update every**: **30 seconds** (the default) or **120 seconds** (recommended: what the
+  test evals measured, and a quarter of the Gemini calls).
 - **End:** on a running meeting's header, the organizer's **End** button makes the bot leave. The meeting then
   ends as usual: last notes update, everything kept.
 

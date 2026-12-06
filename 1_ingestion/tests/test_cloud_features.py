@@ -112,6 +112,42 @@ def test_a_key_that_is_not_set_up_falls_back_to_the_default(monkeypatch):
     s.piece_log.close()
 
 
+# ================= how often the notes update (Send bot: 30 s default, 120 s recommended) =================
+
+def test_each_meeting_updates_at_the_interval_picked_when_the_bot_was_sent():
+    ln = notes.LiveNotes(provider=FakeLLM(), engine="llm")
+    b = Bridge()
+    slow, plain, odd = b.session("bot_slow"), b.session("bot_default"), b.session("bot_odd")
+    (slow.dir / "meta.json").write_text(json.dumps({"notes_interval_s": 120}))
+    (odd.dir / "meta.json").write_text(json.dumps({"notes_interval_s": 45}))      # not a choice: the default
+    assert [ln.state(x).interval_s for x in (slow, plain, odd)] == [120, 30, 30]
+    for x in (slow, plain, odd):
+        x.events.close()
+        x.piece_log.close()
+
+
+async def test_first_update_is_one_picked_interval_after_the_first_audio():
+    ln = notes.LiveNotes(provider=FakeLLM(), engine="llm")
+    b = Bridge()
+    s = b.session("bot_slow2")
+    (s.dir / "meta.json").write_text(json.dumps({"notes_interval_s": 120}))
+    s.t0_ms = notes.now_ms()
+    await ln.maybe_update(s)
+    assert s.notes.next_due_ms == s.t0_ms + 120_000
+    s.events.close()
+    s.piece_log.close()
+
+
+async def test_send_offers_the_intervals_and_refuses_others(app, monkeypatch):
+    _, client = app
+    c = await (await client.get("/live/api/ui-config")).json()
+    assert c["notes_intervals"] == [30, 120] and c["notes_interval_default"] == 30
+    assert c["notes_interval_recommended"] == 120
+    monkeypatch.setattr(settings, "ATTENDEE_API_KEY", "test-key")
+    r = await client.post("/live/api/send", json={"link": "https://meet.google.com/abc-defg-hij", "notes_interval_s": 45})
+    assert r.status == 400 and "30 or 120" in (await r.json())["error"]
+
+
 # ================= account (who is signed in) =================
 
 async def test_account_is_shown_only_with_the_proxy_secret(app, monkeypatch):

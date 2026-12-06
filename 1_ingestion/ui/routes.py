@@ -735,7 +735,10 @@ def setup(app, bridge):
         return web.json_response({"public_base_url": base, "fallback": settings.LIVE_VIEW_URL,
                                   "view_access_days": settings.VIEW_ACCESS_DAYS,
                                   "notes_engine": job.engine, "gemini_keys": job.gemini_keys(),
-                                  "gemini_key_default": job.default_key(), "account": account(request)})
+                                  "gemini_key_default": job.default_key(), "account": account(request),
+                                  "notes_intervals": list(settings.NOTES_INTERVALS),
+                                  "notes_interval_default": settings.NOTES_INTERVAL_S,
+                                  "notes_interval_recommended": settings.NOTES_INTERVAL_RECOMMENDED})
 
     async def public_url(request):
         """Set or clear the participants' address. {"url": "", "only_if": <address>} clears it only if it is

@@ -7,7 +7,8 @@
   /live/<bot_id>/logs      JSON the Send bot tab polls: Attendee's record of the bot + bridge activity + Groq uploads
   /live/api/sessions       JSON list of session folders, newest first
   /live/api/send           POST {"link", "name", "gemini_key"}: create an Attendee bot for that meeting (like
-                           send_bot.sh); gemini_key "free" / "paid" picks the key its live notes use
+                           send_bot.sh); gemini_key "free" / "paid" picks the key its live notes use;
+                           notes_interval_s (30 or 120) how often they update
 """
 
 import json
@@ -289,6 +290,10 @@ def add_routes(app, bridge):
         gemini_key = body.get("gemini_key") or bridge.notes.default_key()
         if keys and gemini_key not in keys:
             return web.json_response({"error": f"No {gemini_key} Gemini key is set up on this server."}, status=400)
+        interval = body.get("notes_interval_s") or settings.NOTES_INTERVAL_S
+        if interval not in settings.NOTES_INTERVALS:
+            return web.json_response({"error": "The notes update every " + " or ".join(map(str, settings.NOTES_INTERVALS))
+                                               + " seconds."}, status=400)
         status, out = await bridge.attendee_request("POST", "bots", bot_payload(link, name, settings.BRIDGE_HOST))
         if status != 201 or not isinstance(out, dict) or not out.get("id"):
             why = "is not reachable" if status == 0 else f"answered HTTP {status}"
@@ -303,9 +308,9 @@ def add_routes(app, bridge):
                 meta = json.loads(meta_path.read_text())
             except (OSError, ValueError):
                 meta = {}
-            meta_path.write_text(json.dumps({**meta, "gemini_key": gemini_key}))
+            meta_path.write_text(json.dumps({**meta, "gemini_key": gemini_key, "notes_interval_s": interval}))
         return web.json_response({"bot_id": out["id"], "state": out.get("state"), "name": name, "link": link,
-                                  "gemini_key": gemini_key})
+                                  "gemini_key": gemini_key, "notes_interval_s": interval})
 
     async def data(request):
         """With ?v=<version from the last answer>, this is a long poll: it answers as soon as
