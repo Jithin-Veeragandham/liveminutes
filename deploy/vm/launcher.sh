@@ -73,6 +73,14 @@ docker run -d --name launcher --restart unless-stopped --network host --user roo
   "$IMG" celery -A attendee worker -Q bot_launcher_vm --concurrency 1 -n "launcher@$NAME" -l INFO >/dev/null
 log "launcher running: up to $CAP bots, main VM $CONTROL"
 
+# ---- warm-up: Chrome starts in ~28 s from a cold disk cache, ~2 s warm. Load it (and the bots' code) once now,
+# before the first meeting lands here. In the background. ----
+( docker run --rm --entrypoint "" "$IMG" sh -c \
+    '/usr/bin/google-chrome --headless=new --no-sandbox --disable-gpu --dump-dom about:blank >/dev/null 2>&1;
+     python -c "import django, selenium, numpy, redis, websockets" >/dev/null 2>&1; true'
+  find "$CODE" -type f \( -name "*.py" -o -name "*.js" \) -exec cat {} + >/dev/null 2>&1
+  log "warm-up done" ) >/dev/null 2>&1 &
+
 # ---- 4. heartbeat ----
 cat > "$HOME/heartbeat.sh" <<EOF
 #!/bin/bash

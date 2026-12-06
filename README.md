@@ -181,7 +181,7 @@ dc() { (cd attendee && docker compose -f dev.docker-compose.yaml -f ../compose.l
 # once per machine (the first build takes 10-20 min)
 git clone -c core.autocrlf=false https://github.com/attendee-labs/attendee.git attendee
 git -C attendee checkout eaacec16f2939b595f196b3957a717bbb0ed23e9
-git -C attendee apply ../patches/teams-speaker-clock.patch
+for p in ../patches/*.patch; do git -C attendee apply "$p"; done   # our fixes (docs/INGESTION.md)
 [ -f ../.env ] || cp ../.env.example ../.env    # must exist before any dc command (compose.local.yaml reads it)
 grep -v '^ATTENDEE_API_KEY=' ../.env > ../.env.tmp && mv ../.env.tmp ../.env
 dc build

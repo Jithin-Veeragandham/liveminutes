@@ -49,7 +49,7 @@ Everything else:
 | `tests/consent_sim.py` | Offline: mock Attendee API + fake webhooks/audio. Scenarios `yes_late`, `no`, `timeout`, `teams` |
 | `tests/replay_to_bridge.py` | Offline: replays a WAV as two fake Meet participants |
 | `tools/receiver/` | Raw per-speaker WAV recorder + offline faster-whisper. **No consent step.** |
-| `patches/teams-speaker-clock.patch` | Our one change to Attendee, applied at setup: fixes Teams speaker detection (see setup step 1) |
+| `patches/*.patch` | Our changes to Attendee, applied at setup: Teams speaker detection, and the chat opening right after joining (see setup step 1) |
 | `attendee/` | Attendee itself, cloned at setup (gitignored) |
 
 ## 1.2 How the bridge works
@@ -98,9 +98,14 @@ dc() { (cd attendee && docker compose -f dev.docker-compose.yaml -f ../compose.l
 ```bash
 git clone -c core.autocrlf=false https://github.com/attendee-labs/attendee.git attendee
 git -C attendee checkout eaacec16f2939b595f196b3957a717bbb0ed23e9
-git -C attendee apply ../patches/teams-speaker-clock.patch
+for p in ../patches/*.patch; do git -C attendee apply "$p"; done
 ```
-The patch is our only change to Attendee. Its Teams bot decides who is speaking by checking which audio sources were heard in the last 50 ms, but it compared the sources' timestamps (the browser's `performance` clock) with `Date.now()` (the wall clock). When those drift apart, which happens when Docker resyncs its clock, nobody is ever "recent": no speech events, and every Teams line becomes "Unknown speaker". The patch compares on the same clock.
+The patches are our only changes to Attendee (the cloud deploy applies any new one by itself, deploy/vm/up.sh).
+
+**`teams-speaker-clock.patch`:** Attendee's Teams bot decides who is speaking by checking which audio sources were heard in the last 50 ms, but it compared the sources' timestamps (the browser's `performance` clock) with `Date.now()` (the wall clock). When those drift apart, which happens when Docker resyncs its clock, nobody is ever "recent": no speech events, and every Teams line becomes "Unknown speaker". The patch compares on the same clock.
+
+**`teams-chat-open-early.patch`:** the Teams bot opens the meeting chat on a 5-second timer after joining, and the
+consent request can only be posted once Teams has loaded the chat input. The patch opens it right away.
 
 **2. Create the repo's `.env`.** It must exist before any `dc` command: `compose.local.yaml` loads it for the bridge, and `dc exec` (step 4) fails with `env file .../.env not found` without it.
 ```bash

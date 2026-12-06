@@ -94,7 +94,6 @@ if [ ! -f $STATE/bootstrapped ]; then
   if [ ! -d attendee/.git ]; then
     git clone -q -c core.autocrlf=false https://github.com/attendee-labs/attendee.git attendee
     git -C attendee checkout -q $ATTENDEE_COMMIT
-    git -C attendee apply ../patches/teams-speaker-clock.patch
   fi
   cp $REPO/deploy/vm/attendee_settings.py attendee/attendee/settings/liveminutes_cloud.py
   dc build
@@ -142,8 +141,15 @@ if [ ! -f $STATE/db_on_cloudsql ]; then
   log "database moved; the old container is stopped and kept, with a dump in $STATE"
 fi
 
+# ---- our fixes to Attendee (1_ingestion/patches/*.patch), on every deploy: each one applied once ----
+# Bots on this VM run Attendee's code from this folder; the bot servers get it from the image (below).
+for p in $REPO/1_ingestion/patches/*.patch; do
+  if git -C attendee apply -R --check "$p" 2>/dev/null; then continue; fi   # already applied
+  git -C attendee apply "$p" && log "applied $(basename "$p")" || { log "patch $(basename "$p") does not apply"; exit 1; }
+done
+
 # ---- the bot image for the bot servers (Artifact Registry), when it changed ----
-TAG="$(git -C attendee rev-parse --short HEAD)-$(sha256sum attendee/attendee/settings/liveminutes_cloud.py | cut -c1-8)"
+TAG="$(git -C attendee rev-parse --short HEAD)-$(cat attendee/attendee/settings/liveminutes_cloud.py $REPO/1_ingestion/patches/*.patch | sha256sum | cut -c1-8)"
 if [ "$(cat $STATE/pushed_image 2>/dev/null)" != "$TAG" ]; then
   log "building and publishing the bot image $TAG"
   dc build attendee-worker-local
@@ -188,3 +194,11 @@ if [ $BOOT = 0 ]; then
   echo "$COMMIT" > $STATE/deployed_commit
 fi
 log "up: https://$HOST  notes: $NOW_ENGINE"
+
+# ---- warm-up: load Chrome and the bot's Python into memory, so the first meeting doesn't read them from disk ----
+# (Chrome starts in ~28 s from a cold cache, ~2 s warm.) In the background: the site is already up.
+( docker run --rm --entrypoint "" attendee-attendee-worker-local:latest sh -c \
+    '/usr/bin/google-chrome --headless=new --no-sandbox --disable-gpu --dump-dom about:blank >/dev/null 2>&1;
+     python -c "import django, selenium, numpy, redis, websockets" >/dev/null 2>&1; true'
+  find $REPO/1_ingestion/attendee -type f \( -name "*.py" -o -name "*.js" \) -exec cat {} + >/dev/null 2>&1   # the bots' code
+  log "warm-up done" ) >/dev/null 2>&1 &

@@ -1,0 +1,12 @@
+--- a/bots/teams_bot_adapter/teams_chromedriver_payload.js
++++ b/bots/teams_bot_adapter/teams_chromedriver_payload.js
+@@ -626,6 +626,9 @@
+         this.neededInteractionsInterval = setInterval(() => {
+             this.checkNeededInteractions();
+         }, 5000);
++        // LIVEMINUTES FIX: check once right away too, so the chat panel opens as soon as the bot joins (not up
++        // to 5 s later). The consent request waits for the chat input, which Teams loads only after it opens.
++        this.checkNeededInteractions();
+ 
+         // Perform fake user activity every 4 minutes
+         this.fakeUserActivityInterval = setInterval(() => {
