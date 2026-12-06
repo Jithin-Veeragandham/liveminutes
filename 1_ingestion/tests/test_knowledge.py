@@ -9,7 +9,7 @@ import json
 import pytest
 
 import settings
-from tests.test_ui import SID, approve_all, clean, env, join  # noqa: F401  (clean, env: fixtures; clean is autouse)
+from tests.test_ui import SID, approve_all, clean, end_meeting, env, join  # noqa: F401  (clean, env: fixtures)
 from ui import access, adapters, knowledge
 
 ORG_BOB = {"X-CSRF-Token": access.ORGANIZER_TOKEN, "X-LM-Name": "Bob Stone"}
@@ -37,6 +37,7 @@ async def kb(env, monkeypatch):  # noqa: F811
     knowledge.service_module()     # puts 4_qa's folders on sys.path
     from embed import NoEmbedder
     await knowledge.start(embedder=NoEmbedder(384))
+    await end_meeting(b, s)                 # minutes can be approved only after the meeting
     yield b, client, s, code
     knowledge.stop()
 
@@ -103,18 +104,23 @@ async def test_simultaneous_last_approvals_keep_both_and_index_once(kb):
     await settle()
     snap = await (await client.get(f"/m/{SID}/api/snapshot")).json()
     minutes = snap["session"]["minutes"]
-    assert sorted(x["name"] for x in minutes["signoffs"]) == ["Ann Lee", "Bob Stone"]
-    assert minutes["approved"] and sorted(minutes["approved"]["signed"]) == ["Ann Lee", "Bob Stone"]
+    assert minutes["approved"]["how"] == "everyone"
+    assert sorted(minutes["approved"]["approved_by"]) == ["Ann Lee", "Bob Stone"]
     import ui
     assert knowledge._kb.indexed == {SID: ui.approved_minutes(SID)["approved_ms"]}
 
 
 async def test_an_edit_after_approval_needs_everyone_again_and_the_new_wording_replaces_the_old(kb):
+    """Closed minutes are locked: Bob withdraws (the approval reopens, the meeting leaves the knowledge base), Ann
+    edits, both approve again, and the new wording replaces the old."""
     _, client, _, code = kb
     csrf = await join(client, code, "Ann Lee")
     await approve_all(client, csrf)
     await settle()
     first = dict(knowledge._kb.indexed)
+    await client.post(f"/live/{SID}/api/approve", json={"withdraw": True}, headers=ORG_BOB)
+    await settle()
+    assert knowledge._kb.size() == 0
     await asyncio.sleep(0.01)
     r = await client.post(f"/m/{SID}/api/edit", json={"item": "a1", "base_version": 1,
                           "changes": {"text": "Tell support and sales about the new launch date"}}, headers={"X-CSRF-Token": csrf})
@@ -125,14 +131,25 @@ async def test_an_edit_after_approval_needs_everyone_again_and_the_new_wording_r
     assert any("sales" in i["text"] for i in knowledge._kb.items[SID])
 
 
-async def test_organizer_override_is_indexed_and_marked_forced(kb):
+async def test_organizer_close_is_indexed_and_marked(kb):
+    """Force approve closes with whoever approved (Ann): indexed, recorded as closed by the organizer."""
     _, client, _, code = kb
-    r = await client.post(f"/live/{SID}/api/approve", json={"force": True, "reason": "Bob agreed by email"},
+    csrf = await join(client, code, "Ann Lee")
+    await client.post(f"/m/{SID}/api/approve", json={}, headers={"X-CSRF-Token": csrf})
+    r = await client.post(f"/live/{SID}/api/approve", json={"close": True, "reason": "Bob agreed by email"},
                           headers={"X-CSRF-Token": access.ORGANIZER_TOKEN})
     assert r.status == 200
     await settle()
     assert knowledge._kb.size() == 1
-    assert knowledge._kb.store.meetings()[0].source["approval"] == "forced"
+    assert knowledge._kb.store.meetings()[0].source["approval"] == "organizer"
+
+
+async def test_closing_with_nobodys_approval_stores_nothing(kb):
+    _, client, _, code = kb
+    r = await client.post(f"/live/{SID}/api/approve", json={"close": True}, headers={"X-CSRF-Token": access.ORGANIZER_TOKEN})
+    assert r.status == 200
+    await settle()
+    assert knowledge._kb.size() == 0
 
 
 async def test_a_meeting_deleted_after_someone_says_no_is_forgotten(kb):
@@ -189,6 +206,7 @@ async def test_the_answer_llm_answers_in_the_ask_panel_with_its_sources(env, mon
     from embed import NoEmbedder
     from llm_answer import LLMAnswerer
     await knowledge.start(embedder=NoEmbedder(384), answerer=LLMAnswerer(FakeLLM()))
+    await end_meeting(b, s)
     try:
         csrf = await join(client, code, "Ann Lee")
         await approve_all(client, csrf)

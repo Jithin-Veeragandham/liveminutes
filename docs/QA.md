@@ -100,9 +100,9 @@ The bridge runs the knowledge base in-process (`1_ingestion/ui/knowledge.py` →
 
 | Event in the app | What the knowledge base does |
 |---|---|
-| The last attendee approves (or the organizer approves for everyone) | `minutes_approved` → `sync(meeting)`: index the approved record (transcript, approved summary and action items) |
-| Minutes edited, then everyone approves again | the newer approval (later `approved_ms`) replaces the old version whole |
-| One attendee withdraws, an approval is undone, or someone says no (meeting deleted) | `minutes_unapproved` → `sync(meeting)`: removed |
+| The approval closes with at least one approval: everyone approved, the 7-day edit window ended, or the organizer closed it (after the meeting) | `minutes_approved` → `sync(meeting)`: index the approved record (transcript, approved summary and action items) |
+| Someone withdraws after the close (it reopens), edits, and it closes again | removed on the withdrawal; the newer approval (later `approved_ms`) is indexed whole on the next close |
+| Withdrawn after the close, or someone said no (meeting deleted) | `minutes_unapproved` → `sync(meeting)`: removed. A close with nobody's approval fires nothing and stores nothing |
 | Bridge starts | every approved record (`ui.all_approved_minutes()`) is indexed in a thread; hooks that fire meanwhile are queued, then synced |
 
 **Approvals can't overwrite each other.** The hooks run in background threads and can finish out of order. `sync()` never trusts the record a hook passed: under a per-meeting lock it re-reads the approval in effect now (`ui.approved_minutes`) and makes the index match it, keyed by `approved_ms`. So approve-then-withdraw ends removed whatever order the threads run in; a repeated hook does nothing; one meeting's approval never touches another's; a withdrawal that lands while a meeting is being embedded keeps nothing; and `ask()` re-checks every cited meeting before answering. On the app side, each attendee's sign-off is its own line in the edit log, so two people approving at the same moment both count (tested through the real API). Demo meetings and sample data are never indexed. Tests: `4_qa/tests/test_service.py` (13), `1_ingestion/tests/test_knowledge.py` (9).

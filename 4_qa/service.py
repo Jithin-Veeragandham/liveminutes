@@ -57,7 +57,7 @@ def meeting_from_record(record):
     return MeetingInput(meeting_id=record["meeting_id"], started_at=when(started), utterances=utterances,
                         title=record.get("title") or "", attendees=list(record.get("attendees") or []),
                         source={"kind": "approved_minutes", "approved_ms": record.get("approved_ms"),
-                                "approval": (record.get("approval") or {}).get("mode"),
+                                "approval": record.get("closed") or (record.get("approval") or {}).get("how") or (record.get("approval") or {}).get("mode"),
                                 "approved_items": approved_items(record)})
 
 
@@ -140,7 +140,7 @@ class KnowledgeBase:
                 self.meta[meeting_id] = meta_of(meeting.title, meeting.started_at)
             if self.log:
                 self.log.info("knowledge base: indexed %s (approval %s, %s)", meeting_id, version,
-                              (record.get("approval") or {}).get("mode"))
+                              record.get("closed") or (record.get("approval") or {}).get("mode"))
             return "indexed"
 
     def _remove(self, meeting_id):
