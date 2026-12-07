@@ -193,6 +193,8 @@ def task_phrase(sentence):
 # will present ...", "... the interface and the Industrial Designer will work on ..."). Written from the dev
 # sentences. A verb list without a second modal stays one task ("will prepare a sales plan ... and discuss the
 # budget"), and so does a shared subject ("The Designers and the Marketing Expert will work on ...").
+# False: one gold item per sentence, as up to Week 11 (only to show what the split changed: changes_week11.py).
+SPLIT_TWO_TASK_SENTENCES = True
 SECOND_SENTENCE = re.compile(r"(?<=[a-z0-9)])\.\s+(?=[A-Z])")
 SECOND_TASK = re.compile(rf",?\s+and\s+(?=(?:the\s+(?:[a-z]+\s+){{0,3}}?)?{MODAL}\s)", re.IGNORECASE)
 
@@ -299,7 +301,7 @@ def load_ami_meeting(meeting, zip_file, participants):
     gold, previous = [], frozenset()
     for sid, sentence in ami_gold_sentences(meeting):
         evidence = frozenset(by_dact[d] for d in links.get(sid, ()) if d in by_dact)   # per sentence: every part
-        for k, text in enumerate(split_tasks(sentence), 1):
+        for k, text in enumerate(split_tasks(sentence) if SPLIT_TWO_TASK_SENTENCES else [sentence], 1):
             previous = ami_owners(text, previous)
             gold.append(Gold(sid if k == 1 else f"{sid}+{k}", text, previous, due_key(text), evidence,
                              task_phrase(text)))
@@ -327,7 +329,8 @@ def load_ami(ids):
     for m in meetings:
         m.groups = ami_groups(m.id, participants, languages)
     return meetings, {"data_hash": data_hash, "zip_sha256": manifest["sha256"],
-                      "evidence_hash": combined_hash(evidence), "evidence_files": len(evidence)}
+                      "evidence_hash": combined_hash(evidence), "evidence_files": len(evidence),
+                      "gold_items": "one per task" if SPLIT_TWO_TASK_SENTENCES else "one per sentence"}
 
 
 # ================= Synthetic =================
