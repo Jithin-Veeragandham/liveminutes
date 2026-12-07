@@ -186,6 +186,39 @@ def task_phrase(sentence):
     return rest[:1].upper() + rest[1:] if len(rest.split()) >= 2 else sentence
 
 
+# Two tasks in one AMI action sentence (docs/ACTION_ITEMS.md, "Changes after Week 11", change 1): one-to-one
+# matching lets only one prediction count for it, and the extra words pull a right prediction under the threshold.
+# Split where a second task starts, which takes its own modal: a second sentence ("... using the SMARTboard. The
+# marketing expert will work on ..."), or "and" + the modal again, with or without a new subject ("... costs and
+# will present ...", "... the interface and the Industrial Designer will work on ..."). Written from the dev
+# sentences. A verb list without a second modal stays one task ("will prepare a sales plan ... and discuss the
+# budget"), and so does a shared subject ("The Designers and the Marketing Expert will work on ...").
+SECOND_SENTENCE = re.compile(r"(?<=[a-z0-9)])\.\s+(?=[A-Z])")
+SECOND_TASK = re.compile(rf",?\s+and\s+(?=(?:the\s+(?:[a-z]+\s+){{0,3}}?)?{MODAL}\s)", re.IGNORECASE)
+
+
+def split_tasks(sentence):
+    """The tasks of one AMI action sentence: [sentence], or its parts when it has more than one (see above).
+    A part that starts with the modal gets the subject of the part before ("The Marketing Expert will ...")."""
+    parts = []
+    for piece in SECOND_SENTENCE.split(sentence.strip()):
+        cuts = [m for m in SECOND_TASK.finditer(piece) if re.search(rf"\b{MODAL}\b", piece[:m.start()], re.I)]
+        start = 0
+        for m in cuts:
+            parts.append(piece[start:m.start()])
+            start = m.end()
+        parts.append(piece[start:])
+    out = []
+    for p in (p.strip().rstrip(".").strip() for p in parts):
+        if not p:
+            continue
+        if re.match(rf"{MODAL}\s", p, re.I) and out:          # "will present ...": the subject of the part before
+            subject = re.match(rf"(.*?)\s+\b{MODAL}\b", out[-1], re.I)
+            p = f"{subject.group(1)} {p}" if subject else p
+        out.append(p[:1].upper() + p[1:] + ".")
+    return out if len(out) > 1 else [sentence]
+
+
 def ami_lines(meeting):
     """The transcript lines exactly as ami.read_lines builds them, plus each line's dialogue act id."""
     rows = []
@@ -264,10 +297,12 @@ def load_ami_meeting(meeting, zip_file, participants):
               for _, role, _ in participants[meeting]]
     links, digest = ami_evidence(zip_file, meeting)
     gold, previous = [], frozenset()
-    for sid, text in ami_gold_sentences(meeting):
-        previous = ami_owners(text, previous)
-        gold.append(Gold(sid, text, previous, due_key(text),
-                         frozenset(by_dact[d] for d in links.get(sid, ()) if d in by_dact), task_phrase(text)))
+    for sid, sentence in ami_gold_sentences(meeting):
+        evidence = frozenset(by_dact[d] for d in links.get(sid, ()) if d in by_dact)   # per sentence: every part
+        for k, text in enumerate(split_tasks(sentence), 1):
+            previous = ami_owners(text, previous)
+            gold.append(Gold(sid if k == 1 else f"{sid}+{k}", text, previous, due_key(text), evidence,
+                             task_phrase(text)))
     m = Meeting(meeting, "ami", lines, people, gold)
     return m, digest
 

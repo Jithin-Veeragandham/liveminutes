@@ -76,3 +76,42 @@ def test_synthetic_splits_do_not_overlap():
     s = {k: set(v) for k, v in splits["splits"].items()}
     assert not (s["dev"] & s["test"]) and not (s["train"] & s["test"]) and not (s["train"] & s["dev"])
     assert set(data.SMOKE["synthetic"]) <= s["dev"]
+
+
+def test_split_tasks_splits_two_task_sentences():
+    """Change 1 after Week 11 (docs/ACTION_ITEMS.md): one gold item per task."""
+    assert data.split_tasks("The industrial designer and user interface designer will work together on a prototype, "
+                            "using the SMARTboard.  The marketing expert will work on the product evaluation.") == [
+        "The industrial designer and user interface designer will work together on a prototype, using the SMARTboard.",
+        "The marketing expert will work on the product evaluation."]
+    assert data.split_tasks("The User Interface Designer will work on the interface and the Industrial Designer will "
+                            "work on the look and feel of the device.") == [
+        "The User Interface Designer will work on the interface.",
+        "The Industrial Designer will work on the look and feel of the device."]
+    assert data.split_tasks("The Marketing Expert will find out how much the display component costs and will present "
+                            "his marketing strategy at the next meeting.") == [
+        "The Marketing Expert will find out how much the display component costs.",
+        "The Marketing Expert will present his marketing strategy at the next meeting."]
+
+
+def test_split_tasks_keeps_one_task_sentences():
+    for s in ["The Marketing Expert will prepare a sales plan for the product and discuss the project budget.",
+              "The Designers and the Marketing Expert will work on the prototype.",
+              "The User Interface Designer and the Industrial Designer will construct the prototype.",
+              "Their coaches will send specific instructions and answer questions.",
+              "The group will prepare for the functional design meeting to discuss the components and functions of "
+              "the product.",
+              "The user interface designer will work on the user interface concept and trend-watching"]:
+        assert data.split_tasks(s) == [s]
+
+
+@needs_ami
+def test_split_gold_items_on_dev_and_eval():
+    """3 of 41 dev sentences and 1 of 30 eval sentences hold two tasks; each part has its own owners."""
+    for split, n_split in (("dev", 3), ("eval", 1)):
+        meetings, _ = data.load("ami", split)
+        parts = [g for m in meetings for g in m.gold if "+" in g.id]
+        assert len(parts) == n_split
+    ts = next(m for m in data.load("ami", "eval")[0] if m.id == "TS3007c")
+    two = [g for g in ts.gold if g.text.startswith(("The industrial designer and", "The marketing expert"))]
+    assert [len(g.owners) for g in two] == [2, 1] and two[0].evidence == two[1].evidence
