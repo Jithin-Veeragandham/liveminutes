@@ -120,6 +120,9 @@ changing the pinned model, or rolling back.
   approved point (`ui/editlog.py`).
 - **Across meetings:** only **approved** minutes go to the knowledge base (`adapters.minutes_approved`). A later
   meeting's summary never reads them.
+- **Ask answers (the knowledge base):** people rate each answer 👍 / 👎 (`sessions/<id>/ask.jsonl`). The daily
+  check reports the counts and the share of 👎 (`ask_feedback` in its output) next to the edit rate; it doesn't
+  alarm on them yet (too few votes for a baseline).
 - **The signal itself can drift:** people may stop correcting a summary they've learned to distrust. Then the edit
   rate falls while quality falls. So the monthly test-split re-run doesn't depend on users at all.
 

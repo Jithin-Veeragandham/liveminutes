@@ -9,6 +9,7 @@ Every test fails on any console error, uncaught page error, failed request or HT
 the tests that cause them allow them.
 """
 
+import json
 import re
 import time
 
@@ -321,4 +322,26 @@ def test_page_renders_and_falls_back_to_polling_when_the_stream_never_arrives(br
     octx.close()
     ctx.close()
     watch.closing = True
+    watch.check()
+
+
+def test_ask_answers_take_a_thumbs_up_or_down_with_a_note(browser, server, watch):
+    demo = server.demo(speed=10)
+    ctx, page = participant(browser, server, watch, demo, "Priya Raman", "priya")
+    ask = page.locator(".panel--ask")
+    ask.locator(".suggestion").first.click()
+    answer = ask.locator(".bubble--a").filter(has=page.locator(".answer-feedback")).first
+    expect(answer.get_by_text("Was this helpful?")).to_be_visible(timeout=10_000)
+    answer.get_by_role("button", name="Helpful", exact=True).click()
+    expect(answer.get_by_role("button", name="Helpful", exact=True)).to_have_attribute("aria-pressed", "true")
+    answer.get_by_role("button", name="Not helpful").click()
+    expect(answer.get_by_role("button", name="Not helpful")).to_have_attribute("aria-pressed", "true")
+    answer.get_by_role("textbox", name="What was wrong with this answer").fill("It cited the wrong meeting.")
+    answer.get_by_role("button", name="Send").click()
+    expect(page.get_by_text("Thanks: your note was saved with the answer.")).to_be_visible()
+    expect(answer.get_by_role("textbox", name="What was wrong with this answer")).to_have_count(0)
+    rows = [json.loads(l) for l in (server.sessions / demo["id"] / "ask.jsonl").read_text().splitlines()]
+    assert [r["op"] for r in rows] == ["answer", "feedback", "feedback", "feedback"]
+    assert rows[-1]["vote"] == "down" and rows[-1]["comment"] == "It cited the wrong meeting." and rows[-1]["who"] == "Priya Raman"
+    ctx.close()
     watch.check()

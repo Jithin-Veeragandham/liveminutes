@@ -5,7 +5,7 @@ Pages
   /live, /live/<id>      organizer home and meeting page (the only UI: the old live.html / home.html are gone)
 API (same handlers; participant = cookie + CSRF token, organizer = this computer + organizer token)
   /m/<id>/api/<action>   me, code, name, forget-name, snapshot, stream (SSE), poll (long poll), edit, create,
-  /live/<id>/api/<action>  delete, undo, approve, presence, ask, history, export.md; organizer only: editlog, rotate-code
+  /live/<id>/api/<action>  delete, undo, approve, presence, ask, ask-feedback, history, export.md; organizer only: editlog, rotate-code
 Live updates: the page renders from a plain GET (snapshot), then listens on the event stream. Where the stream
 doesn't get through (Cloudflare quick tunnels don't support Server-Sent Events), it falls back to the long poll.
   /live/api/demo  /live/api/meetings  /live/api/public-url  /live/api/ui-config   (organizer only)
@@ -25,7 +25,7 @@ from aiohttp import web
 
 import settings
 from live_view import BOT_ID
-from ui import access, adapters, demo, editlog, export, hub, link_text, live_notes, view_url
+from ui import access, adapters, askfeedback, demo, editlog, export, hub, link_text, live_notes, view_url
 from ui.meeting import Meeting, read_meta, write_meta
 
 log = logging.getLogger("ui")
@@ -650,7 +650,29 @@ def setup(app, bridge):
             answer = await adapters.ask_source(question, m)
         else:  # a sync ask_source (an LLM call, say) runs in a thread, so the bridge keeps serving meanwhile
             answer = await asyncio.get_running_loop().run_in_executor(None, adapters.ask_source, question, m)
+        if isinstance(answer, dict) and m.exists:   # kept with the meeting, so the answer can get feedback
+            answer = {**answer, "answer_id": askfeedback.record_answer(m.sid, v.name or "", v.role, question, answer)}
         return web.json_response(answer)
+
+    async def ask_feedback(request):
+        """Thumbs up / down (+ an optional comment) on an answer asked in this meeting (ui/askfeedback.py)."""
+        m = meeting(request)
+        v = viewer_for(request, m)
+        if request.headers.get("X-CSRF-Token") != v.csrf():
+            raise fail(403, "csrf", "Your session is out of date. Reload the page.")
+        wait = access.ASK.hit((m.sid, v.key))
+        if wait:
+            raise fail(429, "rate_limited", "Too many at once. Try again in a moment.", retry_after=wait)
+        body = await body_of(request, 4000)
+        vote = body.get("vote")
+        if vote not in askfeedback.VOTES:
+            raise fail(400, "invalid", "vote must be up, down or none.")
+        row = askfeedback.record_vote(m.sid, str(body.get("answer_id", ""))[:40], v.name or "", v.role, vote,
+                                      body.get("comment", ""))
+        if row is None:
+            raise fail(404, "not_found", "That answer isn't in this meeting any more. Ask again.")
+        log.info("ask feedback %s: %s on answer %s%s", m.sid, vote, row["id"], " (with a comment)" if row["comment"] else "")
+        return web.json_response({"ok": True, "vote": row["vote"], "comment": row["comment"]})
 
     # ---------- organizer only ----------
     def organizer_write(request):
@@ -898,6 +920,7 @@ def setup(app, bridge):
         r.add_post(prefix + "/approve", approve)
         r.add_post(prefix + "/presence", presence)
         r.add_post(prefix + "/ask", ask)
+        r.add_post(prefix + "/ask-feedback", ask_feedback)
     r.add_get("/m/{sid}/api/me", me)
     r.add_post("/m/{sid}/api/code", enter_code)
     r.add_post("/m/{sid}/api/name", pick_name)
