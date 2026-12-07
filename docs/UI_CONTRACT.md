@@ -6,7 +6,7 @@ The meeting page (`/m/<id>` for participants, `/live/<id>` for the organizer) sh
 - action items;
 - answers about past meetings.
 
-The UI gets the last three from three small **adapter functions** in [`1_ingestion/ui/adapters.py`](../1_ingestion/ui/adapters.py). Summary and action items now come from the LLM's live notes (Jithin's `notes.py` + `llm/summarizer.py`, turned into these shapes by [`ui/live_notes.py`](../1_ingestion/ui/live_notes.py); [UI.md section 3.1](UI.md#31-live-notes-from-the-llm)) when the bridge has a Gemini key, with no label. Without a key they are sample data from [`1_ingestion/ui/fixtures/`](../1_ingestion/ui/fixtures/), shown with a visible "Sample data" label. Ask is still sample data. Demo meetings get theirs from the demo script, labelled "Demo".
+The UI gets the last three from three small **adapter functions** in [`1_ingestion/ui/adapters.py`](../1_ingestion/ui/adapters.py). Summary and action items now come from the LLM's live notes (Jithin's `notes.py` + `llm/summarizer.py`, turned into these shapes by [`ui/live_notes.py`](../1_ingestion/ui/live_notes.py); [UI.md section 3.1](UI.md#31-live-notes-from-the-llm)) when the bridge has a Gemini key, with no label. Without a key they are sample data from [`1_ingestion/ui/fixtures/`](../1_ingestion/ui/fixtures/), shown with a visible "Sample data" label. Ask answers from the knowledge base of approved minutes (sample answers while it starts, or with `LIVEMINUTES_KB=0`). Demo meetings get theirs from the demo script, labelled "Demo".
 
 To plug in the knowledge base (Ashmit), **replace the body of the matching function** (the summarizer and action items are already plugged in). Keep the shapes below; nothing else in the UI changes.
 
@@ -102,6 +102,8 @@ The UI also adds `multi` (bool) and `unknown` (bool). Inside the adapters, `meet
 | `source_meetings[].id` | A meeting id (session folder name) |
 | `title`, `date` | Required; `date` is `YYYY-MM-DD` |
 | `snippet` | Optional |
+| `confidence` | Optional: `{"score": 0-1, "label": "high" \| "medium" \| "low", "explanation": "..."}`, how sure the knowledge base is that the sources answer the question (QA.md 4.7). The Ask panel shows it as a chip. |
+| `source_meetings[].n`, `at`, `span`, `speaker`, `why`, `approved_item`, `chunk_id`, `line_ids` | Optional citation details: number `[n]` in the answer, time in the meeting, the quoted line's speaker, why it was picked, the approved item said there, and the trace (knowledge-base chunk and transcript line ids). The panel shows them and links to the line. |
 
 ## What the adapters don't do: edits
 

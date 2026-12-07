@@ -144,12 +144,71 @@ class GeminiProvider:
             raise LLMError(f"reply was not valid JSON: {e}") from e
 
 
-PROVIDERS = {"anthropic": AnthropicProvider, "gemini": GeminiProvider}
+class GroqProvider:
+    """Groq's hosted open models (Llama, gpt-oss) through its OpenAI-compatible REST API (standard library only).
+    JSON mode: the schema goes into the system prompt and the reply must be one JSON object. Uses GROQ_API_KEY,
+    the same key the meeting bot uses for Whisper."""
+    name = "groq"
+    URL = "https://api.groq.com/openai/v1/chat/completions"
+    RETRY = {429, 500, 502, 503, 504}
+    TRIES = 4
+
+    def __init__(self, model, effort=None, fallbacks=None, timeout=120, key=None):
+        load_env()
+        self.model, self.timeout = model, timeout
+        self.key = key or os.environ.get("GROQ_API_KEY")
+        if not self.key:
+            raise SystemExit("No Groq API key found: add GROQ_API_KEY=... to the repo's .env")
+        self.usage = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "served_by": [model]}
+
+    def generate_json(self, system, user, schema, max_tokens):
+        import time
+        import urllib.error
+        import urllib.request
+        body = {"model": self.model, "max_completion_tokens": max_tokens, "temperature": 0,
+                "response_format": {"type": "json_object"},
+                "messages": [{"role": "system", "content": f"{system}\n\nReply with one JSON object matching this "
+                                                           f"JSON schema:\n{json.dumps(schema)}"},
+                             {"role": "user", "content": user}]}
+        request = urllib.request.Request(self.URL, data=json.dumps(body).encode(), headers={
+            "Content-Type": "application/json", "Authorization": f"Bearer {self.key}", "User-Agent": "liveminutes"})
+        for attempt in range(1, self.TRIES + 1):
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as r:
+                    response = json.load(r)
+                break
+            except urllib.error.HTTPError as e:
+                detail = e.read().decode(errors="replace")[:300]
+                if e.code in (401, 403):
+                    raise SystemExit(f"Groq rejected the API key (HTTP {e.code}): check GROQ_API_KEY in .env")
+                bad_json = e.code == 400 and "JSON" in detail      # the model's JSON failed Groq's check: ask again
+                if (e.code not in self.RETRY and not bad_json) or attempt == self.TRIES:
+                    raise LLMError(f"Groq HTTP {e.code}: {detail}") from e
+                if bad_json:
+                    continue
+            except (urllib.error.URLError, TimeoutError) as e:
+                if attempt == self.TRIES:
+                    raise LLMError(f"Groq request failed {self.TRIES} times: {e}") from e
+            time.sleep(min(10 * attempt, 60))
+        self.usage["calls"] += 1
+        u = response.get("usage", {})
+        self.usage["input_tokens"] += u.get("prompt_tokens", 0)
+        self.usage["output_tokens"] += u.get("completion_tokens", 0)
+        choice = (response.get("choices") or [{}])[0]
+        if choice.get("finish_reason") == "length":
+            raise LLMError(f"reply cut off at max_tokens={max_tokens}")
+        try:
+            return json.loads(choice["message"]["content"])
+        except (KeyError, TypeError, json.JSONDecodeError) as e:
+            raise LLMError(f"reply was not valid JSON: {e}") from e
+
+
+PROVIDERS = {"anthropic": AnthropicProvider, "gemini": GeminiProvider, "groq": GroqProvider}
 
 
 # Build the provider named in the settings (settings.LLM: provider, model, effort, fallbacks).
 def make_provider(cfg):
     if cfg["provider"] not in PROVIDERS:
         raise SystemExit(f"unknown LLM provider {cfg['provider']!r}; known: {sorted(PROVIDERS)}")
-    extra = {"key": cfg["api_key"]} if cfg.get("api_key") else {}   # only the Gemini provider takes one
+    extra = {"key": cfg["api_key"]} if cfg.get("api_key") else {}   # Gemini and Groq take one
     return PROVIDERS[cfg["provider"]](cfg["model"], effort=cfg.get("effort"), fallbacks=cfg.get("fallbacks"), **extra)

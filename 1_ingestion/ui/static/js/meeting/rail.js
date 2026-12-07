@@ -45,11 +45,48 @@ export function askView(ctx) {
       else if (m.typing) thread.appendChild(h("div", { class: "bubble bubble--a typing", attrs: { "aria-label": "Thinking" } }, h("span"), h("span"), h("span")));
       else if (m.error) thread.appendChild(h("div", { class: "bubble bubble--a", text: m.error }));
       else thread.appendChild(h("div", { class: "bubble bubble--a" }, h("div", { text: m.answer }),
-        m.source_meetings.length ? h("div", { class: "sources", attrs: { "aria-label": "From these meetings" } }, m.source_meetings.map((s) =>
-          h("div", { class: "source-card" }, h("strong", { text: s.title }), h("span", { text: `${new Date(s.date + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}${s.snippet ? " · “" + s.snippet + "”" : ""}` })))) : null,
+        m.answered_by ? h("div", { class: "fine answer-how", text: m.answered_by === "extractive"
+          ? "Quoted from the best matching moment in approved minutes"
+          : m.answerable === false ? "The approved minutes don't answer this; closest sources below"
+          : "Written by AI from the sources below, approved minutes only" }) : null,
+        confidenceView(m.confidence),
+        m.source_meetings.length ? h("div", { class: "sources", attrs: { "aria-label": "From these meetings" } }, m.source_meetings.map(sourceCard)) : null,
         m.sample ? h("div", { class: "fine", style: { marginTop: "8px" }, text: "Sample data · not from your meetings yet" }) : null));
     }
     body.scrollTop = body.scrollHeight;
+  }
+
+  // How sure the knowledge base is that the cited moments answer the question (4_qa/answer/confidence.py).
+  function confidenceView(c) {
+    if (!c) return null;
+    const tone = { high: "success", medium: "warning", low: "danger" }[c.label] || "plain";
+    const label = { high: "High", medium: "Medium", low: "Low" }[c.label] || c.label;
+    return h("div", { class: "confidence" },
+      h("span", { class: `chip chip--${tone}`, text: `${label} confidence · ${Math.round(c.score * 100)}%`, attrs: { title: c.explanation || "" } }),
+      c.explanation ? h("span", { class: "fine", text: c.explanation }) : null);
+  }
+
+  // One citation: which meeting and moment, the quoted line, why it was picked, and a way back to it.
+  function sourceCard(s) {
+    const date = s.date ? new Date(s.date + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+    const head = [s.n ? `[${s.n}]` : "", s.title, s.space ? `· ${s.space}` : ""].filter(Boolean).join(" ");
+    const when = [date, s.at].filter(Boolean).join(" · ");
+    const first = (s.line_ids || [])[0];
+    let open = null;
+    if (first && s.id === ctx.cfg.sid) {
+      open = h("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Show in transcript", on: { click: () => ctx.emit("goto-line", { id: first }) } });
+    } else if (first && ctx.isOrg) {
+      open = h("a", { class: "btn btn--ghost btn--xs", text: "Open meeting", attrs: { href: `/live/${encodeURIComponent(s.id)}#line=${encodeURIComponent(first)}`, target: "_blank", rel: "noopener" } });
+    }
+    return h("div", { class: "source-card" },
+      h("strong", { text: head }),
+      h("span", { text: when }),
+      s.snippet ? h("q", { class: "source-quote", text: s.snippet + (s.speaker ? ` (${s.speaker})` : "") }) : null,
+      s.approved_item ? h("span", { class: "source-approved", text: `From the approved minutes: ${s.approved_item}` }) : null,
+      s.why ? h("span", { class: "source-why", text: `Why: ${s.why}` }) : null,
+      s.chunk_id ? h("details", { class: "source-trace" }, h("summary", { text: "Trace" }),
+        h("span", { text: `Knowledge-base chunk ${s.chunk_id}${s.span ? ` (${s.span})` : ""} · ${(s.line_ids || []).length} transcript line(s)` })) : null,
+      open);
   }
 
   async function ask(q) {
