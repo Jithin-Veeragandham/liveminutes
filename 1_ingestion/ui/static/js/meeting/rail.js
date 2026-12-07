@@ -75,7 +75,7 @@ export function askView(ctx) {
     let open = null;
     if (first && s.id === ctx.cfg.sid) {
       open = h("button", { class: "btn btn--ghost btn--xs", type: "button", text: "Show in transcript", on: { click: () => ctx.emit("goto-line", { id: first }) } });
-    } else if (first && ctx.isOrg) {
+    } else if (first && ctx.isOrg && !s.demo) {   // demo meetings live only in the knowledge base: no page
       open = h("a", { class: "btn btn--ghost btn--xs", text: "Open meeting", attrs: { href: `/live/${encodeURIComponent(s.id)}#line=${encodeURIComponent(first)}`, target: "_blank", rel: "noopener" } });
     }
     return h("div", { class: "source-card" },

@@ -224,12 +224,14 @@ class KnowledgeBase:
             except (Exception, SystemExit) as e:  # any provider failure (even a bad key): keep the extractive answer
                 if self.log:
                     self.log.warning("knowledge base: answer LLM failed (%s), using the extractive answer", e)
-        out = compose(question, results, meta, items, conf, top=5 if llm else 3)
+        out = compose(question, results, meta, items, conf, top=5 if llm else 3, answer=llm["answer"] if llm else "")
         out["answered_by"] = "extractive"
         if llm:
             cited = [c for c in out["citations"] if c["n"] in llm["sources"]]
             out.update(answer=llm["answer"], citations=cited or out["citations"][:3], answered_by=self.answerer.version,
                        answerable=llm["answerable"])
+        for c in out["citations"]:
+            c["demo"] = c["meeting_id"] in self.demo_ids   # demo meetings have no page in the app to open
         out["debug"] = {"candidates": debug.get("candidates"), "meetings": debug.get("meetings"),
                         "notes": debug.get("notes"), "ms": debug.get("ms")}
         return out
