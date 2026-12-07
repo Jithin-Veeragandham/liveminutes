@@ -180,7 +180,50 @@ Expected: `1 passed`. It checks:
 The switch applies to every running meeting, so do it when no one else is in one. `deploy/scripts/notes_engine.sh`
 with no argument shows which engine runs now.
 
-**4. The live-app signal.** It reads the server's meetings and prints only counts:
+**4. The automatic fallback and its email, end to end** (no meeting needed; ~5 min; run when no meeting is
+running, since the switch applies to every running meeting). Needs `gcloud` signed in to the project.
+
+1. Fire the alarm and let it act:
+
+   ```bash
+   .venv/bin/python monitoring/drift_cusum.py test --act
+   ```
+
+   Expected, within ~15 s:
+   - `ALARM: summary quality (BERTScore) dropped; CUSUM S = 5.9 > h = 5 at meeting 62, ...`
+   - `ACTION: switching the live notes to the baseline (drift alarm (test-split replay): ...)`
+   - the server's answer, `{"engine": "baseline", ..., "model": "baseline:TextRank + rules", ...}`
+
+2. Check the live site is on the baseline: `deploy/scripts/notes_engine.sh` (no argument) shows `"engine": "baseline"`.
+   Any open meeting page shows the amber chip `Fallback: TextRank + rules`.
+
+3. Check the log line the email rule watches (it can take a minute to appear):
+
+   ```bash
+   gcloud logging read 'jsonPayload.container.name="/attendee-liveminutes-bridge-1" AND jsonPayload.message:"live notes engine: baseline" AND jsonPayload.message:"reason:"' --freshness=15m --limit 1 --format="value(timestamp,jsonPayload.message)"
+   ```
+
+   Expected: `live notes engine: baseline (baseline:TextRank + rules), switched by this server, reason: drift alarm (test-split replay): BERTScore CUSUM 5.9 > 5 at meeting 62`.
+
+4. Check the email: within ~10 minutes the alert address (`alert_email` in `deploy/terraform/terraform.tfvars`)
+   gets **"LiveMinutes notes fell back to the baseline"**, with the reason. Cloud Monitoring sends at most one per
+   5 minutes, and also lists it under Monitoring → Alerting → Incidents. If nothing arrives, check that incident
+   list and the alert policy "LiveMinutes notes fell back to the baseline".
+
+5. Switch back to Gemini, as the person deciding (section 6):
+
+   ```bash
+   deploy/scripts/notes_engine.sh llm "end of the monitoring test"
+   ```
+
+   Expected: `{"engine": "llm", ..., "model": "gemini:gemini-3.5-flash-lite", ...}`; the chip returns to `Model: …`.
+   The alarm run rewrites `monitoring/drift_cusum_test.json` with the same numbers; `git checkout -- monitoring/drift_cusum_test.json`
+   undoes that if git shows it changed.
+
+Last run: 2026-12-07, 18:02 UTC. The alarm fired, the site switched within ~7 s, the log line was there with its
+reason, and the email arrived. Then it switched back.
+
+**5. The live-app signal.** It reads the server's meetings and prints only counts:
 
 ```bash
 gcloud compute scp monitoring/drift_cusum.py liveminutes:/tmp/ --zone us-central1-a --tunnel-through-iap
