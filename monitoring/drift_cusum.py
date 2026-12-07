@@ -153,8 +153,32 @@ def sentences(summary):
     return out
 
 
+def ask_votes(folder):
+    """Ask-panel feedback in one meeting (sessions/<id>/ask.jsonl, 1_ingestion/ui/askfeedback.py): answers given,
+    and each person's latest vote per answer. Reported next to the edit rate; not part of the CUSUM yet."""
+    p, answers, latest = os.path.join(folder, "ask.jsonl"), 0, {}
+    if os.path.isfile(p):
+        for line in open(p):
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if r.get("op") == "answer":
+                answers += 1
+            elif r.get("op") == "feedback":
+                latest[(r.get("id"), r.get("who"))] = r.get("vote")
+    vals = list(latest.values())
+    return answers, vals.count("up"), vals.count("down")
+
+
 def prod(sessions, act=False):
-    rows = []
+    rows, ask = [], {"answers": 0, "up": 0, "down": 0}
+    for name in sorted(os.listdir(sessions)):
+        if name.startswith("bot_") and os.path.isdir(os.path.join(sessions, name)):
+            a, up, down = ask_votes(os.path.join(sessions, name))
+            ask["answers"] += a
+            ask["up"] += up
+            ask["down"] += down
     for name in sorted(os.listdir(sessions)):
         d = os.path.join(sessions, name)
         notes_path, edits_path = os.path.join(d, "notes.json"), os.path.join(d, "edits.jsonl")
@@ -176,8 +200,9 @@ def prod(sessions, act=False):
                      "edit_rate": round(len(touched) / points, 3) if points else None})
     rows.sort(key=lambda r: r["updated_ms"] or 0)
     rates = [r["edit_rate"] for r in rows if r["edit_rate"] is not None]
+    ask["down_share"] = round(ask["down"] / (ask["up"] + ask["down"]), 3) if ask["up"] + ask["down"] else None
     out = {"signal": "share of summary points people edited or deleted, per meeting", "meetings": len(rows),
-           "min_n": MIN_N, "rows": rows}
+           "min_n": MIN_N, "rows": rows, "ask_feedback": ask}
     if len(rates) >= MIN_N:
         ref = rates[:MIN_N]
         mu, sigma = st.mean(ref), max(st.stdev(ref), 0.01)

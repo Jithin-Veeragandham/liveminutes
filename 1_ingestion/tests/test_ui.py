@@ -15,7 +15,7 @@ from datetime import date
 
 import settings
 from tests.test_consent import FakeBridge
-from ui import access, adapters, demo, editlog, export, hub
+from ui import access, adapters, askfeedback, demo, editlog, export, hub
 from ui.meeting import Meeting
 import bridge as bridge_module
 import live_view
@@ -810,6 +810,41 @@ async def test_a_slow_or_async_ask_source_does_not_block_the_bridge(env, monkeyp
     monkeypatch.setattr(adapters, "ask_source", fast)
     r = await client.post(f"/m/{SID}/api/ask", json={"question": "hi"}, headers={"X-CSRF-Token": csrf})
     assert (await r.json())["answer"] == "async"
+
+
+async def test_answers_are_kept_and_people_can_vote_on_them(env, monkeypatch):
+    """Each Ask answer is kept in sessions/<id>/ask.jsonl with an id; thumbs up / down (+ a comment) go in the same
+    append-only file, and a person's latest vote counts (ui/askfeedback.py)."""
+    _, client, _, code = env
+    csrf = await join(client, code, "Ann Lee")
+    hdr = {"X-CSRF-Token": csrf}
+
+    def answer(question, meeting):
+        return {"question": question, "answer": "We chose oak.", "sample": False,
+                "source_meetings": [{"id": "bot_other", "title": "Design review"}],
+                "confidence": {"score": 0.81, "label": "high", "explanation": ""}, "answered_by": "extractive"}
+    monkeypatch.setattr(adapters, "ask_source", answer)
+    r = await (await client.post(f"/m/{SID}/api/ask", json={"question": "Oak or pine?"}, headers=hdr)).json()
+    aid = r["answer_id"]
+    assert aid and r["answer"] == "We chose oak."
+    [kept] = askfeedback.rows(SID)
+    assert kept["op"] == "answer" and kept["id"] == aid and kept["who"] == "Ann Lee" and kept["question"] == "Oak or pine?"
+    assert kept["sources"] == ["bot_other"] and kept["confidence"] == 0.81
+
+    async def vote(v, comment="", answer_id=aid):
+        return await client.post(f"/m/{SID}/api/ask-feedback", json={"answer_id": answer_id, "vote": v, "comment": comment},
+                                 headers=hdr)
+    assert (await (await vote("up")).json()) == {"ok": True, "vote": "up", "comment": ""}
+    assert askfeedback.summary(SID) == {"answers": 1, "up": 1, "down": 0, "down_share": 0.0}
+    r = await vote("down", "  It was   pine, not oak. ")
+    assert (await r.json())["comment"] == "It was pine, not oak."
+    assert askfeedback.summary(SID) == {"answers": 1, "up": 0, "down": 1, "down_share": 1.0}   # the latest vote counts
+    assert [x["op"] for x in askfeedback.rows(SID)] == ["answer", "feedback", "feedback"]        # nothing overwritten
+    assert (await vote("none")).status == 200 and askfeedback.summary(SID)["down"] == 0          # taken back
+    assert (await vote("meh")).status == 400
+    assert (await vote("up", answer_id="nope")).status == 404
+    r = await client.post(f"/m/{SID}/api/ask-feedback", json={"answer_id": aid, "vote": "up"}, headers={"X-CSRF-Token": "x"})
+    assert r.status == 403
 
 
 async def test_background_adapter_starts_with_the_bridge(aiohttp_client, monkeypatch):

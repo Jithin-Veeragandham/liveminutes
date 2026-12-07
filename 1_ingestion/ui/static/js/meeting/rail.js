@@ -51,9 +51,42 @@ export function askView(ctx) {
           : "Written by AI from the sources below, approved minutes only" }) : null,
         confidenceView(m.confidence),
         m.source_meetings.length ? h("div", { class: "sources", attrs: { "aria-label": "From these meetings" } }, m.source_meetings.map(sourceCard)) : null,
-        m.sample ? h("div", { class: "fine", style: { marginTop: "8px" }, text: "Sample data · not from your meetings yet" }) : null));
+        m.sample ? h("div", { class: "fine", style: { marginTop: "8px" }, text: "Sample data · not from your meetings yet" }) : null,
+        m.answer_id ? feedbackView(m) : null));
     }
     body.scrollTop = body.scrollHeight;
+  }
+
+  // Was this answer helpful? Thumbs up / down, and on down an optional "what was wrong?" (ui/askfeedback.py).
+  function feedbackView(m) {
+    const fb = m.feedback || (m.feedback = { vote: "none", comment: "", open: false, busy: false });
+    const send = async (vote, comment = "") => {
+      if (fb.busy) return;
+      fb.busy = true;
+      try {
+        const r = await ctx.api.post("/ask-feedback", { answer_id: m.answer_id, vote, comment });
+        fb.vote = r.vote;
+        fb.comment = r.comment;
+        fb.open = r.vote === "down" && !r.comment;
+        if (comment) toast("Thanks: your note was saved with the answer.", { kind: "success" });
+      } catch (err) {
+        toast(err.message, { kind: "error" });
+      }
+      fb.busy = false;
+      render();
+    };
+    const thumb = (vote, name, label) => h("button", {
+      class: `btn btn--ghost btn--xs answer-vote${fb.vote === vote ? " is-on" : ""}`, type: "button",
+      attrs: { "aria-label": label, "aria-pressed": String(fb.vote === vote), title: label },
+      on: { click: () => send(fb.vote === vote ? "none" : vote) } }, icon(name, { size: 14 }));
+    const row = h("div", { class: "answer-feedback" },
+      h("span", { class: "fine", text: fb.vote === "none" ? "Was this helpful?" : fb.vote === "up" ? "Thanks for the feedback" : "Thanks: noted as not helpful" }),
+      thumb("up", "thumbs-up", "Helpful"), thumb("down", "thumbs-down", "Not helpful"));
+    if (!fb.open) return row;
+    const note = h("textarea", { class: "textarea", attrs: { rows: "2", maxlength: "500", placeholder: "What was wrong? (optional)", "aria-label": "What was wrong with this answer" } });
+    const form = h("form", { class: "answer-feedback-note", on: { submit: (e) => { e.preventDefault(); if (note.value.trim()) send("down", note.value); else { fb.open = false; render(); } } } },
+      note, h("button", { class: "btn btn--xs", type: "submit", text: "Send" }));
+    return h("div", null, row, form);
   }
 
   // How sure the knowledge base is that the cited moments answer the question (4_qa/answer/confidence.py).

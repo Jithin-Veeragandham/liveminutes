@@ -105,6 +105,8 @@ The UI also adds `multi` (bool) and `unknown` (bool). Inside the adapters, `meet
 | `confidence` | Optional: `{"score": 0-1, "label": "high" \| "medium" \| "low", "explanation": "..."}`, how sure the knowledge base is that the sources answer the question (QA.md 4.7). The Ask panel shows it as a chip. |
 | `source_meetings[].n`, `at`, `span`, `speaker`, `why`, `approved_item`, `chunk_id`, `line_ids` | Optional citation details: number `[n]` in the answer, time in the meeting, the quoted line's speaker, why it was picked, the approved item said there, and the trace (knowledge-base chunk and transcript line ids). The panel shows them and links to the line. |
 
+The route adds `answer_id` to what `ask_source` returns: the answer is kept in `sessions/<id>/ask.jsonl` with the question, sources and confidence. `POST …/api/ask-feedback {"answer_id", "vote": "up" | "down" | "none", "comment"}` records a vote on it (same file, append-only; a person's latest vote counts; 404 if the answer isn't in this meeting). Code: [`1_ingestion/ui/askfeedback.py`](../1_ingestion/ui/askfeedback.py).
+
 ## What the adapters don't do: edits
 
 People's edits never go back into the adapters. They're written to the meeting's **append-only edit log**, `sessions/<id>/edits.jsonl` (code: [`1_ingestion/ui/editlog.py`](../1_ingestion/ui/editlog.py)), and replayed on top of whatever the adapters return:
