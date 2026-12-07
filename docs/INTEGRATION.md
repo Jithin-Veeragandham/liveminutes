@@ -43,6 +43,7 @@ It assumes no other context. The JSON shapes are also in [UI_CONTRACT.md](UI_CON
    │                                 the minutes lock, and the approved record is stored in the edit log
    │                                 → adapters.minutes_approved(meeting_id, record) ← ASHMIT (index it)
    │    Ask panel ................. adapters.ask_source(question, meeting)  ← ASHMIT (answer from the index)
+   │      answers and 👍 / 👎 ........ ui/askfeedback.py  sessions/<meeting>/ask.jsonl, append only
    │    adapters.background(bridge): optional loop started with the bridge   ← JITHIN (run the LLM here)
    │
    ▼
@@ -56,6 +57,8 @@ Key facts:
   - `pieces.jsonl` and `transcript.txt`: the transcript;
   - `consent.jsonl`: the consent record;
   - `edits.jsonl`: people's edits, append only;
+  - `ask.jsonl`: the Ask panel's answers in this meeting and people's 👍 / 👎 on them, append only (`ui/askfeedback.py`);
+  - `notes.json` and `llm_items.json`: the LLM's live notes and their item ids;
   - `meta.json`: the UI's notes about the meeting;
   - your own files, if you like (e.g. `llm_notes.json`).
 - **Edits are never sent back to your code.** They're replayed over your output, and they win (section 3).
@@ -160,6 +163,8 @@ Build `Meeting(bridge, meeting_id)` from these.
 - Answer **only from approved minutes** (section 4). Before citing a meeting, check that `ui.approved_minutes(meeting_id)` is still not `None`: someone may have said no since, which deletes the meeting.
 
 `ask_info()` returns `{"sample": false, "note": "", "suggestions": ["What did we decide about …?", …]}`. While `sample` is `true`, the Ask panel shows "Preview · sample data".
+
+The route, not the adapter, adds `answer_id` to the answer and keeps it in `sessions/<meeting>/ask.jsonl`, so people can rate it 👍 / 👎 (`POST …/api/ask-feedback`, [UI_CONTRACT.md](UI_CONTRACT.md#ask_sourcequestion-meeting)). `ask_source` doesn't return it.
 
 ### 2.4 Pushing a live update when the summary changes
 
@@ -469,6 +474,6 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/accounts/login/  
 1. **Demo:** on http://localhost:8776/live press **Start demo meeting**. Its summary and action items still show the **Demo** label and the scripted items.
 2. **Real meeting:** send the bot to a real meeting with 2 people. After a minute of talk the summary and action items appear **without** a "Sample data" label, with source chips that jump to the transcript.
 3. **Edit protection:** edit one summary item and approve one action item, then wait for the next LLM run. Both stay as people left them; untouched items keep updating.
-4. **Approval:** press **Stop LiveMinutes** (or end the call), then **Approve minutes** as each attendee (on the organizer page, pick their name in the menu at the top right). The bar counts up ("Approved by 1 of 2 · waiting for …"); the last approval turns it green, **Approved by everyone**, and locks the minutes. The knowledge base receives the record once (check its index), and the Ask panel no longer says "Preview · sample data". A question about the meeting cites it. In a second meeting, try **Force approve** with one approval: "Closed by organizer · approved by 1 of 2".
+4. **Approval:** press **Stop LiveMinutes** (or end the call), then **Approve minutes** as each attendee (on the organizer page, pick their name in the menu at the top right). The bar counts up ("Approved by 1 of 2 · waiting for …"); the last approval turns it green, **Approved by everyone**, and locks the minutes. The knowledge base receives the record once (check its index). The Ask panel doesn't say "Preview · sample data" (that shows only while the knowledge base starts). A question about the meeting cites it. Press 👎 under the answer and send a note: a `feedback` line appears in that meeting's `sessions/<meeting>/ask.jsonl`. In a second meeting, try **Force approve** with one approval: "Closed by organizer · approved by 1 of 2".
 5. **Withdraw:** withdraw one approval. The minutes reopen and the knowledge base drops the meeting.
-6. **Deletion:** in a throwaway meeting, someone types **no**. The bot leaves, the meeting is gone from the UI, and from the knowledge base.
+6. **Deletion:** in a throwaway meeting, someone types **no**. The bot leaves, the meeting is gone from the UI, and from the knowledge base. Its folder keeps only `consent.jsonl` (the Ask answers and votes in `ask.jsonl` go too).

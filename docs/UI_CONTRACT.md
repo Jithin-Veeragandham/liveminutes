@@ -103,9 +103,22 @@ The UI also adds `multi` (bool) and `unknown` (bool). Inside the adapters, `meet
 | `title`, `date` | Required; `date` is `YYYY-MM-DD` |
 | `snippet` | Optional |
 | `confidence` | Optional: `{"score": 0-1, "label": "high" \| "medium" \| "low", "explanation": "..."}`, how sure the knowledge base is that the sources answer the question (QA.md 4.7). The Ask panel shows it as a chip. |
+| `answered_by`, `answerable` | Optional. `answered_by`: `"extractive"` (quoted from the best matching moment) or the LLM that wrote the answer; `answerable: false` when the approved minutes don't answer the question (the panel then says the closest sources follow). |
 | `source_meetings[].n`, `at`, `span`, `speaker`, `why`, `approved_item`, `chunk_id`, `line_ids` | Optional citation details: number `[n]` in the answer, time in the meeting, the quoted line's speaker, why it was picked, the approved item said there, and the trace (knowledge-base chunk and transcript line ids). The panel shows them and links to the line. |
 
-The route adds `answer_id` to what `ask_source` returns: the answer is kept in `sessions/<id>/ask.jsonl` with the question, sources and confidence. `POST …/api/ask-feedback {"answer_id", "vote": "up" | "down" | "none", "comment"}` records a vote on it (same file, append-only; a person's latest vote counts; 404 if the answer isn't in this meeting). Code: [`1_ingestion/ui/askfeedback.py`](../1_ingestion/ui/askfeedback.py).
+**Answers and feedback (the route, not the adapter).** `POST /m/<id>/api/ask` (or `/live/<id>/api/ask`) adds `answer_id` to what `ask_source` returns, and keeps the answer in `sessions/<id>/ask.jsonl` with who asked, the question, the source meeting ids, the confidence and `answered_by`. If the meeting has no folder, `answer_id` is missing or `null` and the answer can't be rated. Under each answer the panel shows 👍 / 👎, and on 👎 an optional note. `POST …/api/ask-feedback {"answer_id", "vote": "up" | "down" | "none", "comment"}` records a vote:
+- same file, append-only, one line per vote; a person's latest vote for an answer counts, and `"none"` takes it back;
+- `comment` is optional, up to 500 characters;
+- needs the CSRF token (403 without it) and shares the Ask rate limit (429);
+- 400 for any other vote, 404 if the answer isn't in this meeting.
+
+```json
+{"op": "answer", "id": "Xb2…", "ts_ms": 1796680000000, "who": "Ann Lee", "role": "participant", "question": "Oak or pine?",
+ "answer": "We chose oak.", "sources": ["bot_other"], "confidence": 0.81, "confidence_label": "high", "answered_by": "extractive", "sample": false}
+{"op": "feedback", "id": "Xb2…", "ts_ms": 1796680042000, "who": "Ann Lee", "role": "participant", "vote": "down", "comment": "It was pine."}
+```
+
+Code: [`1_ingestion/ui/askfeedback.py`](../1_ingestion/ui/askfeedback.py). The daily drift check counts the votes ([MONITORING.md](../MONITORING.md)).
 
 ## What the adapters don't do: edits
 

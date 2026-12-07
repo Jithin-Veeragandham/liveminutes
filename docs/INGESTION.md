@@ -81,6 +81,8 @@ Everything else:
 | `captions.txt` | The platform's own captions, for comparison |
 | `pieces/NNNN.wav` | The uploaded audio pieces |
 
+The meeting app adds its own files to the same folder ([UI.md](UI.md)): `edits.jsonl` (people's edits and approvals), `ask.jsonl` (the Ask panel's answers and people's 👍 / 👎 on them), `access.json` (the access code's hash), `meta.json` (settings picked in Send bot, UI notes), and the live notes `notes.json` and `llm_items.json`. When someone says no, all of these are deleted too: only `consent.jsonl` is kept.
+
 ## 1.4 Setup (once per machine)
 
 Everything runs in Docker: Attendee (app, worker, scheduler, Postgres, Redis) and the bridge are one compose project on one network. The bot reaches the bridge as `liveminutes-bridge`, and the bridge calls Attendee as `attendee-app-local`. That is the same layout you'd use when deploying (see [7. Infra](PROJECT.md#7-infra)).

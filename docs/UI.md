@@ -87,10 +87,10 @@ A request counts as "through a tunnel" when it carries proxy headers (`Cf-Connec
 | **Summary** | Bullets and decisions. Source chips (`00:42`) scroll to and flash the transcript line they came from (section 3.2). Edit inline, approve, view history, delete. Under the heading, the **live notes status**: when the LLM last updated the notes and a countdown to the next update (section 3.1). |
 | **Action items** | Cards with the task, owner (avatar), due date (overdue in red; a due date said without a day, like "next meeting", shows as said), status (Pending, Approved, Done; tick to finish) and source chips. Filters: All, Mine, Pending. **Add** a missing one. |
 | **Minutes bar** | Every attendee approves with **Approve minutes** ("Approved by 2 of 4 · waiting for Priya, Daniel"; hover for full names). When the approval closes it turns green (**Approved by everyone**) or says how it closed, and the minutes lock. The organizer's **Force approve** closes it early. **Withdraw my approval** takes yours back. A person's edit before the lock shows **Changed after approval** and asks those who had approved to approve again. Details in section 3.3. **Export** downloads Markdown. **Print or save as PDF** lays out real minutes (title, date, attendees, summary, decisions, action items with owners, edit-history note). |
-| **Ask** | A chat-style box for questions about past meetings. Answers say which meetings they came from. It's labelled **Preview · sample data** while the knowledge base starts. Under each answer, **Was this helpful?** 👍 / 👎; on 👎 an optional "What was wrong?" note. Click a pressed thumb again to take the vote back. Every answer and vote is kept in `sessions/<meeting>/ask.jsonl` (append-only; `ui/askfeedback.py`). |
+| **Ask** | A chat-style box for questions about past meetings. The knowledge base answers from approved minutes (and the demo meetings, labelled "Demo: synthetic"), with a confidence chip and numbered citations that say which meeting and moment each part came from ([QA.md](QA.md)). It's labelled **Preview · sample data** only while the knowledge base starts, or when it's off (`LIVEMINUTES_KB=0`). Under each answer, **Was this helpful?** 👍 / 👎; on 👎 an optional "What was wrong?" note. Click a pressed thumb again to take the vote back. Every answer and vote is kept in `sessions/<meeting>/ask.jsonl` (append-only; `ui/askfeedback.py`). |
 | **People** | Everyone, with consent state (said yes, via someone else, waiting, said no), "viewing now" and "editing". Participants can switch their name here. |
 
-**Sample and Demo labels.** With the LLM on (a Gemini key, section 3.1), real meetings show its notes with no label; until its first update, the panels are empty. Without a key, real meetings show sample summary and action items, clearly labelled "Sample data" with a banner. Demo meetings are labelled "Demo" everywhere: badge, panels, export, print. Ask is "Preview · sample data" until the knowledge base is connected.
+**Sample and Demo labels.** With the LLM on (a Gemini key, section 3.1), real meetings show its notes with no label; until its first update, the panels are empty. Without a key, real meetings show sample summary and action items, clearly labelled "Sample data" with a banner. Demo meetings are labelled "Demo" everywhere: badge, panels, export, print. Ask is "Preview · sample data" only while the knowledge base starts or when it's off.
 
 **States:** skeletons while loading; empty states for each panel and each meeting state; toasts (saved, undone, link copied, back online); and error screens for a wrong code, too many tries, expired, stopped (someone said no), not shared yet, not found, and connection lost (banner, then automatic reconnect).
 
@@ -287,10 +287,11 @@ Everything is reachable by keyboard: visible focus rings, focus kept inside dial
   - organizer: a per-start token in the page.
 - **Read only:** without the code you see nothing. With the code but no name you can read but not edit.
 - **Access codes:** only a salted PBKDF2-SHA256 hash is stored (`sessions/<meeting>/access.json`). The plain code is kept in memory only, so the share dialog can show it. Codes are never logged.
+- **Ask answers and votes** are kept with the meeting they were asked in (`ask.jsonl`: who asked, the question, the answer, its sources, each vote and note). If someone says no, they're deleted with the rest of the meeting.
 - **Rate limits** (memory, per bridge):
   - code tries: 6 per 5 min per address and meeting, and 40 per hour per meeting;
   - saves: 90 per minute per viewer;
-  - questions: 20 per minute.
+  - questions and answer feedback (one limit for both): 20 per minute per viewer and meeting.
 - **The viewer cookie** is signed (HMAC-SHA256 with `UI_SECRET`, or a random key in `sessions/.ui_secret`), HttpOnly, SameSite=Lax, Secure over https, and scoped to `/m/<meeting>`. It's checked against the current code generation and expiry on every request.
 
 ## 9. Tests
@@ -300,7 +301,7 @@ From the repo root (packages: `requirements.txt` section 4):
 ```bash
 .venv/bin/python -m pytest 1_ingestion/tests                   # unit + API + contract tests, live notes (scripted LLM)
 .venv/bin/python -m playwright install chromium                # once, for the browser tests
-.venv/bin/python -m pytest 1_ingestion/tests -m e2e            # browser tests: Demo, participants, conflict, undo, approval, stop, chips, export, print, axe
+.venv/bin/python -m pytest 1_ingestion/tests -m e2e            # browser tests: Demo, participants, conflict, undo, approval, stop, chips, export, print, Ask feedback, axe
 .venv/bin/python 1_ingestion/tests/e2e/screenshots.py OUT_DIR  # every screen, light + dark, 1440/1024/768/390 px
 ```
 
@@ -319,6 +320,7 @@ From the repo root (packages: `requirements.txt` section 4):
 - the name cookie (signature, CSRF);
 - permissions (no cookie, code but no name, tunnel requests, cross-site writes);
 - the edit log (append only, versions, conflicts, undo, delete/restore, approval, bad input);
+- Ask answers kept in `ask.jsonl` with an `answer_id`, and votes on them (latest vote counts, take back, bad vote, unknown answer, CSRF);
 - XSS escaping, CSP, export, adapter and contract shapes, disk read-back, SSE, and the Demo consent flow.
 
 **The browser tests** (`tests/e2e/`) run a real bridge web server. They fail on any console error, page error, failed request or HTTP 5xx.
@@ -326,7 +328,7 @@ From the repo root (packages: `requirements.txt` section 4):
 ## 10. Known limitations
 
 - **Names aren't logins.** Anyone with the code can pick any consented name. Real sign-in (e.g. the meeting platform's own identity) is future work.
-- **Ask is sample data** until the knowledge base replaces `ask_source()`.
+- **Ask feedback isn't acted on yet.** Votes and notes are kept and counted by the daily drift check ([MONITORING.md](../MONITORING.md)), but nothing alarms on them.
 - **Live notes:** the LLM writes the summary as prose, so points are its sentences; a sentence it rewrites heavily can get a new id (if someone had edited the old one, both show). Owners must be people who said yes, so a task for someone who never joined is unassigned (with "owner said: …" in the text). Without a key, real meetings show sample data.
 - **Rate limits, codes in memory and presence are per bridge process.** A bridge restart forgets them: the code still works (its hash is on disk), but the share dialog can't show it until the organizer makes a new one.
 - **The organizer view is "whoever can open localhost:8776"** on the organizer's computer. That's the same trust model as the old live view.

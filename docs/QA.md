@@ -1,6 +1,6 @@
 # 4. Q&A knowledge base (Feature 3): reference
 
-Ask a question during a meeting; get the moments from past meetings that answer it, with meeting and `[mm:ss]` citations. This folder covers **retrieval**. The answer-writing LLM (`4_qa/answer/`) is not built yet.
+Ask a question during a meeting; get the moments from past meetings that answer it, with meeting and `[mm:ss]` citations. The answer LLM writes the answer from those moments (section 4.9); without it, the best line is quoted. In the meeting app people rate each answer 👍 / 👎 (section 4.6).
 
 ## 4.1 Architecture: two-stage hybrid retrieval
 
@@ -113,6 +113,8 @@ The bridge runs the knowledge base in-process (`1_ingestion/ui/knowledge.py` →
 
 **Demo set:** the bridge also loads the 20 synthetic test meetings (`4_qa/demo/synthetic_demo.json`, built by `build_demo_seed.py`; invented people), labelled with the space "Demo: synthetic" in every citation. They need no approval, are never touched by the approval hooks, and are embedded again only when the set, the model or the day changes (their dates are "days ago", so "last week" stays true). `5_data/qa/synthetic/test.jsonl` has 409 questions about them with known answers. `LIVEMINUTES_KB_DEMO=0` removes them. Every question searches all stored meetings (approved and demo); a per-team scope is not built yet.
 
+**Feedback on answers.** Under each answer the Ask panel asks **Was this helpful?** 👍 / 👎, with an optional note on 👎. The bridge keeps every answer and vote in the asking meeting's `sessions/<meeting>/ask.jsonl` (append-only; `1_ingestion/ui/askfeedback.py`; format in [UI_CONTRACT.md](UI_CONTRACT.md#ask_sourcequestion-meeting)). The knowledge base doesn't read it: nothing is re-ranked or re-tuned from votes. The daily drift check reports the counts and the share of 👎 ([MONITORING.md](../MONITORING.md) section 5).
+
 ## 4.7 Confidence score and citations
 
 Every answer carries a **confidence score**: the estimated chance that the cited moments (top 3) contain the answer (`4_qa/answer/confidence.py`). Features come from the search itself: share of the question's words found in the sources, the best moment's BM25 score, how close result 2 is to result 1, whether the top 3 agree on one meeting, and (with the model) the best cosine and whether keyword and meaning search agree. A logistic regression maps them to a probability, fitted on the dev question sets (`kb_benchmark.py --fit`) and checked on test:
@@ -158,8 +160,7 @@ The extractive answer (quote the best line) is correct 22% of the time (grader o
 
 ## 4.10 Known gaps / next
 
-- Answer LLM that rewrites the extractive answer from the same citations (`4_qa/answer/`).
-- Postgres + pgvector on Cloud SQL for a shared, persistent index (today: in memory, rebuilt from the approvals at start-up).
+- Use the 👍 / 👎 feedback (section 4.6): today it's only kept and counted, with no alarm on the share of 👎.
 - Stronger vector side: a larger embedding model or a cross-encoder / LightGBM reranker (`4_qa/retrieval/reranker/`).
 - Better card summaries (BART or LLM); LLM extraction of decisions/actions (Feature 2).
 - Human-reviewed live-question set (`5_data/synthetic/qa/`).
