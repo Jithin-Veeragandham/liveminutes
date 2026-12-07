@@ -163,7 +163,7 @@ def ask(question, meeting=None):
     lines = meeting.lines()[-CONTEXT_LINES:] if meeting is not None and getattr(meeting, "live", False) else []
     out = _kb.ask(question, context_lines=lines)
     sources = [{"id": c["meeting_id"], "title": c["title"], "date": c["date"], "snippet": c["quote"],
-                "space": c.get("space", ""),
+                "space": c.get("space", ""), "demo": c.get("demo", False),
                 "n": c["n"], "at": c["at"], "span": c["span"], "speaker": c["speaker"], "why": c["why"],
                 "chunk_id": c["chunk_id"], "line_ids": c["line_ids"],
                 "approved_item": (c["approved_item"] or {}).get("text")}

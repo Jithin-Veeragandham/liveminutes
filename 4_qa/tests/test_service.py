@@ -269,6 +269,7 @@ def test_demo_meetings_are_searchable_labelled_and_survive_approval_cleanup():
     assert k.seed(demo()) == 2 and k.size() == 0       # not counted as approved meetings
     out = k.ask("What price did we set for the starter plan?")
     assert out["citations"][0]["meeting_id"] == "seed-0" and out["citations"][0]["space"] == "Demo: synthetic"
+    assert out["citations"][0]["demo"] is True                       # the app shows no "Open meeting" for it
     assert k.rebuild([]) == 0 and len(store.meetings()) == 2          # cleanup leaves the demo set alone
     again = KnowledgeBase(truth, FakeEmbedder(), store=store)        # restart: loaded, not embedded again
     assert again.demo_ids == {"seed-0", "seed-1"} and again.seed(demo()) == 0
@@ -284,3 +285,12 @@ def test_demo_set_file_matches_the_qa_test_questions():
     qs = [json.loads(line) for line in open(os.path.join(REPO, "5_data", "qa", "synthetic", "test.jsonl"))]
     assert len(d["meetings"]) == 20 and {"seed-" + q["meeting_id"] for q in qs} <= {m["meeting_id"] for m in d["meetings"]}
     assert all(m["transcript"] and m["days_ago"] >= 1 for m in d["meetings"])
+
+
+def test_the_quote_is_the_line_that_supports_the_llms_answer():
+    from compose_answer import best_line
+    chunk = ("[00:10] Ben: Okay, names. I've got three. Kiko, Pepper, and Olli.\n"
+             "[00:14] Priya: Pepper's cute but you'd say pepper while cooking.")
+    q = "Why was Pepper turned down as a wake word?"
+    assert "names" in best_line(q, chunk)[2]                         # the question alone: a tie, the longer line
+    assert "cooking" in best_line(q, chunk, "Because people say pepper while cooking [1].")[2]

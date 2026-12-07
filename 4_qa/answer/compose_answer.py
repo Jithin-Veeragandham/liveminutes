@@ -37,10 +37,11 @@ WANTS = [  # (question asks for ..., a line that has it)
 ]
 
 
-def best_line(question, chunk_text):
+def best_line(question, chunk_text, answer=""):
     """The line sharing the most question words (stemmed), plus a point when it has the kind of thing the question
-    asks for (a date for "when", a number for "how much"); ties go to the longer line."""
-    asked = set(tokenize(question))
+    asks for (a date for "when", a number for "how much"); ties go to the longer line. With the LLM's answer, its
+    words count too, so the quote is the line that supports the answer, not only the one that repeats the question."""
+    asked = set(tokenize(question)) | set(tokenize(re.sub(r"\[\d+\]", " ", answer)))
     wants = [has for ask, has in WANTS if ask.search(question)]
 
     def fit(t):
@@ -104,17 +105,18 @@ def explanation(conf, n_meetings):
     return "; ".join(bits) + "."
 
 
-def compose(question, results, meetings, approved_items, conf, top=TOP):
+def compose(question, results, meetings, approved_items, conf, top=TOP, answer=""):
     """meetings: {meeting_id: {"title", "date" (YYYY-MM-DD), "label" (e.g. "Nov 18")}};
     approved_items: {meeting_id: [{"id", "kind", "text", "owner", "due", "line_ids"}]}.
-    results carry "line_ids" (transcript line ids of the chunk) when the meeting came from approved minutes."""
+    results carry "line_ids" (transcript line ids of the chunk) when the meeting came from approved minutes.
+    answer: the LLM's answer, when there is one (it steers which line each citation quotes)."""
     top = results[:top]
     if not top:
         return {"answer": "Nothing in the approved minutes matches that yet.", "confidence": None, "citations": []}
     citations = []
     for n, r in enumerate(top, 1):
         m = meetings.get(r["meeting_id"], {})
-        line = best_line(question, r["text"])
+        line = best_line(question, r["text"], answer)
         item = approved_item_in(r, approved_items.get(r["meeting_id"], []), question)
         citations.append({
             "n": n, "meeting_id": r["meeting_id"], "title": m.get("title") or r["meeting_id"], "date": m.get("date", ""),
