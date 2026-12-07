@@ -458,8 +458,9 @@ def status(meeting, notes_job, organizer):
         "enabled": enabled or st is None,                 # a finished meeting's saved notes count as on
         "reason": notes_job.reason if (organizer and notes_job and not enabled and st is not None) else "",
         "live": meeting.live and st is not None,
-        "model": (notes_job.model if enabled else (saved or {}).get("model", "")).split(":", 1)[-1],
-        "engine": (notes_job.engine if enabled else (saved or {}).get("engine")) or "llm",   # "baseline" after a switch
+        # who writes (or wrote) these notes: the running job for a meeting it is following, else what was saved
+        "model": (notes_job.model if enabled and st is not None else (saved or {}).get("model", "")).split(":", 1)[-1],
+        "engine": (notes_job.engine if enabled and st is not None else (saved or {}).get("engine")) or "llm",
         "interval_s": (st.interval_s if st is not None else (saved or {}).get("interval_s"))
                       or __import__("settings").NOTES_INTERVAL_S,
         "updates": st.part if st is not None else len(ok),
@@ -473,7 +474,8 @@ def status(meeting, notes_job, organizer):
     }
     if organizer:
         out["history"] = [{k: h.get(k) for k in ("time", "ms", "part", "status", "from", "to", "lines", "words",
-                                                 "seconds", "input_tokens", "output_tokens", "error", "note", "sent")}
+                                                 "seconds", "input_tokens", "output_tokens", "error", "note", "sent",
+                                                 "engine")}
                           for h in hist[-30:]]
         if notes_job is not None and enabled:
             import time as _t
