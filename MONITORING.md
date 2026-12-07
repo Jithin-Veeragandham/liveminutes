@@ -69,7 +69,9 @@ fire on normal meeting-to-meeting variation, not an independent false-alarm rate
 
 **Run on the live app** (`python3 monitoring/drift_cusum.py prod <sessions>` on the server; only counts are
 returned): 2 meetings with live notes so far, both approved, 0 of 2 and 0 of 5 summary points edited. That's
-under the minimum of 20, so there is no baseline yet and the detector only reports the rates.
+under the minimum of 20, so there is no baseline yet and the detector only reports the rates. It also reports
+`ask_feedback`: Ask answers given and 👍 / 👎 votes (each person's latest per answer), summed over meetings, and the
+share of 👎 (`down_share`, `null` until someone votes). No alarm uses it.
 
 **Why two signals.** In the live app there's no reference summary, so BERTScore can't be computed. The edit rate is
 the only label-like signal there, and it needs volume. The test-split signal catches a change in the model itself
@@ -235,5 +237,6 @@ gcloud compute ssh liveminutes --zone us-central1-a --tunnel-through-iap \
 ```
 
 Expected (Dec 2026): 2 meetings with live notes, edit rate 0. That's under the minimum of 20, so it reports
-`no baseline yet`. On the server the daily timer runs the same check with `--act`; to see its last run:
+`no baseline yet`. The output also has `ask_feedback: {answers, up, down, down_share}`. On the server the daily
+timer runs the same check with `--act`; to see its last run:
 `gcloud compute ssh liveminutes --zone us-central1-a --tunnel-through-iap --command "journalctl -t liveminutes-drift -n 20"`.

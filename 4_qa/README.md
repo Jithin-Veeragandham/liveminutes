@@ -6,8 +6,8 @@ timestamp.
 
 It finds the moments, then answers from them with a confidence score and numbered citations (`answer/`): the
 answer quotes the best line, or the approved minutes item said there. In the meeting app it indexes **approved
-minutes only** (`service.py`, wired in by `1_ingestion/ui/knowledge.py`). An LLM that rewrites the answer
-from the same citations would make it a full RAG (retrieval-augmented generation) system.
+minutes only** (`service.py`, wired in by `1_ingestion/ui/knowledge.py`). With an LLM key, the app has an LLM write
+the answer from the same citations (`answer/llm_answer.py`, [`docs/QA.md`](../docs/QA.md) 4.9); people rate each answer 👍 / 👎.
 
 Benchmark numbers and full design notes: [`docs/QA.md`](../docs/QA.md).
 
@@ -97,6 +97,7 @@ WHEN SOMEONE ASKS  (ask.py)
 | `../5_data/qa/` | Question sets with answers and evidence: AMI dev/eval, synthetic dev/test with Storyboard B tags. |
 | `../6_evaluation/qa/kb_benchmark.py` | Scores the knowledge base on those sets (team and corpus scope, by B group) and fits the confidence score. |
 | `../1_ingestion/ui/knowledge.py` | The bridge's side: starts the knowledge base, feeds it the approval hooks, answers the Ask panel. |
+| `../1_ingestion/ui/askfeedback.py` | Keeps each Ask panel answer and people's 👍 / 👎 on it in `sessions/<meeting>/ask.jsonl`. The knowledge base doesn't read it. |
 | `../6_evaluation/qa/chunk_ablation.py` | Compares chunk sizes (30 s to 4 min, and 60 s + neighbours); results in `docs/QA.md` 4.5. |
 | `../6_evaluation/qa/qa_metrics.py` | hit@k, recall@k, MRR, nDCG@10, latency. |
 | `../docs/QA.md` | Full reference: architecture, commands, benchmark results, known gaps. |

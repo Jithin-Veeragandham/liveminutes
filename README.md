@@ -10,7 +10,8 @@ CS6170 AI Capstone, Northeastern. This README covers the **summarization baselin
 - **Summarization** ([`2_summarization/`](2_summarization/)): turns a meeting transcript into a short summary. We measure it on the AMI meeting corpus against human-written summaries.
 - **Action items** ([`3_action_items/`](3_action_items/)): finds each task, its owner and its due date in a transcript. Two baselines so far (rules, and a zero-shot classifier), scored on AMI and on the synthetic meetings ([section 8](#8-action-items-feature-2-baselines)).
 - **Layout of each feature folder** (`2_summarization/`, `3_action_items/`): `baselines/` (the comparison systems), `llm/` (the release system: one LLM call writes the summary and the action items), `tuning/` (dev-split tuning and its results), shared code (`run.py`, `settings.py`) on top.
-- **Not built yet:** Q&A over past meetings (`4_qa/`), AWS deployment (`7_infra/`).
+- **Q&A over past meetings** ([`4_qa/`](4_qa/README.md)): the Ask panel answers from approved minutes (and 20 demo meetings), with citations and a confidence score. People rate each answer 👍 / 👎. On the live site the index is Postgres + pgvector on Cloud SQL ([docs/QA.md](docs/QA.md)).
+- **Not built yet:** AWS deployment (`7_infra/`).
 
 ## 2. Data
 
@@ -205,7 +206,7 @@ curl http://127.0.0.1:8776/health          # -> ok
 
 **Participants' live view.** Once everyone has said yes, the bot posts one chat message with a link and a 6-character access code.
 - **Joining:** participants open the link, type the code and pick their name. That's name selection, not a login.
-- **What they can do:** follow the live transcript, summary and action items; edit and approve them (every change goes into an append-only edit log); approve and export the minutes.
+- **What they can do:** follow the live transcript, summary and action items; edit and approve them (every change goes into an append-only edit log); approve and export the minutes; ask about past meetings and rate each answer 👍 / 👎.
 - **Organizer:** your own view of a meeting is on http://localhost:8776/live (click the meeting). It's the only UI: the old pages are gone.
 
 **Live summary and action items (LLM).** With a free Gemini key, the summary and action items are written by the LLM during the meeting (Jithin's live notes). Add three lines to `../.env`, then run `dc up -d` (it restarts the bridge with them):
@@ -220,7 +221,7 @@ LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite
 - **The countdown:** under **Summary** and **Action items**, "Updated 20 s ago · next in 10 s". The thin bar fills up until the next update. While Gemini answers it says "Updating the summary…".
 - **When it's slow or fails:** "Summary update delayed" shows when an update takes over 20 s, fails (a rate limit, a network error) or is held back by the 10-a-minute cap. The page keeps the last notes and tries again at the next update, with the same lines. In the organizer view, the **Activity** tab lists every update with how long it took, its tokens, and the exact text sent.
 - **Edits are safe:** once someone edits, approves or deletes an item, later updates don't change it. Approved minutes stay as approved.
-- **Labels:** with real notes, there's no "Sample data" label. Ask stays sample data until the knowledge base is connected.
+- **Labels:** with real notes, there's no "Sample data" label. Ask shows sample answers only while the knowledge base starts, or when it's off (`LIVEMINUTES_KB=0`).
 - **No key:** the page shows sample data, labelled, as before. The organizer sees "Live summary is off" and why.
 
 **Share outside this computer** with a free Cloudflare quick tunnel (no account). Without it, links point to localhost and only open on this computer; the organizer view says so. Through the tunnel, only the participant pages answer. Quick tunnels don't pass the live stream on, so pages opened through one update by polling ("Live · polling" in the header).
