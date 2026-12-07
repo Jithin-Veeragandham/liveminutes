@@ -772,17 +772,22 @@ def setup(app, bridge):
         return web.json_response({"stopped": True, "ended": True, "bot_left": left, "attendee_status": status})
 
     async def notes_engine(request):
-        """GET: which engine writes the live notes. POST {"engine": "llm" | "baseline"}: switch it for every
-        meeting from its next update, no restart (the rollback: deploy/gcp/notes_engine.sh)."""
+        """GET: which engine writes the live notes. POST {"engine": "llm" | "baseline", "reason"?}: switch it for
+        every meeting from its next update, no restart (the rollback: deploy/scripts/notes_engine.sh, or the drift
+        check, monitoring/drift_cusum.py --act). The log line "live notes engine: baseline ..." emails the alert
+        address (deploy/terraform/monitoring.tf)."""
         job = bridge.notes
         if request.method == "POST":
             organizer_write(request)
-            body = await body_of(request, 200)
+            body = await body_of(request, 1000)
             try:
                 job.set_engine(str(body.get("engine") or ""))
             except (ValueError, RuntimeError) as e:
                 raise fail(400, "invalid", str(e)) from None
-            log.info("live notes engine: %s (%s)", job.engine, job.model if job.enabled else job.reason)
+            reason = " ".join(str(body.get("reason") or "").split())[:300] or "none given"
+            who = access.signed_in_email(request) or "this server"
+            log.warning("live notes engine: %s (%s), switched by %s, reason: %s", job.engine,
+                        job.model if job.enabled else job.reason, who, reason)
         return web.json_response(job.status())
 
     # ---------- pages ----------

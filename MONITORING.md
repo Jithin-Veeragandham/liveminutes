@@ -83,11 +83,12 @@ against this reference.
 > h = 5σ, with δ = 0.5σ above its baseline (*threshold*), accumulated per meeting over the meetings since the last
 > reset, with at least 20 meetings with live notes in the baseline (*window*), **or** the monthly test-split re-run
 > drops past h = 5σ (AMI 0.0466 / synthetic 0.0380 BERTScore), **then**:
-> 1. if the summaries are clearly broken, switch the live notes to the deterministic baseline at once
->    (`deploy/scripts/notes_engine.sh baseline`, or Actions → Notes engine; no restart);
-> 2. re-run the test evals to tell where the change is: a model change (scores drop on the fixed test split) or the
+> 1. **automatically**, the live notes fall back to the deterministic baseline (TextRank + rules), with no restart,
+>    and an **email** goes to the alert address saying it happened and why. Next, a person:
+> 2. re-runs the test evals to tell where the change is: a model change (scores drop on the fixed test split) or the
 >    meetings (scores hold, edits rise);
-> 3. then re-tune the prompt, or move to another pinned model, or roll back the code (`deploy/scripts/deploy.sh --ref <commit>`)
+> 3. then re-tunes the prompt, moves to another pinned model or rolls back the code (`deploy/scripts/deploy.sh --ref <commit>`),
+>    and switches the notes back to Gemini (`deploy/scripts/notes_engine.sh llm`) once that passes the gate
 >
 > (*action*). **Owner:** Jithin Veeragandham. **Data:** the edit logs and approved minutes of the meetings in the window, plus the
 > Week 8 test split. **Gate:** the new prompt or model passes the deploy gate (Week 11 decision rule, below)
@@ -95,6 +96,19 @@ against this reference.
 
 There's no retraining: we don't train Gemini. The actions are switching to the baseline, re-tuning the prompt,
 changing the pinned model, or rolling back.
+
+**How the automatic part works:**
+- **Detecting:** `monitoring/drift_cusum.py --act`. On the server a daily timer runs the live-app check
+  (`liveminutes-drift.timer`, 11:00 UTC, installed by `deploy/vm/up.sh`); the test-split re-run is
+  `drift_cusum.py test --act`.
+- **Acting:** on an alarm it switches the live notes to the baseline, with the alarm as the reason.
+- **Emailing:** the bridge logs `live notes engine: baseline (...), switched by ..., reason: ...`, and a Cloud
+  Monitoring alert on that line (`deploy/terraform/monitoring.tf`, "LiveMinutes notes fell back to the baseline")
+  emails the alert address with the reason. A switch by hand (`notes_engine.sh baseline "<reason>"`, Actions →
+  Notes engine) emails the same way.
+- **Why only the fallback is automatic:** it's safe and reversible in one command, and the baseline passed the same
+  evals. Changing the prompt or model, or going back to Gemini, stays with a person (section 6). An alarm can mean
+  the model changed or only that the meetings are unusual, and only the test evals tell which.
 
 ### 5. Loop
 
@@ -111,7 +125,8 @@ changing the pinned model, or rolling back.
 
 ### 6. Human
 
-**Jithin Veeragandham** approves any new prompt or model before it serves. Nothing deploys by itself: deploys are
+**Jithin Veeragandham** gets the fallback email, and approves any new prompt or model (and the switch back to
+Gemini) before it serves. Nothing deploys by itself: deploys are
 run by hand (`deploy/scripts/deploy.sh` or the Deploy action).
 - **Against:** the deploy gate ([`deploy/gate/gate.py`](deploy/gate/gate.py)), which encodes the Week 11 decision
   rule on the logged test runs:
@@ -128,11 +143,14 @@ run by hand (`deploy/scripts/deploy.sh` or the Deploy action).
 **1. The drift check fires.** On a laptop with the repo's `.venv`; no network, no API key needed (~5 s):
 
 ```bash
-.venv/bin/python monitoring/drift_cusum.py test
+.venv/bin/python monitoring/drift_cusum.py test          # detect only
+.venv/bin/python monitoring/drift_cusum.py test --act    # detect, then fall back on the live site (needs gcloud access)
 ```
 
-Expected: `A in control: 40 meetings, max S = 2.30, alarm: None` and
-`B replayed change at meeting 41: ... alarm at meeting 62, delay 22 meetings`. It rewrites
+Expected: `A in control: 40 meetings, max S = 2.30, alarm: None`,
+`B replayed change at meeting 41: ... alarm at meeting 62, delay 22 meetings` and
+`ALARM: summary quality (BERTScore) dropped; CUSUM S = 5.9 > h = 5 at meeting 62`. With `--act`, also
+`ACTION: switching the live notes to the baseline (...)` and the switch's answer `"engine": "baseline"`. It rewrites
 `monitoring/drift_cusum_test.json` with the same numbers. In the JSON, `B_replayed_change.S` is the score path:
 near 0 until meeting 41, then climbing past 5 at meeting 62.
 
@@ -150,10 +168,11 @@ Expected: `1 passed`. It checks:
 **3. The same, live, on the deployed site** (needs a real meeting where everyone said yes to recording):
 1. Send the bot with **Live notes update every: 30 seconds**. Open the meeting at `/live/<meeting>`. Talk until
    the first summary appears: the chip says `Model: gemini-3.5-flash-lite`.
-2. Run step 1 in a terminal: the drift check fires.
-3. Act on it, as the trigger says: `deploy/scripts/notes_engine.sh baseline` (or Actions → Notes engine →
-   baseline). The script takes ~10-15 s; the chip turns amber `Fallback: TextRank + rules` within a second
-   after that, with no reload.
+2. Run `.venv/bin/python monitoring/drift_cusum.py test --act`. The drift check fires and switches the notes to
+   the baseline by itself (~10-15 s). The chip turns amber `Fallback: TextRank + rules` within a second after
+   that, with no reload.
+3. Within a few minutes the alert address gets the email "LiveMinutes notes fell back to the baseline", with the
+   reason (the alarm). (Cloud Monitoring sends at most one per 5 minutes.)
 4. Keep talking: within one update (≤ 30 s) the summary is rewritten by the baseline, and the Activity tab's
    Live notes list shows that update as **Baseline**.
 5. Switch back: `deploy/scripts/notes_engine.sh llm`. The chip returns to `Model: …`.
@@ -170,4 +189,5 @@ gcloud compute ssh liveminutes --zone us-central1-a --tunnel-through-iap \
 ```
 
 Expected (Dec 2026): 2 meetings with live notes, edit rate 0. That's under the minimum of 20, so it reports
-`no baseline yet`.
+`no baseline yet`. On the server the daily timer runs the same check with `--act`; to see its last run:
+`gcloud compute ssh liveminutes --zone us-central1-a --tunnel-through-iap --command "journalctl -t liveminutes-drift -n 20"`.

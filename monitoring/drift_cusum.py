@@ -18,17 +18,26 @@ Two signals, same statistic:
           (sessions/<id>/edits.jsonl) and notes (notes.json). Higher is worse (upper-sided CUSUM). Needs
           MIN_N meetings before its baseline means anything; below that it only reports the rates.
 
+On an alarm, --act runs the trigger's first action (MONITORING.md, "Trigger"): it switches the live notes to the
+deterministic baseline, with the alarm as the reason. That switch is logged by the bridge and emails the alert
+address (deploy/terraform/monitoring.tf, "notes fell back to the baseline"). A person then decides what next.
+
 Run (repo root):
   .venv/bin/python monitoring/drift_cusum.py test
       -> monitoring/drift_cusum_test.json (+ a summary on stdout)
+  .venv/bin/python monitoring/drift_cusum.py test --act      (on alarm: deploy/scripts/notes_engine.sh baseline)
   python3 drift_cusum.py prod <sessions dir>          (standard library only: runs on the server as is)
       -> JSON on stdout (saved as monitoring/drift_cusum_prod.json): per-meeting counts only, no content
+  python3 drift_cusum.py prod <sessions dir> --act    (on the server, daily: deploy/vm/up.sh installs the timer;
+                                                     on alarm: switches the bridge at localhost:8776 itself)
 """
 import json
 import os
 import re
 import statistics as st
+import subprocess
 import sys
+import urllib.request
 
 K, H = 0.5, 5.0          # in units of the reference sigma: delta = K * sigma, lambda = H * sigma
 MIN_N = 20               # meetings before a baseline (and so an alarm) counts
@@ -48,9 +57,22 @@ def cusum(values, mu, sigma, lower=True, k=K, h=H):
     return path, alarm
 
 
+def fall_back(reason, local_bridge=False):
+    """The trigger's first action: switch the live notes to the baseline. local_bridge: we run on the server."""
+    print(f"ACTION: switching the live notes to the baseline ({reason})", flush=True)
+    if local_bridge:
+        req = urllib.request.Request("http://localhost:8776/live/api/notes-engine", method="POST",
+                                     data=json.dumps({"engine": "baseline", "reason": reason}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        print(urllib.request.urlopen(req, timeout=60).read().decode())
+    else:
+        subprocess.run(["bash", os.path.join(REPO, "deploy", "scripts", "notes_engine.sh"), "baseline", reason],
+                       check=True)
+
+
 # ================= test split =================
 
-def test_split():
+def test_split(act=False):
     sys.path.insert(0, os.path.join(REPO, "2_summarization", "tuning"))
     import all_models_table as t
     rows = {name: pred for name, mode, pred in t.MODELS if mode == "live 120s"}
@@ -104,6 +126,12 @@ def test_split():
           f"{out['B_replayed_change']['mean_after']}; alarm at meeting "
           f"{b_alarm + 1 if b_alarm is not None else None}, delay {out['B_replayed_change']['delay_meetings']} meetings")
     print(f"wrote {os.path.relpath(path, REPO)}")
+    if b_alarm is not None:
+        print(f"ALARM: summary quality (BERTScore) dropped; CUSUM S = {b_path[b_alarm]:.1f} > h = {H:g} at meeting "
+              f"{b_alarm + 1}, {out['B_replayed_change']['delay_meetings']} meetings after the change")
+        if act:
+            fall_back(f"drift alarm (test-split replay): BERTScore CUSUM {b_path[b_alarm]:.1f} > {H:g} at meeting "
+                      f"{b_alarm + 1}")
 
 
 # ================= production: how much of the summary people corrected =================
@@ -125,7 +153,7 @@ def sentences(summary):
     return out
 
 
-def prod(sessions):
+def prod(sessions, act=False):
     rows = []
     for name in sorted(os.listdir(sessions)):
         d = os.path.join(sessions, name)
@@ -155,15 +183,22 @@ def prod(sessions):
         mu, sigma = st.mean(ref), max(st.stdev(ref), 0.01)
         path, alarm = cusum(rates, mu, sigma, lower=False)
         out.update(mu=round(mu, 4), sigma=round(sigma, 4), S=path, alarm_at=alarm)
+        if alarm is not None and act:
+            print(json.dumps(out, indent=1))
+            fall_back(f"drift alarm (live app): summary edit rate CUSUM {path[alarm]:.1f} > {H:g} at meeting "
+                      f"{alarm + 1} of {len(rates)}", local_bridge=True)
+            return
     else:
         out["status"] = f"{len(rates)} meetings with live notes: under {MIN_N}, so no baseline yet (rates only)"
     print(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 2 and sys.argv[1] == "test":
-        test_split()
-    elif len(sys.argv) >= 3 and sys.argv[1] == "prod":
-        prod(sys.argv[2])
+    act = "--act" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--act"]
+    if args[:1] == ["test"]:
+        test_split(act)
+    elif len(args) >= 2 and args[0] == "prod":
+        prod(args[1], act)
     else:
         sys.exit(__doc__)
