@@ -1,0 +1,124 @@
+# Monitoring
+
+## Drift: live summaries
+
+**AI feature:** the live meeting summary. Gemini `gemini-3.5-flash-lite` rewrites it every 30 s or 120 s of meeting
+(picked in Send bot), from the new transcript lines plus the summary so far
+([`2_summarization/llm/summarizer.py`](2_summarization/llm/summarizer.py), [`1_ingestion/notes.py`](1_ingestion/notes.py)).
+**Owner:** Jithin Veeragandham.
+
+Detector: [`monitoring/drift_cusum.py`](monitoring/drift_cusum.py). Its outputs, committed:
+[`monitoring/drift_cusum_test.json`](monitoring/drift_cusum_test.json) (test split) and
+[`monitoring/drift_cusum_prod.json`](monitoring/drift_cusum_prod.json) (the live app's meetings).
+
+### 1. What drifts
+
+| Kind | Source | Pattern | Example for LiveMinutes |
+|---|---|---|---|
+| **p(X)** | Our own pipeline in front of the model: the meeting platform, Attendee, Groq Whisper | **Sudden** | Teams changes its page and the speaker labels break: every line becomes "Unknown speaker". This already happened once: a clock mismatch inside Attendee's Teams bot, fixed by `1_ingestion/patches/teams-speaker-clock.patch`. Or Groq updates `whisper-large-v3-turbo` and the transcript changes. |
+| **p(X)** | The meetings themselves | **Gradual** | New projects, product names and jargon; more speakers or longer meetings than the AMI and synthetic test meetings. Whisper mishears new names, and the summary inherits the errors. |
+| **The model's behaviour (p(ŷ \| X))** | Google, behind the same model name | **Sudden** | Google updates the model behind `gemini-3.5-flash-lite` without a name change: same transcript in, different summary out (slide row 5). |
+| **p(y \| X)** | The people reading the minutes | **Rare, gradual** | What a good summary is changes, e.g. teams want decisions listed separately, or shorter minutes. |
+
+The two sudden ones are the most likely and the most damaging, so the detector is tuned to catch a step change.
+
+### 2. Labels
+
+- **Who:** the meeting's attendees. Every edit, delete and approval of the minutes is written to the meeting's
+  append-only edit log, `sessions/<meeting>/edits.jsonl` ([`1_ingestion/ui/editlog.py`](1_ingestion/ui/editlog.py)),
+  with who and when. Each attendee approves the minutes, or the organizer approves for everyone (recorded with a
+  reason). An edited summary point is a label that the generated one was wrong. Approved minutes are a weak label
+  that the rest was acceptable.
+- **How long:** edits come during the meeting or soon after; approval usually within the day. Until then a
+  meeting has no label.
+- **Never labelled:**
+  - meetings nobody edits or approves (silence is not a "correct" label);
+  - meetings where someone said no to recording (everything is deleted, by design);
+  - people who were discussed but absent (they can't correct anything);
+  - Demo meetings (scripted).
+- **Only on the test split** are there reference summaries, so BERTScore and ROUGE can only be computed there: the
+  AMI human-written summaries and the synthetic meetings' references (the Week 8 test split).
+
+### 3. Detector
+
+One-sided **CUSUM** (slide 9) on z-scores against a reference window:
+`S_t = max(0, S_{t-1} + z_t - k)`, alarm when `S_t > h`.
+We use `k = 0.5σ` (δ) and `h = 5σ` (λ), in units of the reference spread:
+- a 1σ step is found in roughly 10 meetings;
+- with no drift, a false alarm comes about once in ~900 meetings (for normal data).
+
+| | Test split (reference summaries) | Live app (no references) |
+|---|---|---|
+| **Signal** | Per-meeting BERTScore F1 of the live summary, 5 runs averaged per meeting | Per-meeting share of summary points people edited or deleted (from `edits.jsonl` and `notes.json`) |
+| **Direction** | Alarm on a **drop** | Alarm on a **rise** |
+| **Window** | Per meeting, accumulated; reference = the 20 meetings of each dataset with the deployed prompt | Per meeting, accumulated; reference = the first 20 meetings with live notes |
+| **δ (k = 0.5σ)** | AMI 0.0047, synthetic 0.0038 BERTScore (σ = 0.0093 and 0.0076) | 0.5 × the reference σ of the edit rate (σ at least 0.01) |
+| **λ (h = 5σ)** | AMI 0.0466, synthetic 0.0380 BERTScore | 5 × the reference σ |
+| **Minimum n** | 20 meetings per dataset | 20 meetings with live notes before any alarm counts |
+| **Expected delay** | ~10 meetings for a 1σ drop; 22 for the 0.8σ change replayed below | ~10 meetings after a sustained rise of 1σ |
+
+**Run on the test split** (`.venv/bin/python monitoring/drift_cusum.py test`):
+
+| Run | Stream | Result |
+|---|---|---|
+| A: in control | The 40 test meetings (20 AMI, 20 synthetic) with the deployed prompt | **No alarm.** Highest S = 2.30, threshold h = 5. |
+| B: replayed change | The same 40, then the same meetings as answered by the previous prompt (v0): a real, measured change in the model's output on identical inputs, i.e. what a silent model update would look like | **Alarm at meeting 62, 22 meetings after the change.** Mean BERTScore dropped 0.8695 → 0.8628 (−0.007, under 1σ). |
+
+The reference mean and σ come from the same 40 meetings that run A replays. So run A shows the threshold doesn't
+fire on normal meeting-to-meeting variation, not an independent false-alarm rate.
+
+**Run on the live app** (`python3 monitoring/drift_cusum.py prod <sessions>` on the server; only counts are
+returned): 2 meetings with live notes so far, both approved, 0 of 2 and 0 of 5 summary points edited. That's
+under the minimum of 20, so there is no baseline yet and the detector only reports the rates.
+
+**Why two signals.** In the live app there's no reference summary, so BERTScore can't be computed. The edit rate is
+the only label-like signal there, and it needs volume. The test-split signal catches a change in the model itself
+(e.g. Google updating the model): re-run the test evals for the deployed prompt (the same command as the deploy
+gate's runs) **monthly, and whenever Google announces a model update**, then run the detector on the new scores
+against this reference.
+
+### 4. Trigger
+
+> **When** the share of summary points people edit or delete (*signal*) crosses the CUSUM threshold
+> h = 5σ, with δ = 0.5σ above its baseline (*threshold*), accumulated per meeting over the meetings since the last
+> reset, with at least 20 meetings with live notes in the baseline (*window*), **or** the monthly test-split re-run
+> drops past h = 5σ (AMI 0.0466 / synthetic 0.0380 BERTScore), **then**:
+> 1. if the summaries are clearly broken, switch the live notes to the deterministic baseline at once
+>    (`deploy/scripts/notes_engine.sh baseline`, or Actions → Notes engine; no restart);
+> 2. re-run the test evals to tell where the change is: a model change (scores drop on the fixed test split) or the
+>    meetings (scores hold, edits rise);
+> 3. then re-tune the prompt, or move to another pinned model, or roll back the code (`deploy/scripts/deploy.sh --ref <commit>`)
+>
+> (*action*). **Owner:** Jithin Veeragandham. **Data:** the edit logs and approved minutes of the meetings in the window, plus the
+> Week 8 test split. **Gate:** the new prompt or model passes the deploy gate (Week 11 decision rule, below)
+> before it serves.
+
+There's no retraining: we don't train Gemini. The actions are switching to the baseline, re-tuning the prompt,
+changing the pinned model, or rolling back.
+
+### 5. Loop
+
+- **Direct loop (avoided):** if approved minutes became evaluation data or prompt examples, the model's own output
+  would shape how it's judged. They don't. The test split is fixed (its file hash is recorded in every run,
+  `split_file_sha256`), and the AMI human-written summaries stay held out.
+- **Carry-forward within a meeting:** each update rewrites the summary from the summary so far plus the new lines,
+  so an early mistake can persist. People's edits are frozen: later LLM updates can't overwrite an edited or
+  approved point (`ui/editlog.py`).
+- **Across meetings:** only **approved** minutes go to the knowledge base (`adapters.minutes_approved`). A later
+  meeting's summary never reads them.
+- **The signal itself can drift:** people may stop correcting a summary they've learned to distrust. Then the edit
+  rate falls while quality falls. So the monthly test-split re-run doesn't depend on users at all.
+
+### 6. Human
+
+**Jithin Veeragandham** approves any new prompt or model before it serves. Nothing deploys by itself: deploys are
+run by hand (`deploy/scripts/deploy.sh` or the Deploy action).
+- **Against:** the deploy gate ([`deploy/gate/gate.py`](deploy/gate/gate.py)), which encodes the Week 11 decision
+  rule on the logged test runs:
+  - BERTScore per Storyboard B-slice group (Time, People, Intent) must not fall below the TextRank and BART rivals;
+  - the engine must beat the TextRank baseline;
+  - no more than 0.005 regression against the previous release;
+  - a gender gap of at most 0.05;
+  - the logged runs must match the prompt and model being deployed.
+- **Overrides:** a deploy that fails the gate can only go out with an override. The override shows why it failed,
+  requires a written reason, and needs an approval in GitHub's `gate-override` environment. Both are logged.
