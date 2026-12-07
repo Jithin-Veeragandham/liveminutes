@@ -204,6 +204,28 @@ if [ $BOOT = 0 ]; then
 fi
 log "up: https://$HOST  notes: $NOW_ENGINE"
 
+# ---- daily drift check (MONITORING.md): the live app's summary edit rate, CUSUM; on an alarm it switches the
+# notes to the baseline itself (--act), which emails the alert address. Under 20 meetings it only reports. ----
+cat > /etc/systemd/system/liveminutes-drift.service <<UNIT
+[Unit]
+Description=LiveMinutes drift check (monitoring/drift_cusum.py prod --act)
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 $REPO/monitoring/drift_cusum.py prod $REPO/1_ingestion/sessions --act
+SyslogIdentifier=liveminutes-drift
+UNIT
+cat > /etc/systemd/system/liveminutes-drift.timer <<'UNIT'
+[Unit]
+Description=LiveMinutes drift check, daily
+[Timer]
+OnCalendar=*-*-* 11:00:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now liveminutes-drift.timer >/dev/null 2>&1 || log "could not enable the drift check timer"
+
 # ---- warm-up: load Chrome and the bot's Python into memory, so the first meeting doesn't read them from disk ----
 # (Chrome starts in ~28 s from a cold cache, ~2 s warm.) In the background: the site is already up.
 ( docker run --rm --entrypoint "" attendee-attendee-worker-local:latest sh -c \

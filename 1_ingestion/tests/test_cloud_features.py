@@ -172,3 +172,18 @@ def test_a_finished_meeting_shows_the_model_that_wrote_it_not_the_current_one(tm
     job = SimpleNamespace(enabled=True, engine="baseline", model="baseline:TextRank + rules", reason="")
     out = live_notes.status(finished, job, organizer=False)
     assert out["model"] == "gemini-3.5-flash-lite" and out["engine"] == "llm"   # not the baseline running now
+
+
+async def test_a_switch_to_the_baseline_logs_who_and_why_for_the_email_alert(app, caplog):
+    b, client = app
+    b.notes = notes.LiveNotes(provider=FakeLLM(), engine="llm")
+    try:
+        r = await client.post("/live/api/notes-engine",
+                              json={"engine": "baseline", "reason": "drift alarm (test-split replay): CUSUM 5.9 > 5"})
+        assert r.status == 200 and (await r.json())["engine"] == "baseline"
+        line = [m for m in caplog.messages if m.startswith("live notes engine: baseline")][-1]
+        # deploy/terraform/monitoring.tf emails on this line: it must say "reason:" (and so who switched and why)
+        assert "switched by this server" in line and "reason: drift alarm (test-split replay): CUSUM 5.9 > 5" in line
+    finally:
+        b.notes.set_engine("llm")
+        (settings.SESSIONS_DIR / ".notes_engine").unlink(missing_ok=True)

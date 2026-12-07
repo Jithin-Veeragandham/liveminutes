@@ -119,3 +119,37 @@ resource "google_billing_budget" "monthly" {
 }
 
 data "google_project" "this" {}
+
+# The live notes fell back to the deterministic baseline: by hand (deploy/scripts/notes_engine.sh, Actions -> Notes
+# engine) or by the drift check's alarm (monitoring/drift_cusum.py --act). The bridge logs
+# "live notes engine: baseline (...), switched by ..., reason: ..."; this emails it (MONITORING.md, "Trigger").
+resource "google_monitoring_alert_policy" "fallback" {
+  display_name          = "LiveMinutes notes fell back to the baseline"
+  combiner              = "OR"
+  notification_channels = [google_monitoring_notification_channel.email.id]
+  conditions {
+    display_name = "live notes engine: baseline"
+    condition_matched_log {
+      filter = join(" AND ", [
+        "resource.type=\"gce_instance\"",
+        "jsonPayload.container.name=\"/attendee-liveminutes-bridge-1\"",
+        "jsonPayload.message:\"live notes engine: baseline\"",
+        "jsonPayload.message:\"reason:\"", # a switch, not the bridge starting up on the saved engine
+      ])
+      label_extractors = {
+        reason = "REGEXP_EXTRACT(jsonPayload.message, \"reason: (.*)\")"
+      }
+    }
+  }
+  alert_strategy {
+    notification_rate_limit {
+      period = "300s"
+    }
+    auto_close = "1800s"
+  }
+  documentation {
+    content   = "The live notes switched from Gemini to the deterministic baseline (TextRank + rules). Reason: $${log.extracted_label.reason}. Meetings keep running; their notes now come from the baseline. Next (MONITORING.md, Trigger): re-run the test evals to tell a model change from unusual meetings, then re-tune the prompt, pin another model or roll back. Back to Gemini: deploy/scripts/notes_engine.sh llm."
+    mime_type = "text/markdown"
+  }
+  depends_on = [google_project_service.apis]
+}
