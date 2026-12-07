@@ -43,8 +43,11 @@ export function notesStatus(ctx, { compact = false } = {}) {
   const fill = h("i");
   const bar = h("span", { class: "llm-bar", attrs: { "aria-hidden": "true" } }, fill);
   const iconBox = h("span", { class: "llm-icon", attrs: { "aria-hidden": "true" } });
+  // Which model writes these notes right now. It changes live when the organizer switches the notes engine
+  // (the rollback in MONITORING.md / RELEASE_PLAN.md): amber "Fallback" while the deterministic baseline runs.
+  const modelEl = h("span", { class: "chip llm-model", hidden: true });
   const el = h("div", { class: `llm-status${compact ? " llm-status--compact" : ""}`, hidden: true },
-    iconBox, h("span", { class: "llm-lines" }, textEl, compact ? null : detailEl), compact ? null : bar);
+    iconBox, h("span", { class: "llm-lines" }, textEl, compact ? null : detailEl), compact ? null : modelEl, compact ? null : bar);
   let shownKind = null;
   function render() {
     const l = ctx.snap && ctx.snap.session && ctx.snap.session.llm;
@@ -59,7 +62,12 @@ export function notesStatus(ctx, { compact = false } = {}) {
     textEl.textContent = d.text;
     el.title = d.detail ? `${d.text}. ${d.detail}` : d.text;
     if (!compact) {
-      detailEl.textContent = d.detail || (l && l.model && ctx.isOrg ? `${l.model} · every ${l.interval_s} s` : "");
+      detailEl.textContent = d.detail || (l && l.model && ctx.isOrg ? `every ${l.interval_s} s` : "");
+      const fallback = l && l.engine === "baseline";
+      modelEl.hidden = !(l && l.model);
+      modelEl.textContent = fallback ? `Fallback: ${l.model}` : `Model: ${l ? l.model : ""}`;
+      modelEl.className = `chip llm-model${fallback ? " chip--warning" : ""}`;
+      modelEl.title = fallback ? "The deterministic baseline is writing the notes (the rollback path), not the LLM" : "The LLM writing these notes";
       detailEl.hidden = !detailEl.textContent;
       bar.hidden = !(d.kind === "scheduled" || d.busy);
       bar.classList.toggle("is-busy", !!d.busy);
@@ -92,11 +100,13 @@ export function notesUpdates(ctx) {
     clear(list);
     if (!hist.length) list.appendChild(h("li", { class: "muted", text: "No update yet." }));
     for (const x of hist.slice().reverse()) {
+      const engine = x.engine === "baseline" ? h("span", { class: "chip chip--warning", text: "Baseline" })
+        : x.engine === "llm" ? h("span", { class: "chip", text: "Gemini" }) : null;
       const status = x.status === "ok" ? h("span", { class: "chip chip--success", text: `Update ${x.part}` })
         : x.status === "error" ? h("span", { class: "chip chip--danger", text: "Failed" })
         : h("span", { class: "chip", text: "Skipped" });
       const row = h("li", { class: `llm-call llm-call--${x.status}` },
-        h("time", { text: x.ms ? clockSec(x.ms) : x.time }), status,
+        h("time", { text: x.ms ? clockSec(x.ms) : x.time }), status, engine,
         x.status === "skipped" ? h("span", { class: "muted", text: x.note || "No new speech" })
           : h("span", { class: "llm-range", text: `${x.from}–${x.to} · ${x.lines} line${x.lines === 1 ? "" : "s"}` }),
         typeof x.seconds === "number" ? h("span", { class: "llm-lat", text: `${x.seconds.toFixed(1)} s` }) : null);
