@@ -16,8 +16,7 @@ Check your code against the contract:  .venv/bin/python -m pytest 1_ingestion/te
   background(bridge)               optional: async, started once with the bridge (e.g. a summarizer loop)
 
 Summary and action items come from the LLM's live notes (Jithin's notes.py + 2_summarization/llm/summarizer.py,
-turned into items by ui/live_notes.py) when the bridge has an LLM key. Without one (or for a finished meeting
-that has no notes), they are sample data (ui/fixtures/), labelled "Sample data" in the page. Demo meetings get
+turned into items by ui/live_notes.py) when the bridge has an LLM key. Without one (the summarizer off), they are sample data (ui/fixtures/), labelled "Sample data" in the page. Demo meetings get
 them from their script (labelled Demo), except while the notes run on the baseline engine (the rollback): then
 a Demo shows the baseline's notes, like a real meeting would (_baseline_demo). Ask answers from the knowledge base of
 approved minutes (ui/knowledge.py, code in 4_qa/), with sample answers while it starts. `meeting` is a ui.meeting.Meeting: .sid, .lines(),
@@ -65,11 +64,11 @@ def notes_job():
     return getattr(BRIDGE, "notes", None)
 
 
-def _llm_waiting(meeting):
-    """The LLM is on and this meeting is live, but it hasn't written notes yet: show nothing, not samples."""
+def _summarizer_on():
+    """The notes job is running (Gemini or the baseline): a meeting without notes (still waiting for the first
+    update, declined, or finished with nothing transcribed) shows empty lists, never the sample data."""
     job = notes_job()
-    s = getattr(meeting, "s", None)
-    return bool(job and job.enabled and s is not None and not s.declined)
+    return bool(job and job.enabled)
 
 
 def _baseline_demo(meeting):
@@ -97,7 +96,7 @@ def summary_source(meeting):
         return {"items": _resolve(meeting, d.get("keys", {}), d.get("summary", [])), "sample": True, "label": "Demo",
                 "note": "Demo meeting: the summary is part of the script and updates as the meeting goes."}
     book = live_notes.current(meeting)
-    if book is not None or _llm_waiting(meeting):
+    if book is not None or _summarizer_on():
         return {"items": live_notes.Book.public(book.summary) if book else [], "sample": False, "label": None, "note": ""}
     return {"items": [dict(i) for i in fixture("sample_summary.json")["items"]], "sample": True,
             "label": "Sample data", "note": SAMPLE_NOTE}
@@ -115,7 +114,7 @@ def actions_source(meeting):
         return {"items": _resolve(meeting, d.get("keys", {}), d.get("actions", [])), "sample": True, "label": "Demo",
                 "note": "Demo meeting: action items are part of the script."}
     book = live_notes.current(meeting)
-    if book is not None or _llm_waiting(meeting):
+    if book is not None or _summarizer_on():
         return {"items": live_notes.Book.public(book.actions) if book else [], "sample": False, "label": None, "note": ""}
     return {"items": [dict(i) for i in fixture("sample_actions.json")["items"]], "sample": True,
             "label": "Sample data", "note": SAMPLE_NOTE}
