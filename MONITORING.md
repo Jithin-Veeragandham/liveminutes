@@ -220,8 +220,8 @@ running, since the switch applies to every running meeting). Needs `gcloud` sign
    The alarm run rewrites `monitoring/drift_cusum_test.json` with the same numbers; `git checkout -- monitoring/drift_cusum_test.json`
    undoes that if git shows it changed.
 
-Last run: 2026-12-07, 18:02 UTC. The alarm fired, the site switched within ~7 s, and the log line was there
-with its reason. Then it switched back.
+Last run: 2026-12-07, 18:02 UTC. The alarm fired, the site switched within ~7 s, the log line was there with its
+reason, and the email arrived. Then it switched back.
 
 **5. The live-app signal.** It reads the server's meetings and prints only counts:
 
