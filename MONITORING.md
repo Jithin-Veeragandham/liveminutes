@@ -122,3 +122,52 @@ run by hand (`deploy/scripts/deploy.sh` or the Deploy action).
   - the logged runs must match the prompt and model being deployed.
 - **Overrides:** a deploy that fails the gate can only go out with an override. The override shows why it failed,
   requires a written reason, and needs an approval in GitHub's `gate-override` environment. Both are logged.
+
+### Testing it (repeat before a demo)
+
+**1. The drift check fires.** On a laptop with the repo's `.venv`; no network, no API key needed (~5 s):
+
+```bash
+.venv/bin/python monitoring/drift_cusum.py test
+```
+
+Expected: `A in control: 40 meetings, max S = 2.30, alarm: None` and
+`B replayed change at meeting 41: ... alarm at meeting 62, delay 22 meetings`. It rewrites
+`monitoring/drift_cusum_test.json` with the same numbers. In the JSON, `B_replayed_change.S` is the score path:
+near 0 until meeting 41, then climbing past 5 at meeting 62.
+
+**2. The fallback shows on a meeting page (automated).** A browser test runs a meeting with a scripted LLM,
+switches the notes engine to the baseline and back, and checks the page each time (~30 s, no API key):
+
+```bash
+.venv/bin/python -m pytest 1_ingestion/tests -m e2e -k switching_to_the_baseline
+```
+
+Expected: `1 passed`. It checks:
+- the summary's model chip reads `Model: …`, then amber `Fallback: TextRank + rules`, then `Model: …` again;
+- the organizer's update list (Activity tab → Live notes) labels the update made during the switch **Baseline**.
+
+**3. The same, live, on the deployed site** (needs a real meeting where everyone said yes to recording):
+1. Send the bot with **Live notes update every: 30 seconds**. Open the meeting at `/live/<meeting>`. Talk until
+   the first summary appears: the chip says `Model: gemini-3.5-flash-lite`.
+2. Run step 1 in a terminal: the drift check fires.
+3. Act on it, as the trigger says: `deploy/scripts/notes_engine.sh baseline` (or Actions → Notes engine →
+   baseline). The script takes ~10-15 s; the chip turns amber `Fallback: TextRank + rules` within a second
+   after that, with no reload.
+4. Keep talking: within one update (≤ 30 s) the summary is rewritten by the baseline, and the Activity tab's
+   Live notes list shows that update as **Baseline**.
+5. Switch back: `deploy/scripts/notes_engine.sh llm`. The chip returns to `Model: …`.
+
+The switch applies to every running meeting, so do it when no one else is in one. `deploy/scripts/notes_engine.sh`
+with no argument shows which engine runs now.
+
+**4. The live-app signal.** It reads the server's meetings and prints only counts:
+
+```bash
+gcloud compute scp monitoring/drift_cusum.py liveminutes:/tmp/ --zone us-central1-a --tunnel-through-iap
+gcloud compute ssh liveminutes --zone us-central1-a --tunnel-through-iap \
+  --command "sudo python3 /tmp/drift_cusum.py prod /mnt/data/app/repo/1_ingestion/sessions" > monitoring/drift_cusum_prod.json
+```
+
+Expected (Dec 2026): 2 meetings with live notes, edit rate 0. That's under the minimum of 20, so it reports
+`no baseline yet`.

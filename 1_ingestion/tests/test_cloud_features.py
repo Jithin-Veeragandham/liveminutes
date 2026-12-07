@@ -159,3 +159,16 @@ async def test_account_is_shown_only_with_the_proxy_secret(app, monkeypatch):
     assert acc == {"email": "pat@example.com", "sign_out": "/oauth2/sign_out?rd=%2Fsigned-out"}
     local = await (await client.get("/live/api/ui-config", headers={"X-Auth-Request-Email": "pat@example.com"})).json()
     assert local["account"] is None          # a laptop: the email header alone means nothing
+
+
+# ================= which model writes the notes (the chip on the meeting page) =================
+
+def test_a_finished_meeting_shows_the_model_that_wrote_it_not_the_current_one(tmp_path):
+    from types import SimpleNamespace
+    from ui import live_notes
+    (tmp_path / "notes.json").write_text(json.dumps({"model": "gemini:gemini-3.5-flash-lite", "engine": "llm",
+                                                     "summary": "We shipped.", "history": []}))
+    finished = SimpleNamespace(demo=False, s=None, folder=tmp_path, live=False)
+    job = SimpleNamespace(enabled=True, engine="baseline", model="baseline:TextRank + rules", reason="")
+    out = live_notes.status(finished, job, organizer=False)
+    assert out["model"] == "gemini-3.5-flash-lite" and out["engine"] == "llm"   # not the baseline running now

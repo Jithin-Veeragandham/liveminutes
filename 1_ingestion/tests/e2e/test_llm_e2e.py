@@ -148,3 +148,33 @@ def test_llm_notes_on_the_meeting_page(browser, llm_server, watch, theme_name):
     watch.closing = True
     assert not problems, "\n".join(problems)
     watch.check()
+
+
+def test_switching_to_the_baseline_shows_on_the_running_meeting(browser, llm_server, watch):
+    """The rollback in MONITORING.md / RELEASE_PLAN.md, seen from a running meeting: the model chip turns amber
+    "Fallback", the next update is written by the baseline (labelled in the organizer's list), and switching
+    back restores the LLM."""
+    sid = "bot_e2e_engine_switch"
+    llm_server.send("/test/llm", {"fail": None, "delay": 0})
+    meeting(llm_server, sid)
+    ctx = browser.new_context(viewport=WIDE, bypass_csp=True, reduced_motion="reduce")
+    page = watch.attach(ctx.new_page(), "organizer")
+    page.goto(llm_server.base + f"/live/{sid}")
+    chip = page.locator(".panel--summary .llm-model")
+    try:
+        expect(chip).to_contain_text("Model:", timeout=20_000)
+        expect(chip).not_to_have_class(re.compile("chip--warning"))
+        assert llm_server.send("/live/api/notes-engine", {"engine": "baseline"})["engine"] == "baseline"
+        expect(chip).to_have_text("Fallback: TextRank + rules", timeout=5_000)
+        expect(chip).to_have_class(re.compile("chip--warning"))
+        llm_server.send("/test/lines", {"sid": sid, "lines": [["Bob Stone", "I will book the venue for the launch party."]]})
+        page.get_by_role("tab", name="Activity").click()
+        box = page.locator(".llm-box")
+        box.locator("summary").first.click()
+        expect(box.locator(".llm-call--ok").first).to_contain_text("Baseline", timeout=15_000)
+        shot(page, "engine-switch-baseline")
+    finally:
+        llm_server.send("/live/api/notes-engine", {"engine": "llm"})
+    expect(chip).to_contain_text("Model:", timeout=5_000)
+    expect(chip).not_to_have_class(re.compile("chip--warning"))
+    ctx.close()
