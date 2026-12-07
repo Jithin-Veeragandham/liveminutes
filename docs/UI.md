@@ -90,7 +90,7 @@ A request counts as "through a tunnel" when it carries proxy headers (`Cf-Connec
 | **Ask** | A chat-style box for questions about past meetings. Answers say which meetings they came from. It's labelled **Preview · sample data** until Ashmit's knowledge base replaces `ask_source()`. |
 | **People** | Everyone, with consent state (said yes, via someone else, waiting, said no), "viewing now" and "editing". Participants can switch their name here. |
 
-**Sample and Demo labels.** With the LLM on (a Gemini key, section 3.1), real meetings show its notes with no label; until its first update, the panels are empty. Without a key, real meetings show sample summary and action items, clearly labelled "Sample data" with a banner. Demo meetings are labelled "Demo" everywhere: badge, panels, export, print. Ask is "Preview · sample data" until the knowledge base is connected.
+**Sample and Demo labels.** With the LLM on (a Gemini key, section 3.1), real meetings show its notes with no label; until its first update (or if nothing was transcribed), the panels are empty. Without a key, real meetings show sample summary and action items, clearly labelled "Sample data" with a banner. Demo meetings are labelled "Demo" everywhere: badge, panels, export, print. Ask is "Preview · sample data" until the knowledge base is connected.
 
 **States:** skeletons while loading; empty states for each panel and each meeting state; toasts (saved, undone, link copied, back online); and error screens for a wrong code, too many tries, expired, stopped (someone said no), not shared yet, not found, and connection lost (banner, then automatic reconnect).
 

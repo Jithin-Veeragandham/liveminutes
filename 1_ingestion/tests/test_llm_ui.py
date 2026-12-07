@@ -325,3 +325,20 @@ async def test_source_lines_follow_the_transcript_when_lines_merge(llm_env):
     ids = {l["id"] for l in d["lines"]}
     decision = d["summary"]["items"][1]
     assert decision["source_line_ids"] == [f"t{T0 + 38_500}"] and set(decision["source_line_ids"]) <= ids
+
+
+def test_a_meeting_without_notes_shows_empty_lists_not_samples_while_the_summarizer_is_on(monkeypatch):
+    """A finished meeting where nothing was transcribed has no notes: with the summarizer on it shows empty
+    minutes, not the "Sample data" examples (those are only for a bridge with the summarizer off)."""
+    class Job:
+        enabled, engine = True, "llm"
+
+    class Ended:   # a finished meeting loaded from disk: not live, no running session, no notes file
+        demo, live, s, sid = False, False, None, "bot_nothing_said"
+
+    monkeypatch.setattr(adapters, "BRIDGE", type("B", (), {"notes": Job()})())
+    monkeypatch.setattr(live_notes, "current", lambda m: None)
+    for src in (adapters.summary_source, adapters.actions_source):
+        assert src(Ended()) == {"items": [], "sample": False, "label": None, "note": ""}
+    Job.enabled = False                                                  # summarizer off: the samples, labelled
+    assert adapters.summary_source(Ended())["label"] == "Sample data"
