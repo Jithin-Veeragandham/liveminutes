@@ -198,7 +198,7 @@ There are two independent ways back.
    |---|---|---|
    | Summary ROUGE-1 / BERTScore, AMI | 0.416 / 0.863 | 0.321 / 0.820 |
    | Summary ROUGE-1 / BERTScore, synthetic | 0.497 / 0.876 | 0.419 / 0.840 |
-   | Action items F1, AMI / synthetic | 0.16 / 0.87 | 0.08 / 0.66 |
+   | Action items F1, AMI / synthetic | 0.26 / 0.86 | 0.10 / 0.70 |
 
 2. **Code:** `deploy.sh --ref <older commit>` redeploys any earlier commit. `status.sh` and the deploy log show
    what ran when.
