@@ -66,5 +66,9 @@ MATCHING = {
     "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
     "pooling": "cls",          # as the model card says; vectors L2-normalized, similarity = cosine
     "threshold": 0.7,          # dev: a pair matches if its cosine similarity is at least this (calibrate.py)
+    # "cosine": the threshold above (up to Week 11). "judge": the LLM judge, 6_evaluation/action_items/judge.py, used
+    # because it agreed with the hand labels and the dev matches at least 80% of the time (93% and 91%,
+    # judge_agreement.py). The judge breaks ties with the cosine similarity; the threshold is not used.
+    "method": "judge",
     "bootstrap": {"B": 2000, "rng": "numpy.random.default_rng(0)", "level": 0.95, "unit": "meeting"},
 }

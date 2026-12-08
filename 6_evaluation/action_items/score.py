@@ -64,13 +64,16 @@ def write_predictions(path, system, info, predictions):
 
 # ================= scoring =================
 
-def evaluate(meetings, predictions, embed, threshold):
-    """Overall scores, breakdowns, and per-meeting details for one system on one split."""
+def evaluate(meetings, predictions, embed, threshold, judge=None):
+    """Overall scores, breakdowns, and per-meeting details for one system on one split. judge (judge.Judge): match
+    by the LLM judge (settings.MATCHING["method"] == "judge")."""
     cfg = settings.MATCHING["bootstrap"]
     per, counts = {}, {}
+    if judge is not None:   # every item of every meeting first, several calls at a time
+        judge.prefetch([([g.match_text for g in m.gold], p["text"]) for m in meetings for p in predictions.get(m.id, [])])
     for m in meetings:
         preds = predictions.get(m.id, [])
-        c = metrics.score_meeting(m, preds, embed, threshold)
+        c = metrics.score_meeting(m, preds, embed, threshold, judge)
         counts[m.id] = c
         per[m.id] = {"pred": c.pred, "gold": c.gold, "matched": c.tp, "owner_ok": c.owner_ok, "due_ok": c.due_ok,
                      "due_n": c.due_n, "groups": m.groups,
@@ -193,13 +196,28 @@ def print_result(system, info, result):
                   f"owner {fmt(s, 'owner_acc')}{flag}")
 
 
+def judge_module():
+    import judge
+    return judge
+
+
+def make_judge():
+    """The LLM judge when settings.MATCHING["method"] is "judge", else None (cosine matching)."""
+    return judge_module().Judge() if settings.MATCHING.get("method") == "judge" else None
+
+
 def score_and_log(system, meetings, info, predictions, config, model_versions, timing, predictions_path,
                   no_log=False, device=None, run_id=None):
     device = device or pick_device(settings.ZEROSHOT["device"])
     embed = metrics.Embedder(settings.MATCHING, settings.CACHE_DIR, device)
-    result = evaluate(meetings, predictions, embed, settings.MATCHING["threshold"])
+    judge = make_judge()
+    result = evaluate(meetings, predictions, embed, settings.MATCHING["threshold"], judge)
     model_versions = {**model_versions, "embedder": f"{settings.MATCHING['embedder']}@{settings.MATCHING['revision']}"}
     config = {**config, "matching": settings.MATCHING}
+    if judge is not None:
+        config["matching"] = {**settings.MATCHING, "judge": judge_module().config()}
+        model_versions["judge"] = judge_module().JUDGE["version"]
+        timing = {**timing, "judge_usage": {**judge.usage, "usd": round(judge.cost(), 4)}}
     rec = record(system, info, config, result, predictions_path, timing, device, model_versions, run_id)
     print_result(system, info, result)
     if not no_log:

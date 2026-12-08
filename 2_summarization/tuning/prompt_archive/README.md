@@ -8,7 +8,7 @@ Results and reasoning: [`../README.md`, "Prompt tuning"](../README.md#prompt-tun
 
 | File | What |
 |---|---|
-| `variants.py` | Every prompt variant (`v0` = the Week 11 release prompt, `cap`, `band`, `keep`, `detail`, `caplight`, `capkeep`, `ledger`) and `system_prompt(name, cfg)`, which builds each one |
+| `variants.py` | Every prompt variant (`v0` = the Week 11 release prompt, `cap`, `band`, `keep`, `detail`, `caplight`, `capkeep`, `ledger`, `rolelist`) and `system_prompt(name, cfg)`, which builds each one |
 | `params/*.json` | One params file per variant: live mode, 120 s updates, which prompt, which train-split length statistic |
 | `prompt_dev_eval.py` | Small paired dev eval: the pipeline's summarizer with an archived prompt swapped in, on fixed dev meetings, each variant with its own call cache |
 | `prompt_dev_table.py` | The comparison table from those results (meeting-by-meeting wins against `v0`, B slice) |
@@ -28,3 +28,11 @@ Results are in `2_summarization/tuning/results/prompt_dev/<variant>/small_{ami,s
   calls are all reused, 0 new calls).
 - `ledger` also needs a `key_facts` field in the notes and the reply schema, which were removed from the pipeline.
   Rerun it at commit `967345d`, where all variants are still in `2_summarization/llm_summarizer.py` (its path then).
+
+**`rolelist` (December 2026, not kept).** `band` plus one instruction: tasks are also handed out as a short list of
+people near the end ("The Industrial Designer," then "the components design"), and each entry is a task for the
+person it names. Tested on the whole dev split, 3 runs per prompt (seeds 42-44, `run.py --split dev`), at commits
+`25553cd` (`band`) and `6527064` (`rolelist`); runs in `../results/dev_actions/<prompt>/seed<N>/`. Action-item F1 on
+AMI dev (LLM judge matching) went down, 0.215 to 0.207, and Gemini listed fewer items (27.0 per run against 30.3), so
+the pipeline keeps `band`. Synthetic dev F1 0.866 to 0.873; ROUGE-1 AMI 0.414 to 0.410, synthetic 0.482 to 0.490.
+Details: [`docs/ACTION_ITEMS.md`](../../../docs/ACTION_ITEMS.md) section 9.

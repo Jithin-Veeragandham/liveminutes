@@ -6,8 +6,8 @@
     .venv/bin/python 6_evaluation/action_items/owner_slice.py --report   # the table again, from the logged runs
 
 Predictions: the latest logged run of each system on synthetic test (rules, zero-shot, Gemini seeds 42-46), read
-from their predictions files and scored again with the same matching (settings.MATCHING). The matches must equal
-the logged ones, or this stops. No model or evaluation setting is changed.
+from their predictions files and scored again with the same matching (settings.MATCHING: the cosine threshold, or
+the LLM judge). The matches must equal the logged ones, or this stops. No model or evaluation setting is changed.
 
 People slice: the synthetic test meetings tagged with at least one People edge case of the Storyboard B grouping
 (PEOPLE below, the same as 2_summarization/tuning/all_models_table.py and the Week 11 slides): an absent person
@@ -101,8 +101,9 @@ def gold_counts(meetings):
 
 # ================= scoring the logged runs =================
 
-def score_run(meetings, source, embed):
-    """Score one logged run's predictions again and check the matches are the logged ones."""
+def score_run(meetings, source, embed, judge=None):
+    """Score one logged run's predictions again and check the matches are the logged ones. judge: the LLM judge
+    (score.make_judge()) when settings.MATCHING["method"] is "judge"."""
     logged = report.run_record(source["run_id"])
     path = os.path.join(score.REPO, source["predictions_file"])
     if score.sha256_file(path) != source["predictions_sha256"]:
@@ -111,7 +112,7 @@ def score_run(meetings, source, embed):
     per, items = {}, {}
     for m in meetings:
         p = preds.get(m.id, [])
-        c = metrics.score_meeting(m, p, embed, settings.MATCHING["threshold"])
+        c = metrics.score_meeting(m, p, embed, settings.MATCHING["threshold"], judge)
         was = logged["per_meeting"][m.id]
         now = [(p[i]["text"], m.gold[j].text) for i, j, _ in c.pairs]
         if (c.tp, c.owner_ok, now) != (was["matched"], was["owner_ok"], [(x["pred"], x["gold"]) for x in was["pairs"]]):
@@ -122,7 +123,10 @@ def score_run(meetings, source, embed):
 
 def record(source, name, meetings, info, slice_ids, per, device):
     commit, changed = score.git_state()
-    cfg = {"slice": "Storyboard B People", "edge_cases": sorted(PEOPLE), "matching": settings.MATCHING,
+    matching = settings.MATCHING
+    if matching.get("method") == "judge":
+        matching = {**matching, "judge": score.judge_module().config()}
+    cfg = {"slice": "Storyboard B People", "edge_cases": sorted(PEOPLE), "matching": matching,
            "confidence": "none: every matched item counts"}
     return {
         "run_id": datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + f"_{name}_synthetic_test_owner_people",
@@ -231,11 +235,12 @@ def main():
     device = pick_device(settings.ZEROSHOT["device"])
     embed = metrics.Embedder(settings.MATCHING, settings.CACHE_DIR, device)
     runs = report.latest_per_seed({"synthetic": "test"})
+    judge = score.make_judge()
     records = []
     for system in ("rules", "zeroshot", "llm"):
         by_seed = runs[(system, "synthetic")]
         for seed, source in sorted(by_seed.items(), key=lambda kv: kv[0] or 0):
-            per, items = score_run(meetings, source, embed)
+            per, items = score_run(meetings, source, embed, judge)
             name = system + (f"_seed{seed}" if len(by_seed) > 1 else "")
             rec = record(source, name, meetings, info, slice_ids, per, device)
             records.append(rec)

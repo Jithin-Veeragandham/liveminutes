@@ -12,6 +12,8 @@ prompt_dev_eval.py builds a summarizer and swaps in system_prompt(name, cfg) fro
   caplight cap + one line: when older themes are shortened, cut wording, not names, numbers, decisions or changes
   capkeep  cap + the keep rules, with the word limit stated as the rule that wins
   ledger   detail + a key_facts list in the reply (needs the Notes.key_facts field of commit 967345d to rerun exactly)
+  rolelist band + one instruction: tasks handed out as a list of people (December 2026, docs/ACTION_ITEMS.md
+           section 9; 3 runs per prompt on the whole dev split, results/dev_actions/)
 """
 from llm.summarizer import SCHEMA
 
@@ -82,6 +84,11 @@ Some facts must survive every update, however much you shorten:
 - a task or item that was removed, cancelled or given to someone else: say so;
 - when a speaker corrects themselves, keep only the corrected version; jokes and sarcasm are not decisions.
 Compare the new summary with the minutes so far before you answer: every fact in them must still be there, unless the new part changed it."""
+BAND_INDIRECT = '"just drop a message when you\'re done". Keep the earlier items'
+ROLE_LIST = ('"just drop a message when you\'re done". Tasks are also handed out as a short list, often near the end '
+             "when someone goes through everyone's next steps, role by role or name by name, sometimes with the name "
+             'and the task on different lines ("The Industrial Designer," then "the components design"). Each entry '
+             "of such a list is its own task, owned by the person it names. Keep the earlier items")
 LIGHT_FOLD = ("shorten older themes rather than dropping them, so the start of the meeting stays in the summary. "
               "When you shorten, cut wording, not facts: keep the names, numbers, decisions and changes of plan.")
 LIMIT_WINS = """
@@ -102,8 +109,9 @@ def system_prompt(name, cfg):
     lo, hi = cfg.get("summary_words_lo") or words, cfg.get("summary_words_hi") or words
     if name == "v0":
         return V0_SYSTEM.format(words=words)
-    if name not in ("cap", "band", "keep", "detail", "caplight", "capkeep", "ledger"):
-        raise SystemExit(f"unknown LLM prompt {name!r}: v0, cap, band, keep, detail, caplight, capkeep or ledger")
+    if name not in ("cap", "band", "keep", "detail", "caplight", "capkeep", "ledger", "rolelist"):
+        raise SystemExit(f"unknown LLM prompt {name!r}: v0, cap, band, keep, detail, caplight, capkeep, ledger or "
+                         f"rolelist")
     s = V0_SYSTEM.replace(V0_LENGTH, LENGTH["cap" if name in ("cap", "caplight", "capkeep") else "band"])
     if name == "caplight":
         s = s.replace(V0_FOLD, LIGHT_FOLD)
@@ -115,6 +123,8 @@ def system_prompt(name, cfg):
         s = s.replace(KEEP_RULES, KEEP_RULES + DETAIL_RULES, 1)
     if name == "ledger":
         s = s.replace("\n\n<earlier_lines>", LEDGER_RULES + "\n\n<earlier_lines>", 1)
+    if name == "rolelist":
+        s = s.replace(BAND_INDIRECT, ROLE_LIST, 1)
     return s.format(words=words, lo=lo, hi=hi)
 
 

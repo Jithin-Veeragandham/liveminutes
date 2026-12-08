@@ -1,0 +1,1251 @@
+{
+ "run_id": "20261208T005924Z_llm_seed43_synthetic_test_owner_people",
+ "commit": "d31c962f2fea7bd8b99578a02afe5d88bdb3bef8",
+ "uncommitted_changes": [],
+ "system": "llm",
+ "seed": 43,
+ "data": "synthetic",
+ "split": "test",
+ "meetings": [
+  "SY0103a",
+  "SY0103b",
+  "SY0103c",
+  "SY0103d",
+  "SY0110a",
+  "SY0110b",
+  "SY0110c",
+  "SY0110d",
+  "SY0202a",
+  "SY0202b",
+  "SY0202c",
+  "SY0202d",
+  "SY0209a",
+  "SY0209b",
+  "SY0209c",
+  "SY0209d",
+  "SY0304a",
+  "SY0304b",
+  "SY0304c",
+  "SY0304d"
+ ],
+ "meetings_hash": "b421b56079cc",
+ "data_hashes": {
+  "data_hash": "abebde87d11184b7f18315c98a27340aa51ea4944d174dba76cde94865cb7069",
+  "commit": "d0cbb4b3670d12611553648b2b571cc0f4efc914",
+  "files": 21
+ },
+ "slice": {
+  "meetings": [
+   "SY0103b",
+   "SY0110a",
+   "SY0110d",
+   "SY0202a",
+   "SY0202b",
+   "SY0202c",
+   "SY0202d",
+   "SY0209a",
+   "SY0209b",
+   "SY0209c",
+   "SY0209d",
+   "SY0304a",
+   "SY0304c",
+   "SY0304d"
+  ],
+  "gold": 80,
+  "gold_named": 76,
+  "gold_unclear": 4
+ },
+ "source_run": "20261208T005817Z_llm_seed43_synthetic_test",
+ "predictions_file": "6_evaluation/action_items/results/predictions/20261208T005817Z_llm_seed43_synthetic_test.json",
+ "predictions_sha256": "32abcf4fbd07f25138e480878ec5442ecdd2b324c591a58edd2f9276991d704e",
+ "config": {
+  "slice": "Storyboard B People",
+  "edge_cases": [
+   "ABSENT_DISCUSSED",
+   "OFFERED_TAKEN_BY_OTHER",
+   "TASK_TO_ABSENT",
+   "VAGUE_NO_OWNER"
+  ],
+  "matching": {
+   "embedder": "BAAI/bge-small-en-v1.5",
+   "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+   "pooling": "cls",
+   "threshold": 0.7,
+   "method": "judge",
+   "bootstrap": {
+    "B": 2000,
+    "rng": "numpy.random.default_rng(0)",
+    "level": 0.95,
+    "unit": "meeting"
+   },
+   "judge": {
+    "provider": "gemini",
+    "model": "gemini-3.6-flash",
+    "version": "3.6-flash-07-2026",
+    "thinking_level": "low",
+    "max_output_tokens": 2048,
+    "usd_per_million": {
+     "input": 0.75,
+     "output": 3.75
+    },
+    "prompt_sha256": "9afa2b753c7e"
+   }
+  },
+  "confidence": "none: every matched item counts"
+ },
+ "config_hash": "745d625c1a1b",
+ "metrics": {
+  "people": {
+   "n_meetings": 14,
+   "matched": 64,
+   "named": 61,
+   "wrong": 2,
+   "wrong_no_owner": 0,
+   "unclear": 3,
+   "unclear_named": 0,
+   "wrong_owner_rate": 0.0328,
+   "owner_unclear_share": 0.0469,
+   "wrong_owner_rate_ci": [
+    0.0,
+    0.1034
+   ],
+   "owner_unclear_share_ci": [
+    0.0,
+    0.0909
+   ]
+  },
+  "all": {
+   "n_meetings": 20,
+   "matched": 90,
+   "named": 87,
+   "wrong": 2,
+   "wrong_no_owner": 0,
+   "unclear": 3,
+   "unclear_named": 0,
+   "wrong_owner_rate": 0.023,
+   "owner_unclear_share": 0.0333,
+   "wrong_owner_rate_ci": [
+    0.0,
+    0.0723
+   ],
+   "owner_unclear_share_ci": [
+    0.0,
+    0.0673
+   ]
+  }
+ },
+ "per_meeting": {
+  "SY0103a": {
+   "matched": 5,
+   "named": 5,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0103b": {
+   "matched": 4,
+   "named": 4,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0103c": {
+   "matched": 5,
+   "named": 5,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0103d": {
+   "matched": 5,
+   "named": 5,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0110a": {
+   "matched": 2,
+   "named": 2,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0110b": {
+   "matched": 4,
+   "named": 4,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0110c": {
+   "matched": 4,
+   "named": 4,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0110d": {
+   "matched": 5,
+   "named": 5,
+   "wrong": 2,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0202a": {
+   "matched": 6,
+   "named": 5,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 1,
+   "unclear_named": 0
+  },
+  "SY0202b": {
+   "matched": 4,
+   "named": 4,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0202c": {
+   "matched": 7,
+   "named": 6,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 1,
+   "unclear_named": 0
+  },
+  "SY0202d": {
+   "matched": 3,
+   "named": 3,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0209a": {
+   "matched": 6,
+   "named": 5,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 1,
+   "unclear_named": 0
+  },
+  "SY0209b": {
+   "matched": 5,
+   "named": 5,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0209c": {
+   "matched": 3,
+   "named": 3,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0209d": {
+   "matched": 4,
+   "named": 4,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0304a": {
+   "matched": 4,
+   "named": 4,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0304b": {
+   "matched": 3,
+   "named": 3,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0304c": {
+   "matched": 3,
+   "named": 3,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  },
+  "SY0304d": {
+   "matched": 8,
+   "named": 8,
+   "wrong": 0,
+   "wrong_no_owner": 0,
+   "unclear": 0,
+   "unclear_named": 0
+  }
+ },
+ "python": "3.12.14",
+ "packages": {
+  "numpy": "2.5.4",
+  "torch": "2.14.1",
+  "transformers": "5.20.2",
+  "tokenizers": "0.23.3",
+  "huggingface-hub": "2.2.0",
+  "safetensors": "0.8.0"
+ },
+ "hardware": {
+  "machine": "arm64",
+  "system": "macOS-27.0-arm64-arm-64bit",
+  "cpus": 10,
+  "device": "mps",
+  "chip": "Apple M5"
+ },
+ "items": {
+  "SY0103a": [
+   {
+    "gold_id": "SY0103a.ai4",
+    "gold": "Come up with candidate names for the wake word",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Throw some names around for the wake word",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103a.ai2",
+    "gold": "Work out the voice interaction: wake word, command list, spoken feedback and multiple timers",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Look into the voice commands including the wake word, command list, talking back, and multiple timers",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103a.ai5",
+    "gold": "Write up the meeting minutes and send them to the team",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Write up the minutes and send them round",
+    "pred_owner": "Laura",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103a.ai3",
+    "gold": "Research user needs and complaints about kitchen timers and whether customers will pay 25 euros",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Find out what people actually want from a kitchen timer and check if anyone pays twenty-five for a timer",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103a.ai1",
+    "gold": "Research components (speech chip, microphone, speaker) and power options, and produce a rough cost breakdown against the 12.50 euro limit",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Look at the components, the speech chip, mic, speaker, and the power question",
+    "pred_owner": "Tomasz",
+    "verdict": "right"
+   }
+  ],
+  "SY0103b": [
+   {
+    "gold_id": "SY0103b.ai3",
+    "gold": "Write up the full command list and confirmation phrases for two timers",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Write up the full command list for two timers and the confirmation phrases",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103b.ai5",
+    "gold": "Research existing voice-controlled timers and their prices",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Look at what voice timers already exist and what they sell for",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103b.ai1",
+    "gold": "Email the industrial designer: tell him about the switch to two numbered timers and ask him to check the speech chip can handle the commands",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Email Tomasz about switching to two numbered timers and ask him to check if the chip can handle the commands, as well as do the cost breakdown and the power question for next time",
+    "pred_owner": "Project Manager",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103b.ai4",
+    "gold": "Test the wake word Kiko against kitchen phrases for false triggers",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Test the working name Kiko with a bunch of kitchen sentences",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   }
+  ],
+  "SY0103c": [
+   {
+    "gold_id": "SY0103c.ai4",
+    "gold": "Work out what the display shows with two timers and how the button behaves, and send the display size to the industrial designer",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Work out what the display shows with two timers and how the button behaves",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103c.ai1",
+    "gold": "Ask the chip supplier to tune the Kiko wake word model against 'cocoa' and similar words",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Ask the supplier about tuning the wake word against cocoa and similar words",
+    "pred_owner": "Tomasz",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103c.ai5",
+    "gold": "Bring three or four colour options to the next meeting",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Bring three or four colour options",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103c.ai3",
+    "gold": "Send the completed command list to the team",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Send round the command list",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103c.ai2",
+    "gold": "Build a rough model (mock-up) of the timer for the next meeting",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Make a rough model",
+    "pred_owner": "Tomasz",
+    "verdict": "right"
+   }
+  ],
+  "SY0103d": [
+   {
+    "gold_id": "SY0103d.ai5",
+    "gold": "Write the minutes and the final report for management",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Write the minutes and the final report for management",
+    "pred_owner": "Project Manager",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103d.ai4",
+    "gold": "Draft the box text and launch material around offline use, the gift angle and the two colourways",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Draft the box text and the gift angle focusing on offline functionality and the two colours",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103d.ai2",
+    "gold": "Get rubber colour samples of the chosen colourways from the moulding supplier",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Get the rubber colour samples from the supplier",
+    "pred_owner": "Tomasz",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103d.ai3",
+    "gold": "Write a one-sided quick-start card with the commands, phrases and button behaviour",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Write up a quick-start card showing the commands and what the button does",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0103d.ai1",
+    "gold": "Test the tuned Kiko wake word model on the real development board and microphone",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Test the new wake word model on the real hardware once the dev board is available",
+    "pred_owner": "Tomasz",
+    "verdict": "right"
+   }
+  ],
+  "SY0110a": [
+   {
+    "gold_id": "SY0110a.ai2",
+    "gold": "Investigate the cup return process and how existing deposit systems let customers get their deposit back.",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Look at the return process and how customers get the deposit back",
+    "pred_owner": "Jonas",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0110a.ai1",
+    "gold": "Research durable, dishwasher-safe materials that keep production cost under three euros per cup and bring options to the next meeting.",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Look into durable, dishwasher-safe materials that cost under three euros",
+    "pred_owner": "Tom",
+    "verdict": "right"
+   }
+  ],
+  "SY0110b": [
+   {
+    "gold_id": "SY0110b.ai4",
+    "gold": "Write up the notes from the trade fair and send them round to the team.",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Write up notes from the fair and send them round",
+    "pred_owner": "Marta",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0110b.ai3",
+    "gold": "Sketch the counter return flow and the partner badge for the next meeting.",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Sketch out the counter return flow and the badge for next time",
+    "pred_owner": "Jonas",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0110b.ai2",
+    "gold": "Contact the owner of Caf\u00e9 Lindner to arrange the dishwasher test.",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Set up the cup dishwasher test with Caf\u00e9 Lindner by emailing the owner this week",
+    "pred_owner": "Marta",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0110b.ai1",
+    "gold": "Prepare polypropylene cup samples and run a week-long dishwasher durability test at Caf\u00e9 Lindner (originally planned for the office dishwasher on Thursday).",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Get polypropylene samples ready by Monday for testing at Caf\u00e9 Lindner",
+    "pred_owner": "Tom",
+    "verdict": "right"
+   }
+  ],
+  "SY0110c": [
+   {
+    "gold_id": "SY0110c.ai1",
+    "gold": "Get a quote from the moulding company for the 300 ml polypropylene cup with in-mould labelling and the ribbed grip band.",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Get a quote for the in-mould label and the ribbed band on the three hundred millilitre cup",
+    "pred_owner": "Tom",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0110c.ai3",
+    "gold": "Write a one-page guide for cafe staff on how the refund and swap work, and run it past the owner of Caf\u00e9 Lindner.",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Write a one-page staff guide on how the refund and swap work and run it past Mr Lindner",
+    "pred_owner": "Marta",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0110c.ai2",
+    "gold": "Make the logo bigger on the partner badge design so it is visible from the street.",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Enlarge the logo on the badge design",
+    "pred_owner": "Jonas",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0110c.ai5",
+    "gold": "Raise with management whether the company would absorb the cost of unreturned cups.",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Raise the issue of covering lost cup costs with management",
+    "pred_owner": "Project Manager",
+    "verdict": "right"
+   }
+  ],
+  "SY0110d": [
+   {
+    "gold_id": "SY0110d.ai6",
+    "gold": "Write the final report for management and the meeting minutes.",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Write the final report for management and the minutes",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0110d.ai1",
+    "gold": "Confirm the order of 10,000 cups with the moulding company and request a couple of pre-production samples with the embossing.",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Confirm the order for ten thousand units with the moulders and ask for a couple of pre-production samples with the embossing",
+    "pred_owner": "Tom",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0110d.ai2",
+    "gold": "Email the cafe owners from the trade fair list with the staff guide and partner fee to recruit partner cafes.",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Email the list of owners from the fair with the guide and the fee",
+    "pred_owner": "Sarah",
+    "verdict": "wrong"
+   },
+   {
+    "gold_id": "SY0110d.ai3",
+    "gold": "Get the staff guides laminated, one per cafe.",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Laminate the staff guide so it can sit by the till",
+    "pred_owner": "Sarah",
+    "verdict": "wrong"
+   },
+   {
+    "gold_id": "SY0110d.ai5",
+    "gold": "Send the minutes to the absent user interface designer, ask him to do the badge print file and tell him there is no rush.",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Send Jonas the minutes and ask him to do the print file for the badge once he is better",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   }
+  ],
+  "SY0202a": [
+   {
+    "gold_id": "SY0202a.ai5",
+    "gold": "Check what RFID readers cost",
+    "gold_owners": [],
+    "pred": "Check the cost of RFID readers",
+    "pred_owner": "",
+    "verdict": "unclear"
+   },
+   {
+    "gold_id": "SY0202a.ai6",
+    "gold": "Send round the project brief and the meeting notes",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Send round the project brief and the notes from today",
+    "pred_owner": "Marcus",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202a.ai3",
+    "gold": "Prepare user requirements from libraries and borrowers",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Gather user requirements regarding what the libraries and borrowers want",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202a.ai2",
+    "gold": "Prepare the technical functions design: step-by-step checkout and renewal flow and screens",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Work on the technical functions and the step by step user screens for the checkout and renewal flow",
+    "pred_owner": "Hannah",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202a.ai4",
+    "gold": "Gather accessibility requirements (wheelchair height, screen readers) from library services and share them with the UI designer",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Gather accessibility requirements from the library services meetings and share them with Hannah",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202a.ai1",
+    "gold": "Prepare the working design: internal components and a rough layout of the kiosk",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Look at the working design including internal components and rough layout",
+    "pred_owner": "Tomas",
+    "verdict": "right"
+   }
+  ],
+  "SY0202b": [
+   {
+    "gold_id": "SY0202b.ai1",
+    "gold": "Check the cost of RFID readers and tags, using library services' existing supplier price list. This follows up the unowned SY0202a.ai5.",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Get the RFID price list and readers from library services.",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202b.ai2",
+    "gold": "Update the checkout and renewal flow for the hardware help button, audio mode and optional print, and send round the draft screens before the next meeting",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Send round the screen draft before the next meeting.",
+    "pred_owner": "Hannah",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202b.ai4",
+    "gold": "Prepare sketches of the casing look and materials (wood panelling), using the new accessible heights",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Prepare the look of the casing including materials and wood panelling for the next meeting.",
+    "pred_owner": "Tomas",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202b.ai3",
+    "gold": "Email the accessibility requirements from library services to the user interface designer. This carries over SY0202a.ai4.",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Email the accessibility list to Hannah.",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   }
+  ],
+  "SY0202c": [
+   {
+    "gold_id": "SY0202c.ai7",
+    "gold": "Update the cost breakdown with the RFID pad and veneer casing and circulate it with the meeting notes",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Update the cost breakdown with the RFID and the veneer and circulate it with the notes.",
+    "pred_owner": "Project Manager",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202c.ai2",
+    "gold": "Check what it would cost to RFID-tag the stock in the four barcode-only branches",
+    "gold_owners": [],
+    "pred": "Check the cost to tag the stock in the four barcode-only branches.",
+    "pred_owner": "",
+    "verdict": "unclear"
+   },
+   {
+    "gold_id": "SY0202c.ai5",
+    "gold": "Finalise the screens, including the barcode fallback and the audio script",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Produce the final screens, including the barcode fallback and the audio script.",
+    "pred_owner": "Hannah",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202c.ai4",
+    "gold": "Build a foam-board mock-up of the desk-shaped kiosk at the real heights",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Do a mock-up of the desk version in foam board with the real heights.",
+    "pred_owner": "Tomas",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202c.ai3",
+    "gold": "Send the industrial designer the list of items the audio mode must read out",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Send the list of things the audio mode has to read out to Tomas.",
+    "pred_owner": "Hannah",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202c.ai1",
+    "gold": "Research text-to-speech engine options for the audio mode, together with the embedded PC board choice",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Look into text-to-speech engines along with the PC board choice.",
+    "pred_owner": "Tomas",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202c.ai6",
+    "gold": "Prepare evaluation criteria based on the library services user requirements",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Put together the evaluation criteria to check the design against user requirements.",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   }
+  ],
+  "SY0202d": [
+   {
+    "gold_id": "SY0202d.ai4",
+    "gold": "Write up the component specification (board, text-to-speech engine, screen) for the final report by Friday",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Write up the component spec, the board, the engine, the screen, for the final report",
+    "pred_owner": "Tomas",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202d.ai2",
+    "gold": "Rework the screen layouts for the seventeen-inch screen and send the final screens to library services for sign-off",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Send the final set of screen layouts to library services for sign-off",
+    "pred_owner": "Hannah",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0202d.ai1",
+    "gold": "Find out what it would cost to RFID-tag the stock in the four barcode-only branches, using library services' tagging contractor rates, by the end of next week (follows up SY0202c.ai2)",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Ring round the branch managers regarding the tagging cost for the four barcode-only branches",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   }
+  ],
+  "SY0209a": [
+   {
+    "gold_id": "SY0209a.ai4",
+    "gold": "Investigate materials (rubber, foam, plastics) that fit the production budget",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Think about materials like rubber, foam, and plastics that fit the budget",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209a.ai2",
+    "gold": "Work out the functional side of the case: how children use it, the handle, and access to the buttons and charging port",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Look at the functional side of how the child uses the case, including the handle, buttons, and ports",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209a.ai3",
+    "gold": "Look into drop tests: the heights competing cases are rated for and the relevant impact standards",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Look into drop tests and what heights the other cases are rated for",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209a.ai5",
+    "gold": "Write up the meeting minutes and send them to the team",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Write up the minutes and send them round",
+    "pred_owner": "Laura",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209a.ai6",
+    "gold": "Check the retail prices of existing children's tablet cases",
+    "gold_owners": [],
+    "pred": "Find out what existing kids' cases cost in the shops",
+    "pred_owner": "",
+    "verdict": "unclear"
+   },
+   {
+    "gold_id": "SY0209a.ai1",
+    "gold": "Research what parents and teachers want from a children's tablet case, possibly via a short survey",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Find out what parents and teachers actually want from a case",
+    "pred_owner": "Tomasz",
+    "verdict": "right"
+   }
+  ],
+  "SY0209b": [
+   {
+    "gold_id": "SY0209b.ai1",
+    "gold": "Check the retail prices of existing children's tablet cases in the main shops",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Check what other kids' tablet cases sell for in main shops",
+    "pred_owner": "Tomasz",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209b.ai2",
+    "gold": "Send the full parent and teacher survey results to the team before the next meeting",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Send the full survey results round once they are in before the next meeting",
+    "pred_owner": "Tomasz",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209b.ai4",
+    "gold": "Sketch the fixed handle and the positions of the button, port and camera cut-outs",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Sketch the fixed handle and where the cut-outs go",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209b.ai6",
+    "gold": "Write up the meeting minutes and send them round",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Do the minutes again and send them round",
+    "pred_owner": "Project Manager",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209b.ai5",
+    "gold": "Get a supplier quote for the whole EVA foam case, including the handle and the raised lip",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Get a rough cost for the whole case in EVA, with the handle and the lip",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   }
+  ],
+  "SY0209c": [
+   {
+    "gold_id": "SY0209c.ai4",
+    "gold": "Put together criteria, based on the survey, for evaluating the final design",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Put together some criteria for evaluating the final design based on the survey data",
+    "pred_owner": "Tomasz",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209c.ai3",
+    "gold": "Update the sketches to show the wedge back and the name tag window",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Update the sketches with the wedge and the name window",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209c.ai1",
+    "gold": "Find out the cost of the name tag window (clear insert or moulded foam pocket with clear film) and get a revised supplier quote including the wedge back and the second colour",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Ask the supplier about the cost of moulding a pocket into the foam with a clear film for the name tag window",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   }
+  ],
+  "SY0209d": [
+   {
+    "gold_id": "SY0209d.ai5",
+    "gold": "Write up the evaluation scores as a section for the final report",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Write up the evaluation scores as a section for the final report",
+    "pred_owner": "Tomasz",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209d.ai4",
+    "gold": "Produce final drawings with the name tag pocket dimensions for the supplier",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Do final drawings with the pocket dimensions for the supplier",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209d.ai1",
+    "gold": "Check whether the case counts as a toy under children's product safety rules, using the supplier's test certificates",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Check whether a case like this counts as a toy regarding children's safety rules",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0209d.ai2",
+    "gold": "Get physical samples from the supplier, two in blue and two in lime green, for testing",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Get two physical samples in both blue and lime green",
+    "pred_owner": "Ben",
+    "verdict": "right"
+   }
+  ],
+  "SY0304a": [
+   {
+    "gold_id": "SY0304a.ai4",
+    "gold": "Sketch several screen layouts combining the free-space number with a colour background, in a couple of screen sizes",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Sketch a few layouts for the screen in a couple of sizes using the number and colour idea",
+    "pred_owner": "User Interface Designer",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304a.ai3",
+    "gold": "Survey about twenty to thirty campus users (students and staff, plus a few visitors) on what they want from the sign",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Conduct a quick survey of twenty or thirty students, staff, and visitors about what they want from the sign",
+    "pred_owner": "Marketing Expert",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304a.ai1",
+    "gold": "Research sensing options (barrier counters vs per-bay sensors) with rough per-unit costs, and check whether the casing can survive outdoor conditions, for the next meeting",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Look into sensing options, barrier counters versus bay sensors, roughly what each costs per unit, and outdoor casing survival",
+    "pred_owner": "Marcus",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304a.ai2",
+    "gold": "Email the industrial designer about his assigned task and send the minutes and brief to the team",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Send round the minutes and the brief today, and copy Marcus in with his bit",
+    "pred_owner": "Project Manager",
+    "verdict": "right"
+   }
+  ],
+  "SY0304b": [
+   {
+    "gold_id": "SY0304b.ai4",
+    "gold": "Survey more visitors by standing at the main gate during next week's open day",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Try and get a few more visitors by standing by the main gate during the open day next week",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304b.ai2",
+    "gold": "Check the mains connection at each barrier with the estates office and specify the outdoor casing properly",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Check the mains connection at each barrier with estates, and spec the casing properly",
+    "pred_owner": "Marcus",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304b.ai3",
+    "gold": "Produce the final layout at sixty centimetres, LED, with the car park name on top and the agreed colour thresholds",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Produce final layout at sixty centimetres, LED, name on top, with the colour thresholds",
+    "pred_owner": "Tom",
+    "verdict": "right"
+   }
+  ],
+  "SY0304c": [
+   {
+    "gold_id": "SY0304c.ai6",
+    "gold": "Write up the open day survey results and send them round",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Write up the open day results and send them round",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304c.ai2",
+    "gold": "Get an electrician's quote for running a new mains supply at the library car park, and specify the mounting (post or wall bracket), checking the wall mounting with estates",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Get a quote from an electrician for running the new supply at the library car park",
+    "pred_owner": "Marcus",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304c.ai5",
+    "gold": "Produce the final layout with the P symbol, the navy strip and no flashing, shown on the navy casing",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Add a big P symbol to the left of the strip",
+    "pred_owner": "Tom",
+    "verdict": "right"
+   }
+  ],
+  "SY0304d": [
+   {
+    "gold_id": "SY0304d.ai8",
+    "gold": "Write up the minutes and the final design report and send them to the estates office",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Write up the minutes and the final design report and send it to the estates office",
+    "pred_owner": "Project Manager",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304d.ai7",
+    "gold": "Draft a campus newsletter piece explaining what the sign colours mean",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Draft a piece for the campus newsletter explaining what the colours mean",
+    "pred_owner": "Marketing Expert",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304d.ai3",
+    "gold": "Forward the supplier's print template to the project manager",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Forward the supplier's template to the project manager",
+    "pred_owner": "Industrial Designer",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304d.ai4",
+    "gold": "Send the final specification (casing, posts, bracket, LED panels) to the supplier on Monday",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Send the final spec to the supplier covering casing, posts, bracket, and the LED panels",
+    "pred_owner": "Marcus",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304d.ai5",
+    "gold": "Book the electrician for the library car park mains supply with the estates office before term",
+    "gold_owners": [
+     "D"
+    ],
+    "pred": "Book the electrician for the library with estates",
+    "pred_owner": "Industrial Designer",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304d.ai1",
+    "gold": "Produce five print-ready vector files for the car park name strips, to the supplier's specification, by the end of next week",
+    "gold_owners": [
+     "B"
+    ],
+    "pred": "Create five print-ready vector files for the name strips to the supplier's spec",
+    "pred_owner": "Tom",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304d.ai6",
+    "gold": "Do hand spot counts on a couple of afternoons in the first fortnight after installation to check barrier counter drift",
+    "gold_owners": [
+     "A"
+    ],
+    "pred": "Conduct spot checks by counting cars by hand a couple of afternoons in the first fortnight",
+    "pred_owner": "Priya",
+    "verdict": "right"
+   },
+   {
+    "gold_id": "SY0304d.ai2",
+    "gold": "Email the user interface designer about the print files tonight, copying in the industrial designer with the specification",
+    "gold_owners": [
+     "C"
+    ],
+    "pred": "Email Tom tonight with the spec and copy in Marcus",
+    "pred_owner": "Project Manager",
+    "verdict": "right"
+   }
+  ]
+ }
+}

@@ -75,6 +75,49 @@ def test_empty_sides():
 
 # ================= counts and rates =================
 
+class FakeJudge:
+    """Answers from a dict {pred text: gold text}, like judge.Judge.verdicts."""
+
+    def __init__(self, answers):
+        self.answers = answers
+
+    def verdicts(self, gold_texts, pred_texts):
+        return [gold_texts.index(self.answers[p]) if self.answers.get(p) in gold_texts else None for p in pred_texts]
+
+
+def test_judge_match_one_to_one_most_similar_wins():
+    sim = np.array([[0.4, 0.0], [0.9, 0.0], [0.0, 0.2]])
+    assert metrics.judge_match(sim, [0, 0, None]) == [(1, 0, 0.9)]
+    assert metrics.judge_match(sim, [0, None, 1]) == [(0, 0, 0.4), (2, 1, 0.2)]   # no threshold
+
+
+def test_score_meeting_with_a_judge_ignores_the_threshold():
+    m = make_meeting([gold("send the deck", ["A"]), gold("book a room", ["B"])])
+    preds = [pred("mail the slides", "Helen"), pred("send the deck again", "Tom"), pred("lunch")]
+    c = metrics.score_meeting(m, preds, FakeEmbed(), 0.99, FakeJudge({"mail the slides": "send the deck"}))
+    assert (c.tp, c.owner_ok, [(i, j) for i, j, _ in c.pairs]) == (1, 1, [(0, 0)])
+    assert metrics.score_meeting(m, preds, FakeEmbed(), 0.99).tp == 1   # cosine: "send the deck again" (1.0)
+
+
+def test_judge_reads_saved_verdicts_without_calls(tmp_path):
+    import judge as judge_mod
+    gold_texts = ["Send the deck", "Book a room"]
+    path = tmp_path / "cache.jsonl"
+    entries = [("mail the slides", 1), ("lunch", 0), ("odd", 5)]
+    with open(path, "w") as f:
+        for text, n in entries:
+            user = judge_mod.user_prompt(gold_texts, text)
+            f.write(json.dumps({"key": judge_mod.Judge.key(user), "user": user, "reply": {"reason": "", "gold": n}}) + "\n")
+    j = judge_mod.Judge(str(path), max_new_calls=0)
+    assert j.verdicts(gold_texts, ["mail the slides", "lunch"]) == [0, None]
+    assert j.verdict([], "anything") is None
+    with pytest.raises(Exception):
+        j.verdict(gold_texts, "odd")            # gold 5 of 2: an error, not a silent "none"
+    with pytest.raises(SystemExit):
+        j.verdict(gold_texts, "not saved")      # max_new_calls=0: no API call
+    assert j.usage["calls"] == 0
+
+
 def test_counts_precision_recall_f1_owner_due():
     m = make_meeting([gold("send the deck", {"A"}, "weekday:friday"), gold("check costs", {"B"}),
                       gold("book a room", (), "tomorrow")])

@@ -4,6 +4,8 @@ Per meeting:
   1. Embed every predicted and gold text (BAAI/bge-small-en-v1.5, pinned revision; settings.MATCHING).
   2. Match one to one, best first: take the most similar (predicted, gold) pair, remove both, repeat. A pair
      only counts if its cosine similarity is at least the threshold (chosen on dev, calibrate.py).
+     Or, with settings.MATCHING["method"] = "judge": a pair counts if the LLM judge (judge.py) says the prediction
+     describes that gold task; one to one in the same way, the most similar first.
   3. Count: predicted, gold, matched. Owner right (on matched pairs): the predicted owner is one of the gold
      owners, or both are unassigned. Due right (on matched pairs whose gold text names a time): same due key.
 Over a set of meetings: sums (micro), so a meeting with many items counts more.
@@ -111,6 +113,19 @@ def match(sim, threshold):
     return out
 
 
+def judge_match(sim, verdicts):
+    """One to one from the LLM judge (judge.py): verdicts[i] is the gold index the judge picked for prediction i,
+    or None. When several predictions picked one gold item, the most similar one (cosine) gets it."""
+    pairs = sorted(((sim[i, j], i, j) for i, j in enumerate(verdicts) if j is not None),
+                   key=lambda x: (-x[0], x[1], x[2]))
+    used_g, out = set(), []
+    for s, i, j in pairs:
+        if j not in used_g:
+            used_g.add(j)
+            out.append((i, j, float(s)))
+    return out
+
+
 @dataclass
 class Counts:
     """What one meeting (or one region of it) contributes to the sums."""
@@ -133,11 +148,15 @@ def pred_due_key(item):
     return due_key(item.get("due_text") or "") or due_key(item.get("due") or "")
 
 
-def score_meeting(meeting, preds, embed, threshold):
-    """Counts for one meeting, plus per-pair details (for error reading)."""
+def score_meeting(meeting, preds, embed, threshold, judge=None):
+    """Counts for one meeting, plus per-pair details (for error reading). judge (judge.Judge): match by the LLM
+    judge instead of the cosine threshold."""
     gold = meeting.gold
     sim = similarity(embed, [p["text"] for p in preds], [g.match_text for g in gold])
-    pairs = match(sim, threshold)
+    if judge is None:
+        pairs = match(sim, threshold)
+    else:
+        pairs = judge_match(sim, judge.verdicts([g.match_text for g in gold], [p["text"] for p in preds]))
     c = Counts(pred=len(preds), gold=len(gold), tp=len(pairs), pairs=pairs,
                pred_due=sum(1 for p in preds if pred_due_key(p)))
     for i, j, _ in pairs:
