@@ -55,6 +55,8 @@ def activity_line(event, f):
         return "consent", f"recording paused ({f.get('reason')})"
     if event == "resumed":
         return "consent", "recording on: everyone said yes"
+    if event == "unpaused":
+        return "consent", f"resumed by {f.get('by')}"
     if event == "vouched":
         return "consent", f"{f.get('by')} answered {f.get('decision')} for {f.get('name')}"
     if event == "declined":

@@ -847,6 +847,33 @@ async def test_answers_are_kept_and_people_can_vote_on_them(env, monkeypatch):
     assert r.status == 403
 
 
+async def test_pause_stops_recording_until_someone_resumes(env):
+    """Pause (an attendee or the organizer): the gate closes, Attendee pauses, the chat says who; nothing is kept
+    while paused, even when everyone has said yes. Resume reopens it; both are in consent.jsonl."""
+    b, client, s, code = env
+    csrf = await join(client, code, "Ann Lee")
+    hdr = {"X-CSRF-Token": csrf}
+    assert s.recording
+    r = await client.post(f"/m/{SID}/api/pause", json={"paused": True}, headers=hdr)
+    assert await r.json() == {"paused": True, "paused_by": "Ann Lee", "status": "paused"}
+    assert not s.recording and b.calls[-1] == "pause_recording"
+    assert b.chat[-1].startswith("Paused by Ann Lee: nothing is recorded")
+    snap = await (await client.get(f"/m/{SID}/api/snapshot")).json()
+    assert snap["session"]["status"] == "paused" and snap["session"]["paused_by"] == "Ann Lee"
+    await b.evaluate(s)                     # the consent gate (e.g. someone rejoins and says yes) doesn't reopen it
+    assert not s.recording
+    assert (await (await client.post(f"/m/{SID}/api/pause", json={"paused": True}, headers=hdr)).json())["paused_by"] == "Ann Lee"
+    r = await client.post(f"/live/{SID}/api/pause", json={"paused": False}, headers={"X-CSRF-Token": access.ORGANIZER_TOKEN})
+    assert await r.json() == {"paused": False, "paused_by": None, "status": "recording"}
+    assert s.recording and b.calls[-1] == "resume_recording" and b.chat[-1] == "Resumed by the organizer. Recording again."
+    events = [json.loads(l)["event"] for l in (settings.SESSIONS_DIR / SID / "consent.jsonl").read_text().splitlines()]
+    after = events[max(i for i, e in enumerate(events) if e == "paused"):]
+    assert after.index("unpaused") < after.index("resumed")            # paused, then resumed by hand, then recording
+    assert (await client.post(f"/m/{SID}/api/pause", json={"paused": True})).status == 403   # no CSRF token
+    await b.stop(s)
+    assert (await client.post(f"/m/{SID}/api/pause", json={"paused": True}, headers=hdr)).status == 410
+
+
 async def test_background_adapter_starts_with_the_bridge(aiohttp_client, monkeypatch):
     started = asyncio.Event()
 

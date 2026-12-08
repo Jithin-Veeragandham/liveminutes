@@ -206,7 +206,7 @@ curl http://127.0.0.1:8776/health          # -> ok
 
 **Participants' live view.** Once everyone has said yes, the bot posts one chat message with a link and a 6-character access code.
 - **Joining:** participants open the link, type the code and pick their name. That's name selection, not a login.
-- **What they can do:** follow the live transcript, summary and action items; edit and approve them (every change goes into an append-only edit log); approve and export the minutes; ask about past meetings and rate each answer 👍 / 👎.
+- **What they can do:** follow the live transcript, summary and action items; edit and approve them (every change goes into an append-only edit log); pause LiveMinutes to go off the record; approve and export the minutes; ask about past meetings and rate each answer 👍 / 👎.
 - **Organizer:** your own view of a meeting is on http://localhost:8776/live (click the meeting). It's the only UI: the old pages are gone.
 
 **Live summary and action items (LLM).** With a free Gemini key, the summary and action items are written by the LLM during the meeting (Jithin's live notes). Add three lines to `../.env`, then run `dc up -d` (it restarts the bridge with them):

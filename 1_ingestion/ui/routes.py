@@ -5,7 +5,7 @@ Pages
   /live, /live/<id>      organizer home and meeting page (the only UI: the old live.html / home.html are gone)
 API (same handlers; participant = cookie + CSRF token, organizer = this computer + organizer token)
   /m/<id>/api/<action>   me, code, name, forget-name, snapshot, stream (SSE), poll (long poll), edit, create,
-  /live/<id>/api/<action>  delete, undo, approve, presence, ask, ask-feedback, history, export.md; organizer only: editlog, rotate-code
+  /live/<id>/api/<action>  delete, undo, approve, presence, ask, ask-feedback, pause, history, export.md; organizer only: editlog, rotate-code
 Live updates: the page renders from a plain GET (snapshot), then listens on the event stream. Where the stream
 doesn't get through (Cloudflare quick tunnels don't support Server-Sent Events), it falls back to the long poll.
   /live/api/demo  /live/api/meetings  /live/api/public-url  /live/api/ui-config   (organizer only)
@@ -278,6 +278,7 @@ def setup(app, bridge):
             "session": {
                 "id": m.sid, "title": st["meeting"]["title"], "title_version": st["meeting"]["version"],
                 "platform": m.platform, "demo": m.demo, "status": status, "waiting": waiting,
+                "paused_by": getattr(m.s, "paused_by", None) if m.live else None,
                 "started_ms": m.started_ms(), "ended_ms": m.ended_ms(), "server_ms": access.now_ms(),
                 "expires_ms": access.expires_ms(m.sid, m.live) if record else None,
                 "window_end_ms": window_end_ms(m),   # the edit window: the approval closes by itself then
@@ -793,6 +794,28 @@ def setup(app, bridge):
         hub.touch(m.sid)
         return web.json_response({"stopped": True, "ended": True, "bot_left": left, "attendee_status": status})
 
+    async def pause_meeting(request):
+        """Pause / Resume (Bridge.pause / resume): {"paused": true | false}. The organizer or anyone who said yes, with
+        a name picked. While paused nothing is recorded or transcribed (no new lines, so no notes updates); the chat
+        says who paused and who resumed. Answers {"paused", "paused_by", "status"}."""
+        m = meeting(request)
+        v = viewer_for(request, m)
+        if not v.can_edit or request.headers.get("X-CSRF-Token") != v.csrf():
+            raise fail(403, "need_name", "Pick your name first.")
+        if v.role != "organizer" and v.name not in set(m.consented()):
+            raise fail(403, "not_attendee", "Only the meeting's attendees can pause it.")
+        s = sessions.get(m.sid)
+        if s is None or not m.live or m.declined:
+            raise fail(410, "ended", "LiveMinutes isn't running in this meeting any more.")
+        pause = bool((await body_of(request, 1000)).get("paused"))
+        who = v.name if v.name and v.name != "Organizer" else "the organizer"
+        changed = await (bridge.pause(s, who) if pause else bridge.resume(s, who))
+        if changed:
+            log.info("%s: LiveMinutes %s by %s", m.sid, "paused" if pause else "resumed", who)
+        hub.touch(m.sid)
+        status, _ = m.status()
+        return web.json_response({"paused": bool(s.paused_by), "paused_by": s.paused_by, "status": status})
+
     async def notes_engine(request):
         """GET: which engine writes the live notes. POST {"engine": "llm" | "baseline", "reason"?}: switch it for
         every meeting from its next update, no restart (the rollback: deploy/scripts/notes_engine.sh, or the drift
@@ -921,6 +944,7 @@ def setup(app, bridge):
         r.add_post(prefix + "/presence", presence)
         r.add_post(prefix + "/ask", ask)
         r.add_post(prefix + "/ask-feedback", ask_feedback)
+        r.add_post(prefix + "/pause", pause_meeting)
     r.add_get("/m/{sid}/api/me", me)
     r.add_post("/m/{sid}/api/code", enter_code)
     r.add_post("/m/{sid}/api/name", pick_name)

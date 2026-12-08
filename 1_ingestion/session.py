@@ -84,6 +84,7 @@ class Session:
         self.prompted = False   # consent request sent
         self.declined = False   # someone said no
         self.leaving = False    # timed out waiting for answers, or stopped
+        self.paused_by = None   # someone pressed Pause (Bridge.pause): nothing is kept until someone resumes
         self.stopped = False    # the organizer pressed Stop LiveMinutes (Bridge.stop): nothing is kept after that
         self.finished = False   # the end of the meeting was handled (Bridge.on_bot_state "ended"): only once
         self.final_notes = None  # the last notes update after the end (an asyncio task): approving waits for it

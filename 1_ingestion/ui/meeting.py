@@ -187,6 +187,8 @@ class Meeting:
         s = self.s
         if s.recording:
             return "recording", []
+        if getattr(s, "paused_by", None):
+            return "paused", []
         waiting = [p.name for p in s.present() if p.decision != "yes"]
         return ("paused" if s.prompted else "joining"), waiting
 
