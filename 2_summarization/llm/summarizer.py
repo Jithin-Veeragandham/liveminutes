@@ -79,10 +79,7 @@ use "they" rather than guessing anyone's gender.
 
 action_items: every task someone agreed to do, was asked to do, or that the group said needs doing. Tasks are \
 often phrased indirectly, and these count too: "we need to ...", "we have to ...", "you have to ...", "X is \
-missing, it should be there", "we should ask him for ...", "just drop a message when you're done". Tasks are \
-also handed out as a short list, often near the end when someone goes through everyone's next steps, role by role \
-or name by name, sometimes with the name and the task on different lines ("The Industrial Designer," then "the \
-components design"). Each entry of such a list is its own task, owned by the person it names. Keep the \
+missing, it should be there", "we should ask him for ...", "just drop a message when you're done". Keep the \
 earlier items unless the new part cancels or completes them, and update an item when the new part changes it \
 (new owner, new deadline, more detail).
 One item per task: never list the same task twice, and never combine different tasks into one item. Before you \
