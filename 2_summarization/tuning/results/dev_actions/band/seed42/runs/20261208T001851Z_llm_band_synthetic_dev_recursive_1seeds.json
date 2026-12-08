@@ -1,0 +1,1324 @@
+{
+  "run_id": "20261208T001851Z_llm_band_synthetic_dev_recursive_1seeds",
+  "commit": "25553cd4962bd9b2a364cf50343ccf6c19ac5176",
+  "uncommitted_changes": [],
+  "dataset": "synthetic",
+  "mode": "recursive",
+  "data_hash": "f2af2f66b099d7985070904f3ea9fcf1623134d4f41b25a0b6abdd91a01d0eae",
+  "split_file_sha256": "975f4160185cd1360c4cb4546e0fc717a10ccc1ccd9d6124bf99a85fef464cee",
+  "config": {
+    "model": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "chunk_seconds": 120,
+      "context_lines": 6,
+      "min_seconds_between_calls": 5,
+      "summary_words_lo": 173,
+      "summary_words_hi": 221,
+      "effort": "medium",
+      "max_tokens": 16000,
+      "fallbacks": "default",
+      "mode": "recursive"
+    },
+    "mode": "recursive",
+    "seeds": [
+      42
+    ],
+    "pythonhashseed": 42,
+    "bertscore": null,
+    "params_file": "2_summarization/tuning/configs/llm_live_120s.json"
+  },
+  "config_hash": "805382ff9701",
+  "model": "llm",
+  "model_version": "gemini:gemini-3.5-flash-lite",
+  "split": "dev",
+  "meetings": [
+    "SY0106a",
+    "SY0106b",
+    "SY0106c",
+    "SY0106d",
+    "SY0107a",
+    "SY0107b",
+    "SY0107c",
+    "SY0107d",
+    "SY0201a",
+    "SY0201b",
+    "SY0201c",
+    "SY0201d",
+    "SY0208a",
+    "SY0208b",
+    "SY0208c",
+    "SY0208d",
+    "SY0302a",
+    "SY0302b",
+    "SY0302c",
+    "SY0302d"
+  ],
+  "meeting_groups": {
+    "SY0106a": {
+      "feature": "F1",
+      "scenario": [
+        "F1_ABSENT_DISCUSSED",
+        "F1_INTERLEAVED_TOPICS"
+      ],
+      "absent_participants": 1
+    },
+    "SY0106b": {
+      "feature": "F1",
+      "scenario": [
+        "F1_SARCASM_AS_FACT",
+        "F1_SELF_CORRECTION"
+      ],
+      "absent_participants": 0
+    },
+    "SY0106c": {
+      "feature": "F1",
+      "scenario": [
+        "F1_OFF_TOPIC_TANGENT",
+        "F1_PLAN_CHANGE"
+      ],
+      "absent_participants": 0
+    },
+    "SY0106d": {
+      "feature": "F1",
+      "scenario": [
+        "F1_ABSENT_DISCUSSED",
+        "F1_INTERLEAVED_TOPICS"
+      ],
+      "absent_participants": 1
+    },
+    "SY0107a": {
+      "feature": "F1",
+      "scenario": [
+        "F1_SARCASM_AS_FACT",
+        "F1_SELF_CORRECTION"
+      ],
+      "absent_participants": 0
+    },
+    "SY0107b": {
+      "feature": "F1",
+      "scenario": [
+        "F1_ABSENT_DISCUSSED",
+        "F1_INTERLEAVED_TOPICS"
+      ],
+      "absent_participants": 1
+    },
+    "SY0107c": {
+      "feature": "F1",
+      "scenario": [
+        "F1_OFF_TOPIC_TANGENT",
+        "F1_PLAN_CHANGE"
+      ],
+      "absent_participants": 0
+    },
+    "SY0107d": {
+      "feature": "F1",
+      "scenario": [
+        "F1_SARCASM_AS_FACT",
+        "F1_SELF_CORRECTION"
+      ],
+      "absent_participants": 0
+    },
+    "SY0201a": {
+      "feature": "F2",
+      "scenario": [
+        "F2_OFFERED_TAKEN_BY_OTHER",
+        "F2_VAGUE_NO_OWNER"
+      ],
+      "absent_participants": 0
+    },
+    "SY0201b": {
+      "feature": "F2",
+      "scenario": [
+        "F2_REASSIGNED_OR_DROPPED",
+        "F2_TASK_TO_ABSENT"
+      ],
+      "absent_participants": 1
+    },
+    "SY0201c": {
+      "feature": "F2",
+      "scenario": [
+        "F2_OFFERED_TAKEN_BY_OTHER",
+        "F2_VAGUE_NO_OWNER"
+      ],
+      "absent_participants": 0
+    },
+    "SY0201d": {
+      "feature": "F2",
+      "scenario": [
+        "F2_REASSIGNED_OR_DROPPED",
+        "F2_TASK_TO_ABSENT"
+      ],
+      "absent_participants": 1
+    },
+    "SY0208a": {
+      "feature": "F2",
+      "scenario": [
+        "F2_REASSIGNED_OR_DROPPED",
+        "F2_TASK_TO_ABSENT"
+      ],
+      "absent_participants": 1
+    },
+    "SY0208b": {
+      "feature": "F2",
+      "scenario": [
+        "F2_OFFERED_TAKEN_BY_OTHER",
+        "F2_VAGUE_NO_OWNER"
+      ],
+      "absent_participants": 0
+    },
+    "SY0208c": {
+      "feature": "F2",
+      "scenario": [
+        "F2_REASSIGNED_OR_DROPPED",
+        "F2_TASK_TO_ABSENT"
+      ],
+      "absent_participants": 1
+    },
+    "SY0208d": {
+      "feature": "F2",
+      "scenario": [
+        "F2_OFFERED_TAKEN_BY_OTHER",
+        "F2_VAGUE_NO_OWNER"
+      ],
+      "absent_participants": 0
+    },
+    "SY0302a": {
+      "feature": "F3",
+      "scenario": [
+        "F3_ACTION_REMOVED",
+        "F3_TASK_TO_ABSENT"
+      ],
+      "absent_participants": 1
+    },
+    "SY0302b": {
+      "feature": "F3",
+      "scenario": [
+        "F3_ACTION_REMOVED",
+        "F3_UNAGREED_DECISION"
+      ],
+      "absent_participants": 0
+    },
+    "SY0302c": {
+      "feature": "F3",
+      "scenario": [
+        "F3_TASK_TO_ABSENT",
+        "F3_UNAGREED_DECISION"
+      ],
+      "absent_participants": 1
+    },
+    "SY0302d": {
+      "feature": "F3",
+      "scenario": [
+        "F3_ACTION_REMOVED",
+        "F3_TASK_TO_ABSENT"
+      ],
+      "absent_participants": 1
+    }
+  },
+  "metrics_by_group": {
+    "feature": {
+      "groups": {
+        "F1": {
+          "n": 8,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0106a",
+            "SY0106b",
+            "SY0106c",
+            "SY0106d",
+            "SY0107a",
+            "SY0107b",
+            "SY0107c",
+            "SY0107d"
+          ],
+          "mean": {
+            "rouge1": 0.4832,
+            "rouge2": 0.1663,
+            "rougeL": 0.2786,
+            "rougeSU4": 0.1839
+          }
+        },
+        "F2": {
+          "n": 8,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0201a",
+            "SY0201b",
+            "SY0201c",
+            "SY0201d",
+            "SY0208a",
+            "SY0208b",
+            "SY0208c",
+            "SY0208d"
+          ],
+          "mean": {
+            "rouge1": 0.5148,
+            "rouge2": 0.2003,
+            "rougeL": 0.31,
+            "rougeSU4": 0.2118
+          }
+        },
+        "F3": {
+          "n": 4,
+          "n_series": 1,
+          "small": true,
+          "meetings": [
+            "SY0302a",
+            "SY0302b",
+            "SY0302c",
+            "SY0302d"
+          ],
+          "mean": {
+            "rouge1": 0.5009,
+            "rouge2": 0.2024,
+            "rougeL": 0.2999,
+            "rougeSU4": 0.1993
+          }
+        }
+      },
+      "gap": {
+        "rouge1": 0.0316,
+        "rouge2": 0.0361,
+        "rougeL": 0.0314,
+        "rougeSU4": 0.0279
+      },
+      "worst": {
+        "rouge1": "F1",
+        "rouge2": "F1",
+        "rougeL": "F1",
+        "rougeSU4": "F1"
+      }
+    },
+    "scenario": {
+      "groups": {
+        "F1_ABSENT_DISCUSSED": {
+          "n": 3,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0106a",
+            "SY0106d",
+            "SY0107b"
+          ],
+          "mean": {
+            "rouge1": 0.4552,
+            "rouge2": 0.1438,
+            "rougeL": 0.2331,
+            "rougeSU4": 0.163
+          }
+        },
+        "F1_INTERLEAVED_TOPICS": {
+          "n": 3,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0106a",
+            "SY0106d",
+            "SY0107b"
+          ],
+          "mean": {
+            "rouge1": 0.4552,
+            "rouge2": 0.1438,
+            "rougeL": 0.2331,
+            "rougeSU4": 0.163
+          }
+        },
+        "F1_OFF_TOPIC_TANGENT": {
+          "n": 2,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0106c",
+            "SY0107c"
+          ],
+          "mean": {
+            "rouge1": 0.5013,
+            "rouge2": 0.2,
+            "rougeL": 0.3196,
+            "rougeSU4": 0.2173
+          }
+        },
+        "F1_PLAN_CHANGE": {
+          "n": 2,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0106c",
+            "SY0107c"
+          ],
+          "mean": {
+            "rouge1": 0.5013,
+            "rouge2": 0.2,
+            "rougeL": 0.3196,
+            "rougeSU4": 0.2173
+          }
+        },
+        "F1_SARCASM_AS_FACT": {
+          "n": 3,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0106b",
+            "SY0107a",
+            "SY0107d"
+          ],
+          "mean": {
+            "rouge1": 0.4992,
+            "rouge2": 0.1665,
+            "rougeL": 0.2966,
+            "rougeSU4": 0.1826
+          }
+        },
+        "F1_SELF_CORRECTION": {
+          "n": 3,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0106b",
+            "SY0107a",
+            "SY0107d"
+          ],
+          "mean": {
+            "rouge1": 0.4992,
+            "rouge2": 0.1665,
+            "rougeL": 0.2966,
+            "rougeSU4": 0.1826
+          }
+        },
+        "F2_OFFERED_TAKEN_BY_OTHER": {
+          "n": 4,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0201a",
+            "SY0201c",
+            "SY0208b",
+            "SY0208d"
+          ],
+          "mean": {
+            "rouge1": 0.5121,
+            "rouge2": 0.1992,
+            "rougeL": 0.3065,
+            "rougeSU4": 0.2039
+          }
+        },
+        "F2_REASSIGNED_OR_DROPPED": {
+          "n": 4,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0201b",
+            "SY0201d",
+            "SY0208a",
+            "SY0208c"
+          ],
+          "mean": {
+            "rouge1": 0.5175,
+            "rouge2": 0.2014,
+            "rougeL": 0.3135,
+            "rougeSU4": 0.2197
+          }
+        },
+        "F2_TASK_TO_ABSENT": {
+          "n": 4,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0201b",
+            "SY0201d",
+            "SY0208a",
+            "SY0208c"
+          ],
+          "mean": {
+            "rouge1": 0.5175,
+            "rouge2": 0.2014,
+            "rougeL": 0.3135,
+            "rougeSU4": 0.2197
+          }
+        },
+        "F2_VAGUE_NO_OWNER": {
+          "n": 4,
+          "n_series": 2,
+          "small": false,
+          "meetings": [
+            "SY0201a",
+            "SY0201c",
+            "SY0208b",
+            "SY0208d"
+          ],
+          "mean": {
+            "rouge1": 0.5121,
+            "rouge2": 0.1992,
+            "rougeL": 0.3065,
+            "rougeSU4": 0.2039
+          }
+        },
+        "F3_ACTION_REMOVED": {
+          "n": 3,
+          "n_series": 1,
+          "small": true,
+          "meetings": [
+            "SY0302a",
+            "SY0302b",
+            "SY0302d"
+          ],
+          "mean": {
+            "rouge1": 0.5167,
+            "rouge2": 0.2163,
+            "rougeL": 0.3091,
+            "rougeSU4": 0.2153
+          }
+        },
+        "F3_TASK_TO_ABSENT": {
+          "n": 3,
+          "n_series": 1,
+          "small": true,
+          "meetings": [
+            "SY0302a",
+            "SY0302c",
+            "SY0302d"
+          ],
+          "mean": {
+            "rouge1": 0.4987,
+            "rouge2": 0.1964,
+            "rougeL": 0.2974,
+            "rougeSU4": 0.1974
+          }
+        },
+        "F3_UNAGREED_DECISION": {
+          "n": 2,
+          "n_series": 1,
+          "small": true,
+          "meetings": [
+            "SY0302b",
+            "SY0302c"
+          ],
+          "mean": {
+            "rouge1": 0.4803,
+            "rouge2": 0.1907,
+            "rougeL": 0.2897,
+            "rougeSU4": 0.1781
+          }
+        }
+      },
+      "gap": {
+        "rouge1": 0.0623,
+        "rouge2": 0.0725,
+        "rougeL": 0.0865,
+        "rougeSU4": 0.0567
+      },
+      "worst": {
+        "rouge1": "F1_ABSENT_DISCUSSED",
+        "rouge2": "F1_ABSENT_DISCUSSED",
+        "rougeL": "F1_ABSENT_DISCUSSED",
+        "rougeSU4": "F1_ABSENT_DISCUSSED"
+      }
+    }
+  },
+  "meetings_hash": "148e24e2da8a",
+  "n_seeds": 1,
+  "metrics_mean": {
+    "rouge1": 0.4994,
+    "rouge2": 0.1871,
+    "rougeL": 0.2954,
+    "rougeSU4": 0.1981
+  },
+  "metrics_std": {
+    "rouge1": 0.0,
+    "rouge2": 0.0,
+    "rougeL": 0.0,
+    "rougeSU4": 0.0
+  },
+  "metrics_per_seed": {
+    "42": {
+      "rouge1": 0.4994,
+      "rouge2": 0.1871,
+      "rougeL": 0.2954,
+      "rougeSU4": 0.1981
+    }
+  },
+  "identical_across_seeds": true,
+  "seed_variation": {
+    "verdict": "Only one seed was run, so there is no seed variation to measure.",
+    "why": "A hosted LLM cannot be seeded: our seeds only reach local random generators, and the provider's sampling (temperature etc.) is fixed for this model. So every run can give different text, and the spread across seeds measures the model's own run-to-run variation. Each seed repeats every API call. Each seed sets Python random, NumPy and torch. PYTHONHASHSEED is fixed to the FIRST seed for the whole run.",
+    "seeds": [
+      42
+    ],
+    "metrics": {
+      "rouge1": {
+        "mean": 0.4994,
+        "std": 0.0,
+        "min": 0.4994,
+        "min_seed": 42,
+        "max": 0.4994,
+        "max_seed": 42,
+        "range": 0.0
+      },
+      "rouge2": {
+        "mean": 0.1871,
+        "std": 0.0,
+        "min": 0.1871,
+        "min_seed": 42,
+        "max": 0.1871,
+        "max_seed": 42,
+        "range": 0.0
+      },
+      "rougeL": {
+        "mean": 0.2954,
+        "std": 0.0,
+        "min": 0.2954,
+        "min_seed": 42,
+        "max": 0.2954,
+        "max_seed": 42,
+        "range": 0.0
+      },
+      "rougeSU4": {
+        "mean": 0.1981,
+        "std": 0.0,
+        "min": 0.1981,
+        "min_seed": 42,
+        "max": 0.1981,
+        "max_seed": 42,
+        "range": 0.0
+      }
+    },
+    "meetings_changed": 0,
+    "meetings_total": 20,
+    "per_meeting": {}
+  },
+  "seconds_per_meeting": 22.841,
+  "python": "3.12.14",
+  "packages": {
+    "summa": "1.2.0",
+    "rouge-score": "0.1.2",
+    "numpy": "2.5.4",
+    "torch": "2.14.1",
+    "transformers": "5.20.2",
+    "bert-score": "0.3.13",
+    "anthropic": "1.17.0"
+  },
+  "hardware": {
+    "machine": "arm64",
+    "system": "macOS-27.0-arm64-arm-64bit",
+    "cpus": 10
+  },
+  "llm_usage": {
+    "calls": 92,
+    "input_tokens": 184426,
+    "output_tokens": 25405,
+    "served_by": [
+      "gemini-3.5-flash-lite"
+    ],
+    "cache_hits": 0
+  },
+  "per_seed_runs": {
+    "42": {
+      "scores": {
+        "rouge1": 0.4994,
+        "rouge2": 0.1871,
+        "rougeL": 0.2954,
+        "rougeSU4": 0.1981
+      },
+      "per_meeting": {
+        "SY0106a": {
+          "rouge1": 0.5074626865671642,
+          "rouge2": 0.16999999999999998,
+          "rougeL": 0.24875621890547264,
+          "rougeSU4": 0.18723761544920237
+        },
+        "SY0106b": {
+          "rouge1": 0.4766584766584766,
+          "rouge2": 0.1530864197530864,
+          "rougeL": 0.2751842751842752,
+          "rougeSU4": 0.16500829187396354
+        },
+        "SY0106c": {
+          "rouge1": 0.5373134328358209,
+          "rouge2": 0.20500000000000002,
+          "rougeL": 0.3233830845771144,
+          "rougeSU4": 0.24181360201511334
+        },
+        "SY0106d": {
+          "rouge1": 0.3534883720930233,
+          "rouge2": 0.10747663551401869,
+          "rougeL": 0.14883720930232558,
+          "rougeSU4": 0.12470588235294118
+        },
+        "SY0107a": {
+          "rouge1": 0.5132075471698113,
+          "rouge2": 0.19011406844106465,
+          "rougeL": 0.3245283018867925,
+          "rougeSU4": 0.2025641025641026
+        },
+        "SY0107b": {
+          "rouge1": 0.5045045045045045,
+          "rouge2": 0.15384615384615383,
+          "rougeL": 0.3018018018018018,
+          "rougeSU4": 0.17691723614274865
+        },
+        "SY0107c": {
+          "rouge1": 0.4653739612188365,
+          "rouge2": 0.19498607242339835,
+          "rougeL": 0.3157894736842105,
+          "rougeSU4": 0.1928838951310861
+        },
+        "SY0107d": {
+          "rouge1": 0.5077720207253886,
+          "rouge2": 0.15625,
+          "rougeL": 0.29015544041450775,
+          "rougeSU4": 0.18022747156605426
+        },
+        "SY0201a": {
+          "rouge1": 0.5616045845272206,
+          "rouge2": 0.2017291066282421,
+          "rougeL": 0.32091690544412604,
+          "rougeSU4": 0.2238372093023256
+        },
+        "SY0201b": {
+          "rouge1": 0.4676923076923077,
+          "rouge2": 0.18575851393188855,
+          "rougeL": 0.3076923076923077,
+          "rougeSU4": 0.203125
+        },
+        "SY0201c": {
+          "rouge1": 0.5288888888888887,
+          "rouge2": 0.23660714285714288,
+          "rougeL": 0.3288888888888889,
+          "rougeSU4": 0.22621722846441947
+        },
+        "SY0201d": {
+          "rouge1": 0.5395348837209303,
+          "rouge2": 0.2196261682242991,
+          "rougeL": 0.31627906976744186,
+          "rougeSU4": 0.21254901960784314
+        },
+        "SY0208a": {
+          "rouge1": 0.544578313253012,
+          "rouge2": 0.2179176755447942,
+          "rougeL": 0.37108433734939755,
+          "rougeSU4": 0.2487804878048781
+        },
+        "SY0208b": {
+          "rouge1": 0.4589235127478754,
+          "rouge2": 0.13105413105413105,
+          "rougeL": 0.24362606232294615,
+          "rougeSU4": 0.14655172413793102
+        },
+        "SY0208c": {
+          "rouge1": 0.5181347150259067,
+          "rouge2": 0.1822916666666667,
+          "rougeL": 0.25906735751295334,
+          "rougeSU4": 0.21434820647419073
+        },
+        "SY0208d": {
+          "rouge1": 0.49884526558891457,
+          "rouge2": 0.2273781902552204,
+          "rougeL": 0.3325635103926097,
+          "rougeSU4": 0.21884735202492211
+        },
+        "SY0302a": {
+          "rouge1": 0.45201238390092874,
+          "rouge2": 0.15576323987538943,
+          "rougeL": 0.23529411764705882,
+          "rougeSU4": 0.14779874213836477
+        },
+        "SY0302b": {
+          "rouge1": 0.5073170731707317,
+          "rouge2": 0.22058823529411764,
+          "rougeL": 0.3073170731707317,
+          "rougeSU4": 0.20493827160493827
+        },
+        "SY0302c": {
+          "rouge1": 0.45333333333333337,
+          "rouge2": 0.16085790884718498,
+          "rougeL": 0.272,
+          "rougeSU4": 0.15135135135135133
+        },
+        "SY0302d": {
+          "rouge1": 0.5907859078590786,
+          "rouge2": 0.2724795640326976,
+          "rougeL": 0.38482384823848237,
+          "rougeSU4": 0.29304029304029305
+        }
+      },
+      "predictions": {
+        "SY0106a": "Marcus opened the kickoff meeting for the new public library self-checkout kiosk project, noting that Priya was away at an accessibility workshop in Leeds. Tomasz introduced himself as the industrial designer and Helen as the marketing expert, setting the stage for discussing physical design and user requirements. Marcus outlined the project goals, targeting a selling price of four thousand euros and a production cost capped at eighteen hundred euros. The team agreed to support both RFID tags and a barcode scanner, and to keep the interface simple and accessible, with Tomasz promising flexible housing to accommodate Priya's feedback on screen height. Helen then highlighted library staff as a second key user group for maintenance tasks, leading the team to agree on front-access placement for the printer to prevent paper jam frustrations. However, Marcus decided to park Tomasz's suggestion for an integrated book return slot and deferred any decision on card payment readers for fines until Priya could provide input. Finally, the team discussed library system integration, assigned various tasks, and scheduled the next meeting for functional design on Thursday next week before wrapping up.",
+        "SY0106b": "The project manager opened the second functional design meeting, reviewing hardware costs estimated around eighteen hundred euros, reaching the budget limit. The team discussed screen sizes, deciding to keep the larger display while seeking savings on the housing. The industrial designer shared library visit insights, a front panel lock concept, a staff mode accessed via card scan, and column housing sketches with adjustable heights. The marketing expert reviewed user requirements, emphasizing speed for students, clarity and language options for public libraries, standard competitor features, and potential email receipts, though the latter was parked pending catalogue integration details. The user interface designer presented accessibility guidelines, leading the team to agree on a tilted screen height of one metre and a pad height of eighty centimetres, followed by a streamlined user flow. They also discussed fines, agreeing to display them on screen after a card scan while keeping payment at the desk due to hardware costs and budget limits. Finally, the user interface designer introduced the standard interchange protocol for catalogue integration, and the project manager outlined action items and scheduled the next meeting for next Thursday.",
+        "SY0106c": "The project manager opened the third conceptual design meeting by reviewing the agenda. Helen presented research from library networks showing a preference for a warm, Scandinavian look with natural materials and rounded edges rather than a sterile design. The team agreed to handle custom library branding via a software setting and to support up to six configurable languages. Tomasz presented the physical housing concept featuring a pedestal design with a tilted screen, a printer behind a locked front panel, and rounded corners. Priya reviewed software mock-ups, covering check-out, renewal, staff mode, and proposing an audio guidance jack. Priya reported on vendor SIP2 support and noted that email receipts were postponed due to database limits. To stay under budget, the team substituted brushed aluminium with powder-coated steel and a birch veneer front panel. The project manager assigned Tomasz to prepare the final housing design and a foam model with a cost breakdown, Priya to finalise the mock-ups, and Helen to assemble powder coat and veneer colour options. The meeting concluded with scheduling the next check-in.",
+        "SY0106d": "The team reviewed housing and costs before selecting a stone grey powder coat and natural birch with matt lacquer, bringing the total to seventeen eighty-four and remaining under budget. The project manager agreed to follow up with the fourth catalogue vendor regarding the adapter and to email Priya about the mock-ups, audio prompts, and colour decision. They discussed arranging user testing with someone in a wheelchair, leaving it open until Priya returns. Finally, the marketing expert offered to create a one-page product sheet for library networks covering accessibility, screen branding, and the six supported languages. To conclude the meeting, the industrial designer agreed to send model photos and update the drawings with the jack and final cost sheet, while the project manager wrapped up the action items and minutes.",
+        "SY0107a": "The team held their kickoff meeting to introduce themselves and establish project goals for a voice-controlled kitchen timer. Project Manager Helen explained that management wants an original device priced at twenty-five euros, with a twelve fifty production cost limit and a target profit of fifty million internationally. Discussing features, Marketing Expert suggested multiple named timers with distinct alerts. Addressing industrial design, Industrial Designer raised concerns about kitchen background noise interfering with voice recognition. The team discussed potential microphone costs, a manual backup button, a necessary wake word, and a fridge magnet, while parking a companion phone app idea due to budget constraints. Finally, Project Manager assigned follow-up research and design tasks for the next meeting and confirmed the selling price and colour constraints before concluding.",
+        "SY0107b": "The project manager opened the meeting noting Rafael's absence and provisional assumptions about microphones, before reviewing kickoff agreements on timers and wake words. Nadia presented user survey findings showing primary complaints about hearing timers and voice devices over kitchen noise, noting users typically run up to three simultaneous timers and want quick, single-sentence commands. Tomasz then presented technical functions, suggesting voice-named timers that announce completion, though display space and speech recognition challenges make custom naming difficult. They agreed on a system of three timers identified by colors with corresponding indicator lights to keep speech recognition simple, and decided to include a single physical stop button for alarms pending Rafael's review of the hardware impact. The team then agreed that simultaneous timer completions should announce both colors, with the physical button stopping all ringing alarms while voice commands can stop individual ones. They noted the alarm volume must also overcome kitchen fan noise, adding this to Rafael's hardware review area along with microphone research. Finally, the team dropped the Bluetooth app, agreed to assign interface design and kitchen trend research, and closed the meeting.",
+        "SY0107c": "The project manager opened the meeting by welcoming back Rafael, leading to a decision to place the device on a counter stand rather than a fridge magnet. Tomasz presented a consistent wake word, colour, and time command structure with a three-row countdown display sketch, and suggested tilting the front for better visibility. The marketing expert outlined current kitchen trends favouring matte finishes, soft greens, off-whites, and wood looks, prompting the team to agree on a matte off-white body with a rounded wood-effect plastic top. The industrial designer recommended two AA batteries for power, noting a unit cost around nine-fifty to ten euros, remaining comfortably under the budget limit. Finally, the project manager assigned tasks for the upcoming detailed design meeting, concluding with a recap of the agreed specifications.",
+        "SY0107d": "The project manager opened the final detailed design meeting and outlined the agenda covering the physical model, cost breakdown, display, commands, wake word, and evaluation. Rafael presented a clay prototype of the device showing its tilted stand, weighted battery compartment, top-mounted stop button designed for elbows, and front corner microphones. Rafael then detailed component costs, bringing the corrected total to ten euros and forty cents, which stays under budget and will be kept as a financial buffer. Tomasz presented the display layout with three colored rows showing large countdown digits, along with confirmation that the command list is finalized with specific voice controls for setting, stopping, and adjusting timers. A suggestion for custom wake words was dismissed due to chip cost limitations, maintaining the fixed command list. Nadia then discussed testing the wake word on family and friends, leading the team to select 'Okay Timer' as the final wake word. Finally, the group evaluated the device across five criteria, resulting in a strong average score, with plans to note the acoustic range limitation on the packaging, include a quick start card, and submit the final report.",
+        "SY0201a": "Project manager Helen opened the kickoff meeting by outlining the agenda and leading round-table introductions, where Tom introduced himself as the marketing expert, Priya as the user interface designer, and Marcus as the industrial designer. Helen explained that the new project is to design a senior-focused wearable step counter, setting financial targets of a thirty euro selling price, a five million euro profit, and a twelve euro fifty maximum production cost. Discussing initial design ideas, the team considered a high-contrast display with minimal buttons and debated whether the device should be worn as a clip or a wristband, ultimately leaving the form factor open. They also discussed adding fall detection and hypoallergenic silicone straps, but parked both ideas due to budget constraints. Finally, Helen assigned individual work for the next meeting, asking Tom to research competitor products and user requirements, Marcus to work on internal components and battery life options, and Priya to focus on technical functions. The team noted they will receive instructions from their coach by email, prepare a few presentation slides for the upcoming meeting in thirty minutes, and leave branding questions open for now.",
+        "SY0201b": "The project manager opened the functional design meeting, noting Tom's absence and reviewing the agenda. Marcus presented interior components, recommending a coin cell battery and a high-contrast segment display with a coin-slotted back, keeping costs under budget. Priya outlined the core technical functions, proposing a single-button interface that displays steps by default and cycles through past data. The team agreed on a wristband format and single-button design, while deferring the hourly vibration motor and keeping fall detection parked. Towards the end, Marcus took over checking the hypoallergenic silicone strap costs from Priya, and the project manager assigned action items for the next conceptual design meeting covering interface mock-ups, component and case pricing, competitor research, user requirements, and brand guidance.",
+        "SY0201c": "The project manager opened the third conceptual design meeting by recapping previous decisions on the wristband, coin cell, segment display, and single button. Tom shared competitor research on step counters for older adults, noting clip-on loss risks, hard-to-read screens, and pricing while outlining key user requirements. Tom then reported that management requires the visible company logo on the device and agreed to forward the logo file to Marcus. Priya presented mock-ups featuring large daily step digits, single-button navigation, ten progress bars, and a default goal of five thousand steps, and she will send printed screens to Tom so he can test them with a seniors' walking group. Marcus presented component costs totaling ten euros and eighty cents, leaving one euro and seventy cents spare under the twelve euro and fifty-franc budget, though packaging and instruction leaflets still need to be priced. After discussing the battery life impact and user reviews, the team agreed to drop the vibration feature and keep fall detection parked. Marcus then proposed a pebble-like rounded matte plastic case with a small logo, a twist-off battery cover, and a pin-and-loop clasp for easy one-handed fastening, which the team approved. The meeting concluded with the team agreeing on a dark grey case, deferring strap color decisions to Marcus for pricing, and assigning final action items for the next detailed design meeting.",
+        "SY0201d": "The project manager opened the final detailed design meeting by reviewing Tom's walking group test results, where participants successfully read steps without glasses but struggled with the two-second button hold. Priya agreed to investigate unit costs for product packaging and leaflet, though Marcus later took this over since his case supplier also quotes boxes. The industrial designer presented a foam model measuring four centimeters across in dark grey matte, featuring a coin-cell thickness of twelve millimetres and a coin-operated twist-off battery cover. The team then limited strap options to grey and navy blue to keep costs down, adding ten cents per unit. Moving to screens, the user interface designer explained that the main screen displays today's steps with ten bars, and proposed increasing the setup hold to three seconds with the word SET flashing to resolve earlier testing issues. After confirming letters work on the seven-segment display and that the default goal remains five thousand steps, the team rejected a backlight addition due to an extra sixty-cent cost and reduced battery life. Finally, the project manager reviewed the budget at ten ninety per unit, leaving one sixty for packaging and the leaflet, and confirmed that fall detection remains out for this version before concluding the meeting.",
+        "SY0208a": "Project manager Priya opened the kickoff meeting with marketing expert Helen and user interface designer Marcus, noting that industrial designer Tomasz was absent due to illness. Priya introduced the self-checkout kiosk project for public libraries, targeting a production cost of thirty-five hundred euros per unit for business-to-business sales to library authorities, and outlined the three upcoming design meetings. Priya initially assigned Helen to gather library usage numbers and circulation data. The team then discussed functional requirements, agreeing that a single kiosk should handle both borrowing and returns. They considered whether the kiosk should use RFID tags or barcodes for reading books, leaving that question alongside an evaluation of whether a receipt printer is necessary for industrial designer Tomasz to investigate. Marcus suggested facial recognition for user identification, but the team parked the idea due to library privacy concerns. Helen explained that users span all demographics, notably older borrowers, prompting Marcus to propose simple screens with large buttons and text-based language selection. Helen agreed to research existing market competitors, and Marcus volunteered to map out a rough user flow. Helen then noted she could not handle both competitor research and circulation data, leading Marcus to take over the library usage numbers and circulation data. Priya decided to skip the mandatory whiteboard trial due to Tomasz's absence, recapped the core project parameters and assignments, and noted that meeting minutes would be sent out today before the next functional design meeting.",
+        "SY0208b": "The project manager opened the functional design meeting by confirming kiosk borrowing and return features and language selection using names. The marketing expert presented market research showing competitor prices of nine to twenty thousand euros and three common user complaints. The industrial designer then took over researching security tag deactivation and noted that supporting both RFID and barcodes would cost seven hundred fifty euros. After reviewing component estimates for the touchscreen, internal PC, casing, and printer, the team calculated a total production cost of two thousand nine hundred fifty euros, staying under their budget. The user interface designer shared central library circulation data showing twelve hundred daily checkouts and detailed a user flow with a simple start screen and cardless returns. After discussing ideas like voice instructions, the project manager agreed on the start screen layout and assigned next steps for the conceptual design phase.",
+        "SY0208c": "The team opened their third conceptual design meeting by reviewing RFID security, barcode desensitisation plate costs, and a freestanding pedestal design that accommodates accessibility requirements. Following a discussion on screen height, the team rejected a motorised lift due to cost and reliability concerns, agreeing instead to a fixed lower height with a tilted screen and knee space. Tomasz then presented updated hardware and casing costs totaling three thousand three hundred and fifty euros, which keeps them just under their budget ceiling. Finally, the team discussed the aesthetic design, moving away from a bright orange finish after Helen noted library branding preferences, and settled on a neutral body with a swappable coloured front panel. Moving to Marcus's interface sketches, the project manager noted they need to be redone in landscape format to match the hardware, and Helen requested a specific count-check screen to handle missed items in book stacks. Finally, the team discussed catalogue integration systems, with Tomasz taking over the task of checking which systems libraries run and whether SIP2 protocol covers them, while Helen agreed to check with libraries about their interest in swappable panels and preferred colours. The project manager also asked Tomasz to create a rough casing mock-up in foam before wrapping up the meeting and agreeing to distribute the minutes.",
+        "SY0208d": "The project manager opened the final detailed design meeting by reviewing previous decisions on screen height, knee space, and body color. Tomasz presented a physical foam mock-up to scale, explaining component placement and wheelchair guidelines, and the team agreed to add a ventilation fan for the PC housing. Next, Tomasz reported on library catalogue integration, noting that while two libraries support SIP2, the third uses a web API, and he agreed to contact the vendor regarding a bridge. The team then finalized offering grey as standard with custom colored front panels as an optional extra. Moving to the user interface, Marcus reviewed the screen flow from the start screen through card scanning, book placement with a running list, and a new count-check screen to catch stacked items, and he agreed to conduct user testing with older borrowers. Finally, the team evaluated the design against their core criteria, agreeing that the kiosk is fast, accessible, and just under budget. To conclude, Helen agreed to put together the pitch for library authorities, Tomasz offered to bring the mock-up, and the project manager will write the report and minutes.",
+        "SY0302a": "Rachel opened the first kick-off meeting for a new voice-controlled kitchen timer project, aiming for a retail price of twenty-five Euros and a maximum production cost of twelve fifty per unit. Priya suggested an offline chip with a fixed vocabulary for basic commands, and the team agreed on a voice-first design with a physical stop button and multiple timer support. Rachel outlined the meeting structure, and the team tested the collaboration whiteboard before reviewing the task assignments. Rachel updated Tomas to skip the cardboard mock-up due to project guidelines, leaving him to focus entirely on component and cost feasibility. Priya confirmed she would sketch rough commands and display options, while Gareth was assigned market research and wake word evaluation. Finally, Rachel noted an open question regarding water resistance to revisit later, reminded everyone about the follow-up session in thirty minutes, and concluded the kick-off call.",
+        "SY0302b": "The project manager opened the functional design meeting, welcoming Gareth back and confirming market research findings on wake words and timer annoyances. The team reviewed prior decisions on multiple timers and a physical stop button, agreeing on an offline, on-device system. Discussing microphone components and kitchen background noise, the industrial designer noted extractor fans can exceed chip specifications, leading Priya to offer to record kitchen noise clips. Moving to the command set, the user interface designer presented a small fixed vocabulary with about ten timer names, prompting Gareth to check if a larger chip supporting a hundred words is feasible. Although the project manager initially suggested numbered timers, feedback from the marketing expert and user interface designer confirmed that named timers are a key selling point. The team agreed to cap simultaneous timers at three due to screen size and hardware constraints, and specified that the physical stop button will silence all currently ringing alarms. Finally, the marketing expert shared further research confirming that users want multiple timers and loud alarms, and that a distinct wake word prevents false triggers. The team agreed to test two-syllable wake word names, and dropped the need for Priya's custom noise recordings after learning the chip maker provides a calibrated test kit. The project manager reviewed action items for the next meeting before closing the session.",
+        "SY0302c": "The project manager opened the third meeting reviewing previous agreements, and Tomas presented component cost breakdowns. The team discussed casing options and agreed on a splash-proof design over fully waterproof to stay within budget at twelve dollars and twenty cents. They confirmed the selection of the larger two-hundred-word chip and agreed to keep two microphones after Tomas reported better noise performance with the manufacturer's test kit. Gareth agreed that using two double-A batteries is preferable to mains power to avoid cables near kitchen worktops, and Tomas suggested a plastic body with a rubber stop button for messy hands. Gareth then presented wake word testing results, showing 'Tico' as the clear favourite, which the team officially selected, alongside feedback for a rounded shape in bright orange. The project manager reviewed Priya's progress on the interaction flow for three timers, and the team added spoken confirmations to her tasks. Finally, Tomas agreed to build a physical foam model, Gareth took on creating evaluation criteria, and the project manager wrapped up by confirming remaining action items and ending the meeting.",
+        "SY0302d": "The project manager opened the final detailed design meeting by noting Tomas was away, leaving the foam model and cost sheet behind. The team examined the foam model and discussed Tomas's cost estimate, which left a thirty cent margin. The user interface designer presented the updated flow starting with the wake word Tico, confirming vocabulary limits and the three-row display layout. The marketing expert introduced four evaluation criteria: reliable voice control, an easy-to-hit stop button, counter aesthetics, and price. They established a one-to-seven scoring system and scored each criterion, resulting in two for voice reliability, one for the button, two for aesthetics based on a white body with an orange stop button, and three for price due to the tight margin at a twenty-five dollar selling price. The project manager noted that management required design sign-off at the end of the meeting, so the proposed handling test was cancelled. Finally, the user interface designer agreed to create a quick-start card for the box, and the project manager concluded the meeting after summarizing the final design details."
+      },
+      "seconds": 456.82886037498247,
+      "action_items": {
+        "SY0106a": [
+          {
+            "task": "Look at components including the RFID pad, barcode scanner, and printer, and check rough costs against the eighteen hundred euro limit.",
+            "owner": "Tomasz",
+            "due": "next time"
+          },
+          {
+            "task": "Do a first sketch of the housing.",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Compile user requirements covering what patrons and staff need and what competitors are doing.",
+            "owner": "Helen",
+            "due": ""
+          },
+          {
+            "task": "Visit the central library and talk to the staff to see how they use their current machines.",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Send Priya the minutes tonight with the brief and the height question.",
+            "owner": "Marcus",
+            "due": "tonight"
+          }
+        ],
+        "SY0106b": [
+          {
+            "task": "Investigate cheaper sheet metal options for the housing to reduce costs",
+            "owner": "Industrial Designer",
+            "due": ""
+          },
+          {
+            "task": "Find out whether the big catalogue vendors all support SIP2",
+            "owner": "User Interface Designer",
+            "due": ""
+          },
+          {
+            "task": "Do a housing concept with the agreed heights and a firmer cost breakdown",
+            "owner": "Industrial Designer",
+            "due": "Next time"
+          },
+          {
+            "task": "Create screen mock-ups for the checkout flow and the staff mode",
+            "owner": "User Interface Designer",
+            "due": "Next time"
+          },
+          {
+            "task": "Look into look and feel, what library networks like, colours, materials, and trends",
+            "owner": "Marketing Expert",
+            "due": "Next time"
+          },
+          {
+            "task": "Check which languages are needed for the language button",
+            "owner": "Marketing Expert",
+            "due": "Next time"
+          },
+          {
+            "task": "Write up the minutes and send them round",
+            "owner": "Project Manager",
+            "due": ""
+          }
+        ],
+        "SY0106c": [
+          {
+            "task": "Price the audio guidance jack and audio board",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Chase the fourth vendor for written confirmation regarding SIP2 support through an adapter",
+            "owner": "Priya",
+            "due": "this week"
+          },
+          {
+            "task": "Prepare the final housing in steel and veneer with a full cost breakdown and a foam model",
+            "owner": "Tomasz",
+            "due": "next week"
+          },
+          {
+            "task": "Prepare final mock-ups with the logo bar and the language screen with six languages",
+            "owner": "Priya",
+            "due": ""
+          },
+          {
+            "task": "Put together colour options for the powder coat and the veneer",
+            "owner": "Helen",
+            "due": ""
+          }
+        ],
+        "SY0106d": [
+          {
+            "task": "Chase the fourth catalogue vendor about the adapter",
+            "owner": "Project Manager",
+            "due": ""
+          },
+          {
+            "task": "Let Priya know about the taken-over vendor contact",
+            "owner": "Project Manager",
+            "due": ""
+          },
+          {
+            "task": "Update mock-ups for Priya to include audio in, voice prompts on each screen, and jack location",
+            "owner": "Project Manager",
+            "due": ""
+          },
+          {
+            "task": "Include the colour decision and the green contrast note in the message to Priya",
+            "owner": "Project Manager",
+            "due": ""
+          },
+          {
+            "task": "Create a one-page product sheet for the library networks covering accessibility, branding on the screen, and the six languages",
+            "owner": "Marketing Expert",
+            "due": ""
+          },
+          {
+            "task": "Send photos of the model",
+            "owner": "Industrial Designer",
+            "due": ""
+          },
+          {
+            "task": "Update the drawings with the jack and the final cost sheet",
+            "owner": "Industrial Designer",
+            "due": ""
+          }
+        ],
+        "SY0107a": [
+          {
+            "task": "Look into affordable microphones",
+            "owner": "Industrial Designer",
+            "due": ""
+          },
+          {
+            "task": "Do research on what people actually want from a kitchen timer",
+            "owner": "Marketing Expert",
+            "due": ""
+          },
+          {
+            "task": "Look at the working design and components",
+            "owner": "Industrial Designer",
+            "due": ""
+          },
+          {
+            "task": "Do the technical functions design for what it has to do and how people talk to it",
+            "owner": "User Interface Designer",
+            "due": ""
+          },
+          {
+            "task": "Write up the minutes from this meeting and send them round",
+            "owner": "Project Manager",
+            "due": ""
+          }
+        ],
+        "SY0107b": [
+          {
+            "task": "Ask Rafael about including a single stop button for the alarm",
+            "owner": "Project Manager",
+            "due": ""
+          },
+          {
+            "task": "Finish the microphone research, check whether a cheap microphone can cope with extractor fan noise, check speaker volume, and inform him about the three colors for the lights",
+            "owner": "Rafael",
+            "due": ""
+          },
+          {
+            "task": "Write out the commands and sketch the display",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Gather kitchen trends, colors, and materials for the conceptual meeting",
+            "owner": "Nadia",
+            "due": ""
+          }
+        ],
+        "SY0107c": [
+          {
+            "task": "Do a proper cost breakdown for next time",
+            "owner": "Rafael",
+            "due": ""
+          },
+          {
+            "task": "Build a model of the stand for the detailed design meeting",
+            "owner": "Rafael",
+            "due": ""
+          },
+          {
+            "task": "Finish the display for the tilted front and the final command list",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Come up with a wake word and the criteria to evaluate the design against",
+            "owner": "Nadia",
+            "due": ""
+          },
+          {
+            "task": "Write up the minutes",
+            "owner": "Project Manager",
+            "due": ""
+          }
+        ],
+        "SY0107d": [
+          {
+            "task": "Write text for the box stating to place the device within reach of cooking.",
+            "owner": "Nadia",
+            "due": ""
+          },
+          {
+            "task": "Create a quick start card with the command list to go in the box.",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Send the corrected cost sheet to the project manager.",
+            "owner": "Rafael",
+            "due": ""
+          }
+        ],
+        "SY0201a": [
+          {
+            "task": "Research existing competitor products and what is currently out there for seniors",
+            "owner": "Tom",
+            "due": ""
+          },
+          {
+            "task": "Work on the working design and internal components needed",
+            "owner": "Marcus",
+            "due": ""
+          },
+          {
+            "task": "Work on the technical functions design and what the device needs to do for the user",
+            "owner": "Priya",
+            "due": ""
+          },
+          {
+            "task": "Research user requirements on top of the competitor stuff",
+            "owner": "Tom",
+            "due": ""
+          },
+          {
+            "task": "Write up the minutes from today and send them round",
+            "owner": "Helen",
+            "due": ""
+          },
+          {
+            "task": "Prepare a few slides each on individual parts for the next meeting",
+            "owner": "",
+            "due": ""
+          },
+          {
+            "task": "Look at battery life as part of the working design including replacement battery options",
+            "owner": "Marcus",
+            "due": ""
+          }
+        ],
+        "SY0201b": [
+          {
+            "task": "Check the rough price per unit for hypoallergenic silicone straps",
+            "owner": "Industrial Designer",
+            "due": ""
+          },
+          {
+            "task": "Price the display properly",
+            "owner": "Industrial Designer",
+            "due": ""
+          },
+          {
+            "task": "Do a sketch of the interface, the display layout and what the button does",
+            "owner": "Priya",
+            "due": ""
+          },
+          {
+            "task": "Get proper numbers for the components and the case",
+            "owner": "Industrial Designer",
+            "due": ""
+          },
+          {
+            "task": "Finish the competitor research and screens and send it round before the next meeting",
+            "owner": "Tom",
+            "due": ""
+          },
+          {
+            "task": "Send user requirements",
+            "owner": "Tom",
+            "due": ""
+          },
+          {
+            "task": "Ask management whether there's a logo or colours we have to use",
+            "owner": "Tom",
+            "due": ""
+          }
+        ],
+        "SY0201c": [
+          {
+            "task": "Pass the logo file on to Marcus",
+            "owner": "Tom",
+            "due": "today"
+          },
+          {
+            "task": "Run a test of Priya's mock-ups with the walking group",
+            "owner": "Tom",
+            "due": "before the next meeting"
+          },
+          {
+            "task": "Send printed full size screens to Tom",
+            "owner": "Priya",
+            "due": ""
+          },
+          {
+            "task": "Price a couple of extra strap colours for next time",
+            "owner": "Marcus",
+            "due": ""
+          },
+          {
+            "task": "Make a rough model in clay or foam with the pebble case and the strap",
+            "owner": "Marcus",
+            "due": ""
+          },
+          {
+            "task": "Prepare final screens with the goal bar and the setup sequence",
+            "owner": "Priya",
+            "due": ""
+          }
+        ],
+        "SY0201d": [
+          {
+            "task": "Get a quote for the box and leaflet from the case supplier.",
+            "owner": "Marcus",
+            "due": "by Friday"
+          },
+          {
+            "task": "Write the leaflet text and box wording.",
+            "owner": "Tom",
+            "due": ""
+          },
+          {
+            "task": "Send the screen descriptions to Tom.",
+            "owner": "Priya",
+            "due": ""
+          },
+          {
+            "task": "Send the final screen spec to Marcus for the display supplier.",
+            "owner": "Priya",
+            "due": ""
+          },
+          {
+            "task": "Write up the minutes and the final report for management.",
+            "owner": "Project Manager",
+            "due": ""
+          }
+        ],
+        "SY0208a": [
+          {
+            "task": "Look at RFID pads versus barcode scanners and whether we can fit both in the budget",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Check whether we even need a receipt printer",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Look at what is on the market from big suppliers, including costs and common complaints",
+            "owner": "Helen",
+            "due": ""
+          },
+          {
+            "task": "Do a rough user flow outlining the steps",
+            "owner": "Marcus",
+            "due": ""
+          },
+          {
+            "task": "Get hold of the circulation data from the library",
+            "owner": "Marcus",
+            "due": ""
+          }
+        ],
+        "SY0208b": [
+          {
+            "task": "Look into how other machines deal with the security tag issue",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Firm up the costing and start on the casing",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Turn the flow into rough screen sketches for borrow and return",
+            "owner": "Marcus",
+            "due": ""
+          },
+          {
+            "task": "Look at accessibility, like screen height for wheelchair users and kids",
+            "owner": "Helen",
+            "due": ""
+          }
+        ],
+        "SY0208c": [
+          {
+            "task": "Redo the UI sketches for the landscape screen and add a count check screen for missed items.",
+            "owner": "Marcus",
+            "due": ""
+          },
+          {
+            "task": "Check which catalogue systems libraries run and whether SIP2 covers all of them.",
+            "owner": "Tomasz",
+            "due": ""
+          },
+          {
+            "task": "Check with a couple of libraries whether they would use the swappable panel and what colours they prefer.",
+            "owner": "Helen",
+            "due": ""
+          },
+          {
+            "task": "Create a rough casing mock-up in foam for next time.",
+            "owner": "Tomasz",
+            "due": "next time"
+          },
+          {
+            "task": "Send out the minutes.",
+            "owner": "Project Manager",
+            "due": "tonight"
+          }
+        ],
+        "SY0208d": [
+          {
+            "task": "Email the vendor about whether there is a SIP2 bridge",
+            "owner": "Tomasz",
+            "due": "this week"
+          },
+          {
+            "task": "Conduct user testing with older borrowers at the library",
+            "owner": "Marcus",
+            "due": ""
+          },
+          {
+            "task": "Put together the pitch for the library authorities with the panel colours in",
+            "owner": "Helen",
+            "due": ""
+          },
+          {
+            "task": "Write up the final report and send the minutes",
+            "owner": "Project Manager",
+            "due": "tonight"
+          },
+          {
+            "task": "Bring the mock-up to the pitch",
+            "owner": "Tomasz",
+            "due": ""
+          }
+        ],
+        "SY0302a": [
+          {
+            "task": "Look into the components, including the voice chip, microphone, and background noise feasibility within the twelve fifty cost limit",
+            "owner": "Tomas",
+            "due": ""
+          },
+          {
+            "task": "Write up a list of commands people would say and what the display needs to show",
+            "owner": "Priya",
+            "due": ""
+          },
+          {
+            "task": "Conduct market research on what people currently use for kitchen timing and what they want from a voice timer",
+            "owner": "Gareth",
+            "due": ""
+          },
+          {
+            "task": "Email Gareth the project brief and his tasks tonight",
+            "owner": "Rachel",
+            "due": "tonight"
+          },
+          {
+            "task": "Look into whether a wake word name helps or not",
+            "owner": "Gareth",
+            "due": ""
+          }
+        ],
+        "SY0302b": [
+          {
+            "task": "Check if the bigger chip does a hundred words",
+            "owner": "Gareth",
+            "due": ""
+          },
+          {
+            "task": "Test a few two-syllable wake word names with users",
+            "owner": "Gareth",
+            "due": ""
+          },
+          {
+            "task": "Prepare the cost breakdown including the chip, two mics, display, and whether the bigger chip is needed for the vocabulary",
+            "owner": "Tomas",
+            "due": ""
+          },
+          {
+            "task": "Take the command list and do the full flow with the three timers and the display",
+            "owner": "Priya",
+            "due": ""
+          },
+          {
+            "task": "Write up the minutes and send them round",
+            "owner": "Project Manager",
+            "due": ""
+          }
+        ],
+        "SY0302c": [
+          {
+            "task": "Update the interaction flow so every command starts with Tico, do a proper display layout for the three timers with the names on it, and add the spoken confirmations checking they fit in the two hundred words",
+            "owner": "Priya",
+            "due": "next time"
+          },
+          {
+            "task": "Send Priya the vocabulary limits from the chip sheet",
+            "owner": "Tomas",
+            "due": ""
+          },
+          {
+            "task": "Email Priya about the required updates to the interaction flow",
+            "owner": "Project Manager",
+            "due": "today"
+          },
+          {
+            "task": "Build a proper foam model with the rounded shape and the button in the right place",
+            "owner": "Tomas",
+            "due": "next meeting"
+          },
+          {
+            "task": "Work out evaluation criteria for the final design based on the research",
+            "owner": "Gareth",
+            "due": "last meeting"
+          }
+        ],
+        "SY0302d": [
+          {
+            "task": "Have the supplier confirm the two-colour casing and send the final cost to ensure it is under twelve fifty",
+            "owner": "Tomas",
+            "due": ""
+          },
+          {
+            "task": "Create a quick-start card for the box with the main commands on it",
+            "owner": "Priya",
+            "due": ""
+          }
+        ]
+      }
+    }
+  }
+}
