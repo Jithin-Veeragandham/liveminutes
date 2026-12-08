@@ -345,3 +345,23 @@ def test_ask_answers_take_a_thumbs_up_or_down_with_a_note(browser, server, watch
     assert rows[-1]["vote"] == "down" and rows[-1]["comment"] == "It cited the wrong meeting." and rows[-1]["who"] == "Priya Raman"
     ctx.close()
     watch.check()
+
+
+def test_pause_and_resume_from_the_header(browser, server, watch):
+    demo = server.demo(speed=10)
+    ctx, page = participant(browser, server, watch, demo, "Priya Raman", "priya")
+    pause = page.get_by_role("button", name="Pause LiveMinutes")
+    expect(pause).to_be_visible(timeout=20_000)
+    pause.click()
+    expect(page.locator(".state-chip")).to_contain_text("Paused by Priya")
+    expect(page.locator(".banner").filter(has_text="Paused by Priya Raman")).to_be_visible()
+    lines = page.locator(".line").count()
+    page.wait_for_timeout(3000)                                  # the demo keeps talking: nothing new is kept
+    assert page.locator(".line").count() == lines
+    page.get_by_role("button", name="Resume LiveMinutes").click()
+    expect(page.get_by_role("button", name="Pause LiveMinutes")).to_be_visible()
+    expect(page.locator(".banner").filter(has_text="Paused by")).to_have_count(0)
+    rows = [json.loads(l)["event"] for l in (server.sessions / demo["id"] / "consent.jsonl").read_text().splitlines()]
+    assert "unpaused" in rows
+    ctx.close()
+    watch.check()

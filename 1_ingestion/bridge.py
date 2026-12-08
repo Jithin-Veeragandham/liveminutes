@@ -245,12 +245,14 @@ class Bridge:
             await self.say(s, f"Noted: yes for {target.name}, from {sender.name}.")
         await self.evaluate(s)
 
-    async def evaluate(self, s):
-        """Open the gate only while everyone present has said yes; otherwise close it."""
+    async def evaluate(self, s, resumed_by=None):
+        """Open the gate only while everyone present has said yes (and nobody has paused); otherwise close it."""
         if not s.consent_required or s.declined or s.leaving:
             return
         present = s.present()
         waiting = [p.name for p in present if p.decision != "yes"]
+        if s.paused_by:
+            return   # paused by hand: stays closed until someone resumes (Bridge.resume)
         if present and not waiting:
             if not s.recording:
                 s.recording = True
@@ -258,7 +260,8 @@ class Bridge:
                 first, link = ui.recording_allowed(s, share=bool(self.live_url))  # link: first time, public address
                 s.consent_log("resumed", people=[p.name for p in present])
                 await self.attendee(s, "resume_recording")
-                thanks = f"Thanks, everyone agreed. Recording {'started' if first else 'resumed'}."
+                thanks = (f"Resumed by {resumed_by}. Recording again." if resumed_by and not first else
+                          f"Thanks, everyone agreed. Recording {'started' if first else 'resumed'}.")
                 # One message: two sent back to back on Teams lose or merge the second one.
                 status = await self.say(s, f"{thanks} {link}" if link else thanks)
                 if link and isinstance(status, int) and not 200 <= status < 300:
@@ -275,6 +278,37 @@ class Bridge:
             self.drop_audio(s)
         s.consent_log("paused", reason=reason)
         await self.attendee(s, "pause_recording")
+
+    async def pause(self, s, by):
+        """The Pause button: stop keeping audio now, like the consent gate closing (queued and half-cut pieces are
+        dropped, Attendee pauses at the source, and with no new lines no notes update runs), until someone resumes.
+        Announced in the chat. Returns False if there's nothing to pause."""
+        if s.paused_by or s.stopped or s.finished or s.declined or s.leaving:
+            return False
+        s.paused_by = by
+        await self.close_gate(s, f"paused by {by}")
+        await self.say(s, f"Paused by {by}: nothing is recorded or transcribed until someone resumes.")
+        s.touch()
+        return True
+
+    async def resume(self, s, by):
+        """The Resume button: record again, if everyone present has still said yes (else the consent gate waits)."""
+        if not s.paused_by or s.stopped or s.finished or s.declined or s.leaving:
+            return False
+        s.paused_by = None
+        s.consent_log("unpaused", by=by)
+        if not s.consent_required:          # no consent gate (local testing): just open it again
+            s.recording = True
+            await self.attendee(s, "resume_recording")
+            await self.say(s, f"Resumed by {by}. Recording again.")
+        else:
+            await self.evaluate(s, resumed_by=by)
+            if not s.recording:
+                waiting = [p.name for p in s.present() if p.decision != "yes"]
+                await self.say(s, f"Resumed by {by}, but still waiting for {', '.join(waiting)} to reply yes."
+                               if waiting else f"Resumed by {by}.")
+        s.touch()
+        return True
 
     async def stop(self, s, by="the organizer"):
         """The organizer's Stop LiveMinutes button: end the session now, the same way as when the meeting ends

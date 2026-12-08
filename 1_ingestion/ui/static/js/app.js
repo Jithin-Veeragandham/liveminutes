@@ -106,6 +106,21 @@ function start(ctx) {
         } catch (err) { close(); toast(err.message, { kind: "error" }); }
       } }] });
   }
+  // Pause / Resume: the organizer or anyone who said yes. While paused nothing is recorded or transcribed.
+  const pauseBtn = h("button", { class: "btn btn--sm", type: "button", hidden: true, on: { click: () => togglePause() } });
+  let pausing = false;
+  async function togglePause() {
+    const s = ctx.snap && ctx.snap.session;
+    if (!s || pauseBtn.hidden || pausing) return;
+    const pause = !s.paused_by;
+    pausing = true;
+    try {
+      const r = await ctx.api.post("/pause", { paused: pause });
+      toast(r.paused ? "Paused: nothing is recorded or transcribed until someone resumes." : r.status === "recording" ? "Resumed: recording again." : "Resumed. Waiting for everyone to agree before recording.", { kind: "success" });
+      ctx.refresh && ctx.refresh().catch(() => {});
+    } catch (err) { toast(err.message, { kind: "error" }); }
+    pausing = false;
+  }
   const cmdBtn = h("button", { class: "btn btn--sm hide-narrow", type: "button", on: { click: () => openPalette() } },
     icon("search", { size: 14 }), h("span", { class: "sr-only", text: "Commands " }), h("span", { class: "kbd", text: `${modKey}K` }));
   tooltip(cmdBtn, `Commands (${modKey}K)`);
@@ -118,7 +133,7 @@ function start(ctx) {
     h("div", { class: "title-block" }, platformEl, h("div", { class: "title-stack" }, h("div", { class: "row", style: { gap: "6px", minWidth: "0" } }, titleEl, demoChip), subEl, phoneSub)),
     h("div", { class: "header-status hide-phone" }, livePill, stateChip, elapsed),
     conn,
-    h("div", { class: "header-end" }, avatars, stopBtn, shareBtn, cmdBtn, themeBtn, meBtn));
+    h("div", { class: "header-end" }, avatars, pauseBtn, stopBtn, shareBtn, cmdBtn, themeBtn, meBtn));
 
   const banners = h("div");
   const colA = h("div", { class: "col col--transcript" });
@@ -255,8 +270,12 @@ function start(ctx) {
     livePill.hidden = !live;
     stateChip.hidden = live;
     stopBtn.hidden = !(isOrg && ["joining", "paused", "recording"].includes(s.status));
+    const canPause = isOrg || (ctx.me().name && (ctx.snap.people || []).some((p) => p.name === ctx.me().name && p.decision === "yes"));
+    pauseBtn.hidden = !(canPause && (s.status === "recording" || s.paused_by));
+    clear(pauseBtn).append(icon(s.paused_by ? "play" : "pause", { size: 13 }), h("span", { class: "hide-phone", text: s.paused_by ? "Resume" : "Pause" }));
+    pauseBtn.setAttribute("aria-label", s.paused_by ? "Resume LiveMinutes" : "Pause LiveMinutes");
     const st = {
-      joining: ["Joining", "", "loader-circle"], paused: [s.waiting.length ? `Paused · waiting for ${s.waiting.map(firstName).join(", ")}` : "Paused", "chip--warning", "pause"],
+      joining: ["Joining", "", "loader-circle"], paused: [s.paused_by ? `Paused by ${s.paused_by === "the organizer" ? s.paused_by : firstName(s.paused_by)}` : s.waiting.length ? `Paused · waiting for ${s.waiting.map(firstName).join(", ")}` : "Paused", "chip--warning", "pause"],
       ended: ["Ended", "", "circle-check"], declined: ["Stopped · notes deleted", "chip--danger", "ban"], recording: ["Recording", "chip--danger", "circle-dot"],
     }[s.status] || [s.status, "", "info"];
     stateChip.className = `chip state-chip ${st[1]}`;
@@ -307,6 +326,8 @@ function start(ctx) {
       icon(ic, { size: 15 }), h("span", { class: "grow" }, text), action || null));
     if (ctx.conn === "reconnecting" || ctx.conn === "offline")
       add("warning", "wifi-off", ctx.conn === "offline" ? "You're offline. The page catches up as soon as you're back." : "Connection lost. Reconnecting…");
+    if (s.paused_by && s.status === "paused") add("warning", "pause", `Paused by ${s.paused_by}: nothing said now is recorded or transcribed, and the notes don't update.`,
+      pauseBtn.hidden ? null : h("button", { class: "btn btn--sm", type: "button", text: "Resume", on: { click: togglePause } }));
     if (s.status === "declined") add("danger", "ban", "Recording was stopped because someone said no. The bridge deleted the transcript and the notes.");
     else if (s.status === "ended" && ctx.locked()) add("info", "lock", `This meeting has ended. The minutes are locked: ${approvalState(s.minutes).label.replace(/^./, (c) => c.toLowerCase())}.`);
     else if (s.status === "ended" && s.expires_ms) add("info", "circle-check", `This meeting has ended. The minutes can be edited and approved until ${new Date(s.expires_ms).toLocaleDateString(undefined, { month: "short", day: "numeric" })}; then the approval closes on its own.`);
@@ -454,6 +475,7 @@ function start(ctx) {
         { group: "Actions", label: "Add an action item", icon: "plus", keywords: "new task todo", run: () => { showPanel("actions"); I.addNew(); } },
       ] : []),
       ...I.approvalCommands(),
+      ...(!pauseBtn.hidden ? [{ group: "Meeting", label: ctx.snap.session.paused_by ? "Resume LiveMinutes" : "Pause LiveMinutes", icon: ctx.snap.session.paused_by ? "play" : "pause", keywords: "pause resume off the record", run: togglePause }] : []),
       ...(isOrg && !stopBtn.hidden ? [{ group: "Meeting", label: "Stop LiveMinutes", icon: "square", keywords: "end leave bot stop", run: stopLiveMinutes }] : []),
       { group: "Actions", label: "Export minutes (Markdown)", icon: "download", keywords: "download md", run: () => exportMarkdown(ctx) },
       { group: "Actions", label: "Print or save as PDF", icon: "printer", keywords: "pdf print minutes", run: () => printMinutes(ctx) },

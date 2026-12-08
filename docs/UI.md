@@ -82,7 +82,7 @@ A request counts as "through a tunnel" when it carries proxy headers (`Cf-Connec
 
 | Area | What it does |
 |---|---|
-| **Header** | Meeting title (click to rename; logged), platform, Demo badge, a pulsing **Live** indicator or the recording state (Paused · waiting for Leo, Ended, Stopped), elapsed time. Participant avatars with a consent ring and "viewing now" dot (hover for details), **Stop LiveMinutes** (organizer, section 3.4), **Share** (link, code, QR), ⌘K, theme, and who you are. |
+| **Header** | Meeting title (click to rename; logged), platform, Demo badge, a pulsing **Live** indicator or the recording state (Paused · waiting for Leo, Paused by Ann, Ended, Stopped), elapsed time. Participant avatars with a consent ring and "viewing now" dot (hover for details), **Pause / Resume** (section 3.5), **Stop LiveMinutes** (organizer, section 3.4), **Share** (link, code, QR), ⌘K, theme, and who you are. |
 | **Transcript** | Speaker names in a consistent color per person, timestamps, and new lines that slide in. Auto-scroll pauses when you scroll up, and a **Jump to live** pill counts new lines. Search with highlights (`/`), filter by speaker, styled "Multiple speakers" lines (Teams), and click to select a line. A small ✦ count marks lines cited by the summary. |
 | **Summary** | Bullets and decisions. Source chips (`00:42`) scroll to and flash the transcript line they came from (section 3.2). Edit inline, approve, view history, delete. Under the heading, the **live notes status**: when the LLM last updated the notes and a countdown to the next update (section 3.1). |
 | **Action items** | Cards with the task, owner (avatar), due date (overdue in red; a due date said without a day, like "next meeting", shows as said), status (Pending, Approved, Done; tick to finish) and source chips. Filters: All, Mine, Pending. **Add** a missing one. |
@@ -208,6 +208,17 @@ The organizer's red **Stop LiveMinutes** button in the header (also in ⌘K) ask
 
 API: `POST /live/<meeting>/api/stop` (organizer only; 410 if LiveMinutes isn't running there any more). It answers `{"stopped", "ended", "bot_left", "attendee_status"}`. `/api/end` is the same.
 
+### 3.5 Pause and Resume
+
+**Pause** in the header (also in ⌘K) takes the meeting off the record until someone presses **Resume**. The organizer or any attendee who said yes (with their name picked) can press either.
+- While paused, the consent gate is closed: audio is dropped on arrival, pieces still queued are dropped, and Attendee pauses recording at the source. With no new transcript lines, the live notes don't update.
+- The bot says in the chat who paused ("Paused by Ann Lee: nothing is recorded or transcribed until someone resumes.") and who resumed.
+- The page shows **Paused by Ann** in the header and a banner with a **Resume** button.
+- Someone joining and saying yes doesn't end the pause. Resume reopens the gate only if everyone present has still said yes; otherwise it waits for them, as usual.
+- Pauses and resumes are kept in `consent.jsonl` (`paused` with the reason "paused by …", `unpaused` with who) and in the bridge log.
+
+API: `POST /m/<meeting>/api/pause` (or `/live/…`) with `{"paused": true | false}`. It answers `{"paused", "paused_by", "status"}`; 403 without a name and CSRF token or for someone who didn't say yes, 410 once LiveMinutes has stopped. The snapshot's `session.paused_by` says who paused (null when not paused).
+
 ## 4. Editing and the edit log
 
 - **Inline edits:** summary text, and action item text, owner, due date and status. You can also approve, add an action item, delete (with Undo in the toast) and rename the meeting. Once the minutes lock (section 3.3), nothing can be edited.
@@ -301,7 +312,7 @@ From the repo root (packages: `requirements.txt` section 4):
 ```bash
 .venv/bin/python -m pytest 1_ingestion/tests                   # unit + API + contract tests, live notes (scripted LLM)
 .venv/bin/python -m playwright install chromium                # once, for the browser tests
-.venv/bin/python -m pytest 1_ingestion/tests -m e2e            # browser tests: Demo, participants, conflict, undo, approval, stop, chips, export, print, Ask feedback, axe
+.venv/bin/python -m pytest 1_ingestion/tests -m e2e            # browser tests: Demo, participants, conflict, undo, approval, stop, pause and resume, chips, export, print, Ask feedback, axe
 .venv/bin/python 1_ingestion/tests/e2e/screenshots.py OUT_DIR  # every screen, light + dark, 1440/1024/768/390 px
 ```
 
@@ -320,6 +331,7 @@ From the repo root (packages: `requirements.txt` section 4):
 - the name cookie (signature, CSRF);
 - permissions (no cookie, code but no name, tunnel requests, cross-site writes);
 - the edit log (append only, versions, conflicts, undo, delete/restore, approval, bad input);
+- Pause and Resume (who can, the gate stays closed while paused, chat messages, `consent.jsonl`, after Stop);
 - Ask answers kept in `ask.jsonl` with an `answer_id`, and votes on them (latest vote counts, take back, bad vote, unknown answer, CSRF);
 - XSS escaping, CSP, export, adapter and contract shapes, disk read-back, SSE, and the Demo consent flow.
 
