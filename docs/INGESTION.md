@@ -100,7 +100,7 @@ dc() { (cd attendee && docker compose -f dev.docker-compose.yaml -f ../compose.l
 ```bash
 git clone -c core.autocrlf=false https://github.com/attendee-labs/attendee.git attendee
 git -C attendee checkout eaacec16f2939b595f196b3957a717bbb0ed23e9
-for p in ../patches/*.patch; do git -C attendee apply "$p"; done
+for p in patches/*.patch; do git -C attendee apply "../$p"; done   # git -C attendee status then lists 1 changed file
 ```
 The patches are our only changes to Attendee (the cloud deploy applies any new one by itself, deploy/vm/up.sh).
 

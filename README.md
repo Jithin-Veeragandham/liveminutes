@@ -1,17 +1,18 @@
 # LiveMinutes
 
-CS6170 AI Capstone, Northeastern. This README covers the **summarization baseline**, from a fresh clone to the logged number, and the **action-item baselines** ([section 8](#8-action-items-feature-2-baselines)). Details are in [`docs/`](docs/): [SUMMARIZATION.md](docs/SUMMARIZATION.md), [ACTION_ITEMS.md](docs/ACTION_ITEMS.md), [INGESTION.md](docs/INGESTION.md) (the meeting bot) and [PROJECT.md](docs/PROJECT.md) (layout, plans for Features 2 and 3).
+CS6170 AI Capstone, Northeastern. LiveMinutes is a meeting bot that writes the minutes live: a summary and the action items. This README goes from a fresh clone to the smoke tests and the unit tests (sections 4 and 5), the meeting bot on your own computer (section 7), the action items (section 8), and the final demo on the deployed app with the final numbers ([section 9](#9-final-demo-the-deployed-app)). Details are in [`docs/`](docs/): [SUMMARIZATION.md](docs/SUMMARIZATION.md), [ACTION_ITEMS.md](docs/ACTION_ITEMS.md), [INGESTION.md](docs/INGESTION.md) (the meeting bot) and [PROJECT.md](docs/PROJECT.md) (layout, plans for Features 2 and 3).
 
 **Week 11 release:** [RELEASE_PLAN.md](RELEASE_PLAN.md) has the release candidate, the fallback, how to roll back, and how to reproduce each reported number.
+**Final demo (Week 13):** [section 9](#9-final-demo-the-deployed-app): the deployed app, sign-in, sending the bot, the live notes, approving the minutes, the rollback, and the numbers on the slides.
 
 ## 1. What LiveMinutes is
 
 - **Meeting bot** ([`1_ingestion/`](1_ingestion/)): the open-source [Attendee](https://github.com/attendee-labs/attendee) bot joins the call. Our `bridge.py` keeps no audio until everyone has said yes in chat, then transcribes with Groq Whisper.
 - **Summarization** ([`2_summarization/`](2_summarization/)): turns a meeting transcript into a short summary. We measure it on the AMI meeting corpus against human-written summaries.
-- **Action items** ([`3_action_items/`](3_action_items/)): finds each task, its owner and its due date in a transcript. Two baselines so far (rules, and a zero-shot classifier), scored on AMI and on the synthetic meetings ([section 8](#8-action-items-feature-2-baselines)).
+- **Action items** ([`3_action_items/`](3_action_items/)): finds each task, its owner and its due date in a transcript. Two baselines (rules, and a zero-shot classifier) and the LLM (the release), all scored on AMI and on the synthetic meetings ([section 8](#8-action-items-feature-2-baselines-and-the-llm)).
 - **Layout of each feature folder** (`2_summarization/`, `3_action_items/`): `baselines/` (the comparison systems), `llm/` (the release system: one LLM call writes the summary and the action items), `tuning/` (dev-split tuning and its results), shared code (`run.py`, `settings.py`) on top.
 - **Q&A over past meetings** ([`4_qa/`](4_qa/README.md)): the Ask panel answers from approved minutes (and 20 demo meetings), with citations and a confidence score. People rate each answer 👍 / 👎. On the live site the index is Postgres + pgvector on Cloud SQL ([docs/QA.md](docs/QA.md)).
-- **Not built yet:** AWS deployment (`7_infra/`).
+- **Deployment:** on Google Cloud ([`deploy/README.md`](deploy/README.md)), live at https://liveminutes.duckdns.org/live ([section 9](#9-final-demo-the-deployed-app)). The AWS folder (`7_infra/aws/`) is empty: AWS was not used.
 
 ## 2. Data
 
@@ -157,6 +158,19 @@ From the repo root, after the quick start. Times measured on the macOS machine a
 
 Useful flags: `--dataset ami` / `--dataset synthetic` (one dataset; default both), `--mode full` (whole transcript at once; default recursive), `--seeds 5` (5 seeds), `--seed 7` (exactly one seed), `--no-log`. Checks on their own: `.venv/bin/python 5_data/ami/fetch_data.py --verify` (data) and `.venv/bin/python 5_data/ami/split.py --check` (split). More in [docs/SUMMARIZATION.md](docs/SUMMARIZATION.md).
 
+**Unit tests.** From the repo root, after the quick start. No API keys and no Docker. Run each line on its own: several folders have their own `settings.py`, so one `pytest` over all of them fails to collect. The results are from a fresh clone on the macOS machine above:
+
+| What | Command | Result |
+|---|---|---|
+| Summarization | `.venv/bin/python -m pytest 2_summarization/tests` | 25 passed, 2 s |
+| Action items | `.venv/bin/python -m pytest 3_action_items 6_evaluation/action_items` | 164 passed, 6 s |
+| Meeting bot and meeting page (API, UI contract, live notes, rollback switch) | `.venv/bin/python -m pytest 1_ingestion/tests` | 210 passed, 50 s (the browser tests are left out by default) |
+| Q&A | `.venv/bin/python -m pytest 4_qa/tests` | 97 passed, 9 skipped (those need a Postgres test database, [docs/QA.md](docs/QA.md)), 5 s |
+| Deploy autoscaler | `.venv/bin/python -m pytest deploy/tests` | 8 passed, under 1 s |
+| Browser tests (Demo, two participants, approving the minutes, force approve, switching to the baseline and back, export, print, accessibility) | once: `.venv/bin/python -m playwright install chromium`, then `.venv/bin/python -m pytest 1_ingestion/tests -m e2e` | 23 passed, 6 min |
+
+GitHub runs the bot, autoscaler and deploy-gate checks on every push (`.github/workflows/checks.yml`).
+
 ## 6. Where things are recorded
 
 | What | Where |
@@ -171,9 +185,9 @@ The current baseline is lines 5 and 6 of the log (smoke and eval, 20 seeds). The
 
 ## 7. Meeting bot (optional demo)
 
-**In the cloud:** the same stack runs on Google Cloud, with Google sign-in for organizers, manual deploys (from a computer or GitHub Actions), a deploy gate on the test metrics, and a rollback to the baseline notes. See [`deploy/README.md`](deploy/README.md).
+**In the cloud:** the same stack runs on Google Cloud, with Google sign-in for organizers, manual deploys (from a computer or GitHub Actions), a deploy gate on the test metrics, and a rollback to the baseline notes. Using it: [section 9](#9-final-demo-the-deployed-app). Running it: [`deploy/README.md`](deploy/README.md).
 
-Not needed for the baseline. It needs Docker with Compose (Docker Desktop, or Colima on macOS), about 15 GB of disk, and a free [Groq API key](https://console.groq.com/keys) for speech-to-text. The Groq key goes in `.env` at the repo root. That file is gitignored: never commit it. Run everything from `1_ingestion/`:
+Not needed for the baseline. It needs Docker with Compose (Docker Desktop, or Colima on macOS), about 15 GB of disk, and a free [Groq API key](https://console.groq.com/keys) for speech-to-text. The Groq key goes in `.env` at the repo root. That file is gitignored: never commit it. **With Colima, keep the clone inside your home folder:** Colima shares only that folder with Docker by default. Elsewhere (in `/tmp`, for example), Attendee stops right after it starts with `can't open file '/attendee/manage.py'`. Run everything from `1_ingestion/`:
 
 ```bash
 cd 1_ingestion
@@ -182,7 +196,7 @@ dc() { (cd attendee && docker compose -f dev.docker-compose.yaml -f ../compose.l
 # once per machine (the first build takes 10-20 min)
 git clone -c core.autocrlf=false https://github.com/attendee-labs/attendee.git attendee
 git -C attendee checkout eaacec16f2939b595f196b3957a717bbb0ed23e9
-for p in ../patches/*.patch; do git -C attendee apply "$p"; done   # our fixes (docs/INGESTION.md)
+for p in patches/*.patch; do git -C attendee apply "../$p"; done   # our 2 fixes (docs/INGESTION.md); git -C attendee status then lists 1 changed file
 [ -f ../.env ] || cp ../.env.example ../.env    # must exist before any dc command (compose.local.yaml reads it)
 grep -v '^ATTENDEE_API_KEY=' ../.env > ../.env.tmp && mv ../.env.tmp ../.env
 dc build
@@ -201,6 +215,8 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/accounts/login/  
 dc ps                                      # 6 services Up; liveminutes-bridge (healthy) after about 30 s
 curl http://127.0.0.1:8776/health          # -> ok
 ```
+
+If `dc ps` shows the bridge `Restarting`, read `dc logs liveminutes-bridge`: `GROQ_API_KEY is missing` means `../.env` has no Groq key yet. **After pulling new code**, rebuild only the bridge: `dc build liveminutes-bridge && dc up -d`. Attendee reads its code from `attendee/` directly, so it doesn't need a new build.
 
 **Demo:** open http://localhost:8776/live, press **Send bot to a meeting**, paste a Google Meet link and press **Send bot**. Admit "LiveMinutes" from the lobby (it takes 20 to 60 s), and everyone types `yes` in the chat. The transcript then appears live. **Stop:** `dc down` (keeps the database and transcripts). **Start again later:** `dc up -d`.
 
@@ -233,7 +249,7 @@ bash tunnel.sh                # starts `cloudflared tunnel --url http://localhos
 
 Or put `PUBLIC_BASE_URL=https://...` in `../.env` and run `dc up -d`.
 
-**Demo mode** needs no meeting and no Groq. It plays a scripted, invented 5-minute product meeting through the real consent flow, with a late joiner, a plan change, summary updates and two action items. Start it with **Start demo meeting** on http://localhost:8776/live, or:
+**Demo mode** needs no meeting and makes no Groq calls. The bridge still won't start with an empty `GROQ_API_KEY`: for Demo mode alone, any placeholder works (`GROQ_API_KEY=demo-only` in `../.env`, then `dc up -d`). It plays a scripted, invented 5-minute product meeting through the real consent flow, with a late joiner, a plan change, summary updates and two action items. Start it with **Start demo meeting** on http://localhost:8776/live, or:
 
 ```bash
 curl -s -X POST "http://localhost:8776/live/api/demo?wait=1"    # prints the organizer link, the participant link and the code
@@ -288,6 +304,8 @@ Of the two baselines, rules are clearly better on synthetic. On AMI both are nea
 .venv/bin/python 3_action_items/run.py --smoke
 ```
 
+You should see these F1 scores, the same on Apple MPS and on CPU: rules 0.333 and zero-shot 0.200 on the AMI smoke meetings, rules 0.600 and zero-shot 0.182 on the synthetic one. Matching uses the LLM judge's saved verdicts ([`results/judge_cache.jsonl`](6_evaluation/action_items/results/judge_cache.jsonl)), so no API key is needed. Only items that aren't in that file yet (from a changed baseline or new data) need `GEMINI_API_KEY` in `.env`. Each run prints `WARNING: N uncommitted file(s)`, and the files it lists are the log lines of your own earlier runs (section 4, "Good to know").
+
 **Full runs** (Apple M5, MPS; first time / cached):
 
 | Stage | Command | Time |
@@ -305,10 +323,12 @@ Add `--no-log` to keep a run out of the log. Every run logs commit, data hashes,
 **The LLM** writes its action items together with the summary, in the same call (`2_summarization/llm/summarizer.py`, the release prompt, live mode, 120 s). Its test runs keep every meeting's items, so scoring them needs no API calls:
 
 ```bash
-.venv/bin/python 3_action_items/llm/score_llm.py      # 5 seeds x (AMI eval, synthetic test), logged like the baselines
+.venv/bin/python 3_action_items/llm/score_llm.py --runs-dir 2_summarization/tuning/results/eval_band_rerun --no-log   # the final runs: 5 seeds x (AMI eval, synthetic test), about 10 s
 ```
 
-The LLM is best on both datasets: F1 0.87 vs 0.66 for rules on synthetic, and 0.16 vs 0.09 on AMI, where every system is low. Its edge-case breakdown is empty: that needs `source_line_ids`, which only the meeting page adds.
+It ends with the mean over seeds: `ami eval (5 seeds): precision 0.343  recall 0.213  f1 0.256` and `synthetic test (5 seeds): precision 0.929  recall 0.809  f1 0.864`. Leave out `--no-log` to log the runs like the baselines. Leave out `--runs-dir` to score the Week 11 runs (`eval_band/`, the table above), but then logging them makes them the newest lines, which the deploy gate reads.
+
+The LLM is best on both datasets. Final numbers ([section 9](#9-final-demo-the-deployed-app)): F1 0.86 vs 0.70 for rules on synthetic, and 0.26 vs 0.12 (zero-shot) and 0.10 (rules) on AMI, where every system is low. In Week 11 (the table above) the numbers were 0.87 vs 0.66, and 0.16 vs 0.09. Its edge-case breakdown is empty: that needs `source_line_ids`, which only the meeting page adds.
 
 **Scoring any other system the same way:**
 1. Export the exact transcripts the baselines read, with the same line ids:
@@ -317,4 +337,62 @@ The LLM is best on both datasets: F1 0.87 vs 0.66 for rules on synthetic, and 0.
 3. Score it: `.venv/bin/python 6_evaluation/action_items/score.py --data ami --split eval --predictions my_system.json --name my_system`, and the same for `--data synthetic --split test`. Then `report.py` adds its rows.
 
 Details: [docs/ACTION_ITEMS.md section 5](docs/ACTION_ITEMS.md#5-scoring-another-system-eg-the-llm).
+
+## 9. Final demo (the deployed app)
+
+The deployed app runs the last commit someone deployed. Nothing deploys by itself; **Actions → Ops → status** shows which commit runs. How it's built and deployed: [`deploy/README.md`](deploy/README.md).
+
+**1. Open it:** https://liveminutes.duckdns.org/live. To check that it's up without signing in, run `curl https://liveminutes.duckdns.org/health`, which should print `ok`.
+
+**2. Sign in:** `/live` sends you to Google sign-in.
+- Only the Google accounts on the team's list (`allowed_emails`) can sign in. Others get "403 Forbidden": ask the team to add yours.
+- Participants never sign in (step 4).
+
+**3. Send the bot:** on `/live`, press **Send bot to a meeting** and paste the meeting link (Google Meet or Teams). Then pick:
+- **Gemini key:** **Paid** (the default) or **Free** (about 500 updates a day).
+- **Live notes update every:** **30 seconds** (the default) or **120 seconds** (what the test numbers below measured, and a quarter of the Gemini calls).
+
+Press **Send bot**. Admit "LiveMinutes" from the lobby (20 to 60 s), and everyone types `yes` in the meeting chat. Nothing is kept until everyone has said yes.
+
+**4. See the live notes:**
+- **Organizer:** click the meeting on `/live`, which opens your organizer view (`/live/<meeting>`). The transcript appears as people talk.
+- **Updates:** the summary and action items update once per interval, starting one interval after people start talking. A countdown under **Summary** shows when, and the model chip reads `Model: gemini-3.5-flash-lite`.
+- **Participants:** the bot posts one chat message with a link and a 6-character code. Participants open the link, type the code and pick their name.
+
+**5. Approve the minutes.** Approval opens once the meeting has ended and its last notes update is done (a few seconds).
+- **End the meeting:** the organizer's **End** button in the meeting header makes the bot leave. Ending the call works too.
+- **Approve:** each attendee presses **Approve minutes** in the minutes bar ("Approved by 2 of 4 · waiting for …"). After the last one it turns green, **Approved by everyone**, and the minutes lock.
+- **Force approve:** the organizer can close the approval early with whoever approved so far.
+- **Export and print:** **Export** downloads Markdown, and **Print or save as PDF** prints the minutes.
+
+All the approval rules: [docs/UI.md section 3.3](docs/UI.md).
+
+**No meeting at hand:** **Start demo meeting** on `/live` plays a scripted 5-minute meeting, with consent, the live transcript and notes updates, without a bot.
+
+**6. Roll back to the baselines, and back to Gemini.** You need write access to the GitHub repo. The switch changes every meeting running at that moment, so warn anyone else who is in one.
+1. **Switch:** on GitHub, go to **Actions → Notes engine → Run workflow**, pick engine **`baseline`**, and press **Run workflow**. The run's log (the switch step) shows the server's answer: `{"engine": "baseline", "enabled": true, "model": "baseline:TextRank + rules", ...}`.
+2. **What changes:** on a running meeting, the model chip turns amber, **Fallback: TextRank + rules**, within a second and with no reload.
+   - From the next update, TextRank writes the summary and the phrase rules write the action items. Each item shows **Owner unclear**, and participants set the owner with Edit.
+   - No Gemini calls are made. A demo meeting shows the baseline notes too, so a demo shows the rollback.
+3. **Switch back:** run the same workflow with **`llm`**. The answer is `{"engine": "llm", "enabled": true, "model": "gemini:gemini-3.5-flash-lite", ...}`. Gemini continues from the notes as they are.
+
+From a computer with `gcloud` signed in: `deploy/scripts/notes_engine.sh baseline` and `deploy/scripts/notes_engine.sh llm`. With no argument, it shows which engine runs. Details: [deploy/README.md, Rollback](deploy/README.md#rollback). The same switch is tested on a local meeting page by the browser tests (section 5, "Unit tests").
+
+**The numbers on the slides** (test splits; n = 20 meetings per dataset; the brackets are 95% bootstrap intervals over meetings):
+
+| | AMI eval | Synthetic test |
+|---|---|---|
+| Summary, Gemini (5 runs): ROUGE-1 / BERTScore | 0.416 / 0.863 | 0.497 / 0.876 |
+| Action items, Gemini (5 seeds pooled): precision / recall / F1 | 0.34 / 0.21 / 0.26 [0.09, 0.40] | 0.93 / 0.81 / 0.86 [0.82, 0.91] |
+| Action items, rules | 0.07 / 0.19 / 0.10 [0.03, 0.16] | 0.62 / 0.80 / 0.70 [0.63, 0.76] |
+| Action items, zero-shot | 0.09 / 0.23 / 0.12 [0.06, 0.17] | 0.53 / 0.43 / 0.48 [0.42, 0.53] |
+| Wrong owner on the Storyboard B People slice, Gemini (5 seeds) | n/a | 2.3% [0.0%, 5.7%] |
+
+**Where they come from** (all logged in the repo; checking them runs no model and calls no API):
+- **Summaries:** the release runs in [`2_summarization/tuning/results/eval_band/`](2_summarization/tuning/results/eval_band/) ([RELEASE_PLAN.md section 6](RELEASE_PLAN.md#6-update-after-week-11-gemini-prompt-tuned-2026-12-03)).
+  - `.venv/bin/python deploy/gate/gate.py --engine llm --no-record` prints the summary scores it reads (0.416, 0.863, 0.497, 0.876).
+  - It also prints the action-item F1 as the mean over seeds (0.256, 0.864).
+- **Action items:** the newest lines of [`6_evaluation/action_items/results/results_log.jsonl`](6_evaluation/action_items/results/results_log.jsonl), scored with the split gold and the LLM judge ([docs/ACTION_ITEMS.md section 9.4](docs/ACTION_ITEMS.md#94-test-scored-once)). Pooled over the 5 seeds, Gemini matched 33 of 155 gold items on AMI and 453 of 560 on synthetic. `score_llm.py` above prints the means over seeds.
+- **Wrong owner:** run `.venv/bin/python 6_evaluation/action_items/owner_slice.py --report`.
+- **AMI:** why its scores are low, with examples of the tasks Gemini missed: [ami_missed_examples.md](6_evaluation/action_items/ami_missed_examples.md).
 
