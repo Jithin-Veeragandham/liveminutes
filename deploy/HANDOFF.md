@@ -69,8 +69,8 @@ Everything is under the **Actions** tab → pick the workflow → **Run workflow
 | Workflow | What it does |
 |---|---|
 | **Deploy** | Runs the tests and the deploy gate, then deploys. Inputs: `engine` (`llm` = Gemini, `baseline` = TextRank + rules), `ref` (a commit or branch, for rolling back code), `override_reason` (only when the gate fails; needs approval) |
-| **Notes engine** | Switches the live notes between Gemini and the baselines on the running site, without a restart. This is the quick rollback |
-| **Ops** | `status` shows what's running; `stop` / `start` turns the VM off and on to save credit |
+| **Notes engine** | Switches the live notes between Gemini and the baselines on the running site, without a restart. This is the quick rollback. A switch to the baselines emails the alert address |
+| **Ops** | `status` shows what's running; `wake` starts the VM and waits until the site answers; `stop` / `start` turns the VM off and on to save credit |
 | **Checks** | Runs by itself on every push and pull request: the tests plus the gate for both engines. Deploys nothing |
 
 **When an override is waiting:** the run shows **Waiting for review**. A reviewer opens it, reads the gate summary

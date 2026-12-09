@@ -150,6 +150,8 @@ Gemini 3.5 Flash-Lite, scored the same way (1 seed, BERTScore). Full mode is one
 total). Recursive mode updates the notes every **120 s** (428 calls), not the live bot's 30 s, to fit the free tier's
 500 requests a day. This also matches tuned TextRank's 120 s; tuned BART uses 180 s. Each cell is
 ROUGE-1 / ROUGE-2 / ROUGE-L; BERTScore is rescaled with the RoBERTa-large baseline 0.831.
+This table is seed 42 only, with rescaled BERTScore, unlike the raw BERTScore means over 5 seeds in the
+"Prompt tuning" tables below.
 
 | Model, mode | AMI | AMI BERTScore | Synthetic | Synthetic BERTScore |
 |---|---|---|---|---|
@@ -165,7 +167,7 @@ ROUGE-1 / ROUGE-2 / ROUGE-L; BERTScore is rescaled with the RoBERTa-large baseli
 - **Recursive mode:** Gemini loses ROUGE when it rewrites its notes chunk by chunk. Its summaries are shorter
   (AMI 77 words vs 100 in full mode; target 160) and its ROUGE-1 falls below tuned BART's. Its BERTScore stays
   above BART's. Gemini was not tuned, unlike BART and TextRank. Its prompt and summary length are the obvious
-  next things to try.
+  next things to try (done: see "Prompt tuning" below).
 - **Groups (Gemini, recursive):**
   - AMI gender-mix gap 0.042 (all-male lowest, 0.281); non-native gap 0.028.
   - On synthetic, F3 is the weakest tier (0.309; one series, indicative only): F3_TASK_TO_ABSENT 0.288 and
@@ -181,7 +183,7 @@ then re-score on test". Live mode (`recursive`, notes updated every 120 s), Gemi
 as a reason to write little. It also lost facts when it rewrote the notes (who is absent, which plan was replaced).
 
 **Variants** (all in [`prompt_archive/variants.py`](prompt_archive/variants.py); length statistics come from the
-**train** split only). The pipeline now has only the winner, `band`, as `llm_summarizer.SYSTEM`:
+**train** split only). The pipeline now has only the winner, `band`, as `SYSTEM` in `llm/summarizer.py`:
 
 | Variant | Change from `v0` (the release prompt) |
 |---|---|

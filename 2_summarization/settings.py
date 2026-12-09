@@ -41,7 +41,7 @@ LLM = {
     "min_seconds_between_calls": 30,   # real-time pace: never more than one call per 30 s (stays far under
                                        # free-tier rate limits). A 30 min recording takes ~30 min; run.py --no-wait skips it
     "summary_words_lo": None,  # summary length range in words. None = the TRAINING split's human summaries:
-    "summary_words_hi": None,  # 25th / 75th percentile (AMI 132-191, synthetic 173-221). Chosen on dev: hpo/README.md
+    "summary_words_hi": None,  # 25th / 75th percentile (AMI 132-191, synthetic 173-221). Chosen on dev: tuning/README.md
     "effort": "medium",       # how hard the model thinks: low / medium / high (Sonnet's default) / xhigh / max
     "max_tokens": 16000,      # cap per reply, thinking included; the notes themselves are a few hundred tokens
     "fallbacks": "default",   # if Claude's safety filter declines, the API retries on a fallback model; None = off

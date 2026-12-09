@@ -6,9 +6,9 @@ The meeting page (`/m/<id>` for participants, `/live/<id>` for the organizer) sh
 - action items;
 - answers about past meetings.
 
-The UI gets the last three from three small **adapter functions** in [`1_ingestion/ui/adapters.py`](../1_ingestion/ui/adapters.py). Summary and action items now come from the LLM's live notes (Jithin's `notes.py` + `llm/summarizer.py`, turned into these shapes by [`ui/live_notes.py`](../1_ingestion/ui/live_notes.py); [UI.md section 3.1](UI.md#31-live-notes-from-the-llm)) when the bridge has a Gemini key, with no label. Without a key they are sample data from [`1_ingestion/ui/fixtures/`](../1_ingestion/ui/fixtures/), shown with a visible "Sample data" label. Ask answers from the knowledge base of approved minutes (sample answers while it starts, or with `LIVEMINUTES_KB=0`). Demo meetings get theirs from the demo script, labelled "Demo".
+The UI gets the last three from three small **adapter functions** in [`1_ingestion/ui/adapters.py`](../1_ingestion/ui/adapters.py). Summary and action items now come from the LLM's live notes (Jithin's `notes.py` + `llm/summarizer.py`, turned into these shapes by [`ui/live_notes.py`](../1_ingestion/ui/live_notes.py); [UI.md section 3.1](UI.md#31-live-notes-from-the-llm)) whenever the live notes are on (the LLM with a Gemini key, or the baseline engine, which needs no key), with no label. Sample data from [`1_ingestion/ui/fixtures/`](../1_ingestion/ui/fixtures/), shown with a visible "Sample data" label, appears only when the live notes are off **and** the meeting has no saved notes: a meeting with notes keeps showing them. Ask answers from the knowledge base of approved minutes ([`ui/knowledge.py`](../1_ingestion/ui/knowledge.py); sample answers while it starts, or with `LIVEMINUTES_KB=0`). Demo meetings get theirs from the demo script, labelled "Demo"; while the baseline engine runs, a Demo meeting shows the baseline's notes instead (still labelled "Demo", with its own note).
 
-To plug in the knowledge base (Ashmit), **replace the body of the matching function** (the summarizer and action items are already plugged in). Keep the shapes below; nothing else in the UI changes.
+All three are plugged in: the summarizer, the action items and the knowledge base. To change one, **replace the body of the matching function**. Keep the shapes below; nothing else in the UI changes.
 
 **Step by step, with timing rules, hooks and merge notes:** [INTEGRATION.md](INTEGRATION.md). **Check your code against this contract:** `.venv/bin/python -m pytest 1_ingestion/tests/test_contract.py -v`.
 
@@ -139,11 +139,14 @@ People's edits never go back into the adapters. They're written to the meeting's
 
 ## Live updates (for reference)
 
-The page first renders from `GET /m/<id>/api/snapshot` (participants) or `/live/<id>/api/snapshot` (organizer), so it works even if live updates never connect.
+The page first renders from `GET /m/<id>/api/snapshot` (participants) or `/live/<id>/api/snapshot` (organizer), so it works even if live updates never connect. Two of its `session` fields come from the bridge, not the adapters:
+- `paused_by`: who pressed Pause, or `null` ([UI.md section 3.5](UI.md#35-pause-and-resume));
+- `llm`: the live notes' status (`null` for Demo meetings): `enabled`, `engine` (`"llm"` or `"baseline"`), `model`, `interval_s`, `updated_ms`, `next_due_ms`, `busy`, `error`, and for the organizer each update ([UI.md section 3.1](UI.md#31-live-notes-from-the-llm)).
 
 The page gets everything from one Server-Sent Events stream: `GET /m/<id>/api/stream` (participants) or `/live/<id>/api/stream` (organizer).
 - **First event:** `snapshot`, the whole page.
 - **Then:** `session`, `people`, `lines` (`{"upsert": [...], "remove": [...]}`), `summary`, `actions`, `presence`, `me`, `log`, and for the organizer `activity`.
+- **Heartbeat:** `ping` (`{"t": <server ms>}`) when nothing else changed, at least every 15 s, so the page can tell a silent stream from a dead one.
 - **Ending:** `revoked` when access ends (code expired, someone said no).
 
 Where the stream doesn't get through (Cloudflare quick tunnels don't support Server-Sent Events), the page falls back to `GET .../api/poll`:

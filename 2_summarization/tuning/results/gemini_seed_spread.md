@@ -2,6 +2,8 @@
 
 Model `gemini-3.5-flash-lite`, `2_summarization/run.py --model llm --split eval`, one run per seed. Each seed makes its own calls (its own call cache); Gemini is called at its default sampling settings (no temperature or seed is sent), so the spread is the model's run-to-run variation. Mean ± standard deviation (n−1) across the seeds listed; n = meetings per run.
 
+These runs use the `v0` (release) prompt, not the `band` prompt the deployed summarizer uses now; `band`'s 5-seed test runs are in `eval_band/seed<N>/` (see `../README.md`, "Prompt tuning").
+
 ## full
 
 | Dataset | Seeds | n | ROUGE-1 | ROUGE-2 | ROUGE-L | BERTScore F1 |

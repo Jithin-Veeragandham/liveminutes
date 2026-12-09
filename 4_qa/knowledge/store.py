@@ -1,6 +1,6 @@
 """Where the knowledge base lives. Two backends with the same methods:
 
-  PgStore      Postgres + pgvector: the real one (local Postgres, or AWS RDS which supports pgvector).
+  PgStore      Postgres + pgvector: the real one (local Postgres, or GCP Cloud SQL for PostgreSQL with pgvector).
   MemoryStore  numpy in memory, optionally saved to a folder: tests, offline runs, the AMI benchmark.
 
 Tables (PgStore), one meeting's rows are replaced together, so re-indexing a meeting is safe:

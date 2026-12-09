@@ -7,12 +7,12 @@ All numbers are live mode (`recursive`) on the test split: 20 AMI meetings and 2
 - **Model:** Gemini `gemini-3.5-flash-lite`, live mode, notes updated every 120 s of meeting.
 - **Prompt and pipeline:** `2_summarization/llm/summarizer.py`. The calls are in `2_summarization/llm/providers.py`.
 - **Config:**
-  - `LLM` in `2_summarization/settings.py`: 6 context lines, effort `medium`, `max_tokens` 16000. Summary length is the train split's average: 160 words for AMI, 199 for synthetic.
+  - `LLM` in `2_summarization/settings.py`: 6 context lines, effort `medium`, `max_tokens` 16000. Summary length is the train split's average: 160 words for AMI, 199 for synthetic. *Update (Dec 2026): superseded by the `band` prompt's length range (section 6).*
   - Overridden by `2_summarization/tuning/configs/llm_live_120s.json`: `chunk_seconds` 120, `min_seconds_between_calls` 5.
   - Provider and model come from `.env`: `LIVEMINUTES_LLM_PROVIDER=gemini`, `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite`, `GEMINI_API_KEY=...`. The code's default is Anthropic.
 - **Commit:** the `week11-release` tag.
 - **Prompt caveat:** the Gemini numbers were measured with the prompt at `ab5eaff`. The tagged prompt has one reworded instruction about `<earlier_lines>` (the split-task fix from #13). The reworded prompt hasn't been scored yet.
-- **Interval caveat:** the meeting bot's live notes update every 30 s (`NOTES_INTERVAL_S` in `1_ingestion/settings.py`). Only 120 s was scored with Gemini.
+- **Interval caveat:** the meeting bot's live notes update every 30 s (`NOTES_INTERVAL_S` in `1_ingestion/settings.py`). Only 120 s was scored with Gemini. *Update (Dec 2026): the organizer now picks 30 s (the default) or 120 s per meeting in Send bot.*
 - **Fallback:** the default TextRank baseline with `2_summarization/tuning/configs/textrank_default_live_120s.json` (the slide 3 baseline).
   - The tuned TextRank row below is shown for comparison only.
 
@@ -57,6 +57,7 @@ The BART and TextRank slice numbers come from their seed-42 synthetic runs (`202
 ## 3. Rollback
 
 - **Meeting bot:** set `LIVE_NOTES=0` in `.env`, then run `dc up -d` from `1_ingestion/` (README section 7). The live notes stop, and new meetings show the labelled sample data instead. The bot has no TextRank path.
+  - *Update (Dec 2026): replaced.* The bot now has a baseline engine (tuned TextRank + the phrase rules, `1_ingestion/notes_baseline.py`). The rollback switches the live notes to it with no restart: `deploy/scripts/notes_engine.sh baseline`, the "Notes engine" GitHub Action, or `POST /live/api/notes-engine` (`deploy.sh --engine baseline` at deploy time). A daily drift check also switches to it by itself on an alarm, and emails the alert address (`MONITORING.md`). The code rolls back with `deploy/scripts/deploy.sh --ref <commit>`. Details: `deploy/README.md`, "Rollback".
 - **Scored summaries:** `.venv/bin/python 2_summarization/run.py --model textrank --params 2_summarization/tuning/configs/textrank_default_live_120s.json`
 
 ## 4. Before the Final Showcase
@@ -128,7 +129,9 @@ results: [`2_summarization/tuning/README.md`, "Prompt tuning"](2_summarization/t
 - **How it was chosen:** 8 prompt variants on small dev subsets (12 AMI + 10 synthetic meetings, compared meeting by
   meeting); `band` beat the release prompt on ROUGE-1 in 10 of 12 and 9 of 10 meetings. Then scored on test once.
 - **Release candidate:** Gemini `gemini-3.5-flash-lite`, live 120 s, `band` prompt. The bot uses it after
-  `dc up -d --build liveminutes-bridge`. Live meetings have no train split, so they use AMI's range, 132–191 words.
+  `dc up -d --build liveminutes-bridge` on a laptop. On Google Cloud it ships with `deploy/scripts/deploy.sh` (or the
+  Deploy action), which first runs the deploy gate (`deploy/gate/gate.py`: this section's decision rule on the
+  logged test runs; `deploy/README.md`). Live meetings have no train split, so they use AMI's range, 132–191 words.
 
 All models, test split, 5 seeds for Gemini (ROUGE-1 / BERTScore; `2_summarization/tuning/all_models_table.py`):
 

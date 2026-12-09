@@ -2,7 +2,7 @@
 
 CS6170 AI Capstone, Northeastern. LiveMinutes is a meeting bot that writes the minutes live: a summary and the action items. This README goes from a fresh clone to the smoke tests and the unit tests (sections 4 and 5), the meeting bot on your own computer (section 7), the action items (section 8), and the final demo on the deployed app with the final numbers ([section 9](#9-final-demo-the-deployed-app)). Details are in [`docs/`](docs/): [SUMMARIZATION.md](docs/SUMMARIZATION.md), [ACTION_ITEMS.md](docs/ACTION_ITEMS.md), [INGESTION.md](docs/INGESTION.md) (the meeting bot) and [PROJECT.md](docs/PROJECT.md) (layout, plans for Features 2 and 3).
 
-**Week 11 release:** [RELEASE_PLAN.md](RELEASE_PLAN.md) has the release candidate, the fallback, how to roll back, and how to reproduce each reported number.
+**Week 11 release:** [RELEASE_PLAN.md](RELEASE_PLAN.md) has the release candidate, the fallback, and how to reproduce each reported number. How to roll back the deployed app: [deploy/README.md, Rollback](deploy/README.md#rollback).
 **Final demo (Week 13):** [section 9](#9-final-demo-the-deployed-app): the deployed app, sign-in, sending the bot, the live notes, approving the minutes, the rollback, and the numbers on the slides.
 
 ## 1. What LiveMinutes is
@@ -31,7 +31,7 @@ CS6170 AI Capstone, Northeastern. LiveMinutes is a meeting bot that writes the m
 | | What | Why |
 |---|---|---|
 | **Baseline: TextRank** ([Mihalcea & Tarau 2004](https://aclanthology.org/W04-3252/); [`baselines/textrank.py`](2_summarization/baselines/textrank.py), `summa` 1.2.0) | Builds a graph of transcript lines linked by shared words, ranks them with PageRank, and keeps the top lines (in meeting order) up to 160 words. 160 = the average length of the **train** summaries. | No training (nothing can leak, no GPU). Fast. Only copies real lines, so it can't make things up. A standard published AMI baseline, so we can compare. |
-| **Deep model: BART** ([`baselines/bart.py`](2_summarization/baselines/bart.py), `philschmid/bart-large-cnn-samsum`, pinned revision) | Summarizes every 60 s of meeting, then summarizes those summaries. | Writes new sentences, like a person would. Trained on chat summaries (SAMSum), never on AMI. Tuned and logged: [hpo/README.md](2_summarization/tuning/README.md). |
+| **Deep model: BART** ([`baselines/bart.py`](2_summarization/baselines/bart.py), `philschmid/bart-large-cnn-samsum`, pinned revision) | Summarizes every 60 s of meeting, then summarizes those summaries. | Writes new sentences, like a person would. Trained on chat summaries (SAMSum), never on AMI. Tuned and logged: [tuning/README.md](2_summarization/tuning/README.md). |
 | **LLM: rolling notes** ([`llm/summarizer.py`](2_summarization/llm/summarizer.py), Claude `claude-sonnet-5-5` by default, Gemini `gemini-3.5-flash-lite` in the release (set in `.env`), provider-agnostic via [`llm/providers.py`](2_summarization/llm/providers.py)) | Sends the transcript ~30 s at a time (at most one call per 30 s), each time with the notes so far, and gets back updated notes as structured JSON: a summary plus action items (task, owner's name if said, due date). Run: `run.py --model llm` (AMI, scored) or `llm/summarizer.py <transcript.txt>` (a live meeting). Needs `ANTHROPIC_API_KEY` (Claude) or `GEMINI_API_KEY` (Gemini) in `.env`. | Shows what an LLM adds over TextRank and BART, and produces the action items. The rolling setup is how notes would update during a live meeting. Details: [docs/SUMMARIZATION.md 2.12](docs/SUMMARIZATION.md#212-llm-rolling-notes-summary--action-items). **The release candidate** (Gemini, live, 120 s): ROUGE-1 0.416 (AMI) / 0.497 (synthetic) on test, [RELEASE_PLAN.md section 6](RELEASE_PLAN.md#6-update-after-week-11-gemini-prompt-tuned-2026-12-03). |
 | **Metric: ROUGE-1 / 2 / L** (+ ROUGE-SU4) ([`metrics.py`](6_evaluation/summarization/metrics.py), Google `rouge-score` 0.1.2, stemming on) | Word overlap between our summary and AMI's human summary. F-measure, 0 to 1, averaged over meetings. | The standard metric in AMI summarization papers, so our numbers are comparable. Cheap and deterministic. |
 | **Metric: BERTScore** (`bert-score` 0.3.13, `roberta-large`, pinned revision) | Meaning overlap, using a language model's embeddings. | ROUGE gives no credit for paraphrases. BERTScore does, which is fair to BART. |
@@ -185,7 +185,7 @@ The current baseline is lines 5 and 6 of the log (smoke and eval, 20 seeds). The
 
 ## 7. Meeting bot (optional demo)
 
-**In the cloud:** the same stack runs on Google Cloud, with Google sign-in for organizers, manual deploys (from a computer or GitHub Actions), a deploy gate on the test metrics, and a rollback to the baseline notes. Using it: [section 9](#9-final-demo-the-deployed-app). Running it: [`deploy/README.md`](deploy/README.md).
+**In the cloud:** the same stack runs on Google Cloud, with Google sign-in for organizers, manual deploys (from a computer or GitHub Actions), a deploy gate on the test metrics, and a rollback to the baseline notes. A daily drift check watches how much of the live summaries people correct; on an alarm it falls back to the baseline notes by itself and emails the alert address ([MONITORING.md](MONITORING.md)). Using it: [section 9](#9-final-demo-the-deployed-app). Running it: [`deploy/README.md`](deploy/README.md).
 
 Not needed for the baseline. It needs Docker with Compose (Docker Desktop, or Colima on macOS), about 15 GB of disk, and a free [Groq API key](https://console.groq.com/keys) for speech-to-text. The Groq key goes in `.env` at the repo root. That file is gitignored: never commit it. **With Colima, keep the clone inside your home folder:** Colima shares only that folder with Docker by default. Elsewhere (in `/tmp`, for example), Attendee stops right after it starts with `can't open file '/attendee/manage.py'`. Run everything from `1_ingestion/`:
 
@@ -320,7 +320,7 @@ You should see these F1 scores, the same on Apple MPS and on CPU: rules 0.333 an
 
 Add `--no-log` to keep a run out of the log. Every run logs commit, data hashes, config and config hash, model revisions, hardware, Python and package versions, and the metrics with breakdowns: [`6_evaluation/action_items/results/results_log.jsonl`](6_evaluation/action_items/results/results_log.jsonl). Per-meeting matches are in `results/runs/`, and the predicted items are in `results/predictions/`.
 
-**The LLM** writes its action items together with the summary, in the same call (`2_summarization/llm/summarizer.py`, the release prompt, live mode, 120 s). Its test runs keep every meeting's items, so scoring them needs no API calls:
+**The LLM** writes its action items together with the summary, in the same call (`2_summarization/llm/summarizer.py`, the band prompt, live mode, 120 s). Its test runs keep every meeting's items, so scoring them needs no API calls:
 
 ```bash
 .venv/bin/python 3_action_items/llm/score_llm.py --runs-dir 2_summarization/tuning/results/eval_band_rerun --no-log   # the final runs: 5 seeds x (AMI eval, synthetic test), about 10 s
@@ -374,7 +374,7 @@ All the approval rules: [docs/UI.md section 3.3](docs/UI.md).
 2. **What changes:** on a running meeting, the model chip turns amber, **Fallback: TextRank + rules**, within a second and with no reload.
    - From the next update, TextRank writes the summary and the phrase rules write the action items. Each item shows **Owner unclear**, and participants set the owner with Edit.
    - No Gemini calls are made. A demo meeting shows the baseline notes too, so a demo shows the rollback.
-3. **Switch back:** run the same workflow with **`llm`**. The answer is `{"engine": "llm", "enabled": true, "model": "gemini:gemini-3.5-flash-lite", ...}`. Gemini continues from the notes as they are.
+3. **Switch back:** run the same workflow with **`llm`**. The answer is `{"engine": "llm", "enabled": true, "model": "gemini:gemini-3.5-flash-lite", ...}`. Gemini continues from the notes as they are, the baseline's: the action items Gemini wrote before the switch don't come back (a known limitation). Items someone already edited, approved or deleted are kept.
 
 From a computer with `gcloud` signed in: `deploy/scripts/notes_engine.sh baseline` and `deploy/scripts/notes_engine.sh llm`. With no argument, it shows which engine runs. Details: [deploy/README.md, Rollback](deploy/README.md#rollback). The same switch is tested on a local meeting page by the browser tests (section 5, "Unit tests").
 

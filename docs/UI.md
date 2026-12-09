@@ -25,7 +25,7 @@ The meeting page that everyone in the call can open, plus the organizer pages, a
 - At once, if anyone says no: the bot leaves and the bridge deletes the session folder, including `access.json` and the edit log.
 - When the organizer makes a new code (**Share → Make a new code**): everyone has to enter the new one.
 
-**The organizer** opens http://localhost:8776/live:
+**The organizer** opens http://localhost:8776/live (in the cloud, the site's `/live` after Google sign-in, [deploy/README.md](../deploy/README.md)):
 - the list of meetings;
 - **Start demo meeting** and **Send bot to a meeting**;
 - the same meeting page for each meeting, plus three organizer-only tabs: **Edit log**, **Activity** (the bot's chat and consent events) and **Bot logs**.
@@ -78,6 +78,8 @@ A test (`test_every_route_but_the_participant_ones_is_blocked_through_a_tunnel`)
 
 A request counts as "through a tunnel" when it carries proxy headers (`Cf-Connecting-Ip`, `X-Forwarded-For`, …) or uses a host name that isn't this computer.
 
+**The one exception: the cloud deployment's login proxy.** There, Caddy asks oauth2-proxy whether the visitor is signed in with an allowed Google account, and only then adds the header `X-LM-Organizer-Secret` with a shared secret (`ORGANIZER_PROXY_SECRET`). A request with the right secret counts as the organizer, not as a tunnel request (`access.is_signed_in_organizer`). Caddy strips the header from all other traffic. On a laptop the secret is empty, so this never applies.
+
 ## 3. The meeting page
 
 | Area | What it does |
@@ -90,7 +92,7 @@ A request counts as "through a tunnel" when it carries proxy headers (`Cf-Connec
 | **Ask** | A chat-style box for questions about past meetings. The knowledge base answers from approved minutes (and the demo meetings, labelled "Demo: synthetic"), with a confidence chip and numbered citations that say which meeting and moment each part came from ([QA.md](QA.md)). It's labelled **Preview · sample data** only while the knowledge base starts, or when it's off (`LIVEMINUTES_KB=0`). Under each answer, **Was this helpful?** 👍 / 👎; on 👎 an optional "What was wrong?" note. Click a pressed thumb again to take the vote back. Every answer and vote is kept in `sessions/<meeting>/ask.jsonl` (append-only; `ui/askfeedback.py`). |
 | **People** | Everyone, with consent state (said yes, via someone else, waiting, said no), "viewing now" and "editing". Participants can switch their name here. |
 
-**Sample and Demo labels.** With the LLM on (a Gemini key, section 3.1), real meetings show its notes with no label; until its first update (or if nothing was transcribed), the panels are empty. Without a key, real meetings show sample summary and action items, clearly labelled "Sample data" with a banner. Demo meetings are labelled "Demo" everywhere: badge, panels, export, print. Ask is "Preview · sample data" only while the knowledge base starts or when it's off.
+**Sample and Demo labels.** With the live notes on (the LLM with a Gemini key, or the baseline engine, which needs no key; section 3.1), real meetings show their notes with no label; until the first update (or if nothing was transcribed), the panels are empty. A real meeting shows sample summary and action items, clearly labelled "Sample data" with a banner, only when the live notes are off **and** it has no saved notes: a meeting with notes keeps showing them. Demo meetings are labelled "Demo" everywhere: badge, panels, export, print. While the baseline engine runs, a Demo meeting shows the baseline's notes instead of its script, still labelled "Demo" (section 5). Ask is "Preview · sample data" only while the knowledge base starts or when it's off.
 
 **States:** skeletons while loading; empty states for each panel and each meeting state; toasts (saved, undone, link copied, back online); and error screens for a wrong code, too many tries, expired, stopped (someone said no), not shared yet, not found, and connection lost (banner, then automatic reconnect).
 
@@ -98,13 +100,16 @@ A request counts as "through a tunnel" when it carries proxy headers (`Cf-Connec
 
 ### 3.1 Live notes from the LLM
 
-The summary and action items of a real meeting come from Jithin's live notes: `1_ingestion/notes.py` runs `2_summarization/llm/summarizer.py` with Gemini. Setup: `GEMINI_API_KEY`, `LIVEMINUTES_LLM_PROVIDER=gemini` and `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite` in the repo's `.env` (see `.env.example`), then `dc up -d`.
+The summary and action items of a real meeting come from Jithin's live notes: `1_ingestion/notes.py` runs one of two **engines**:
+- **`llm`** (the default): `2_summarization/llm/summarizer.py` with Gemini and the band prompt. Setup: `GEMINI_API_KEY`, `LIVEMINUTES_LLM_PROVIDER=gemini` and `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite` in the repo's `.env` (see `.env.example`), then `dc up -d`.
+- **`baseline`** (the rollback, [`notes_baseline.py`](../1_ingestion/notes_baseline.py)): tuned TextRank for the summary and the phrase rules (`3_action_items/baselines/rules.py`) for action items. No key, no API calls, deterministic. Section 3.1.1.
 
 **How often** (settings in `1_ingestion/settings.py`):
-- **Every 30 s** (`NOTES_INTERVAL_S`), one call: the lines said since the last update, the last 6 lines before them for context, and the notes so far. The reply is the updated notes for the whole meeting.
-- The first update is 30 s after the first audio. Lines from the last 5 s wait for the next update (`NOTES_SETTLE_MS`); a line transcribed late is sent with the next update.
-- One call at a time for the whole bridge, at most 10 a minute (`NOTES_RPM_LIMIT`), and one last update when the meeting ends.
-- Saved in `sessions/<meeting>/notes.json` (the notes and a log of every call) and `llm_items.json` (the item ids).
+- **Every 30 s or every 120 s**, picked per meeting in **Send bot** ("Live notes update every"; `NOTES_INTERVALS`). 30 s is the default; 120 s is what the evals measured and uses a quarter of the calls. One call per update: the lines said since the last update, the last 6 lines before them for context, and the notes so far. The reply is the updated notes for the whole meeting.
+- The first update is one picked interval after the first audio. Lines from the last 5 s wait for the next update (`NOTES_SETTLE_MS`); a line transcribed late is sent with the next update.
+- **Gemini key**, also picked per meeting in Send bot: **Free** (`GEMINI_API_KEY`, about 500 updates a day) or **Paid** (`GEMINI_API_KEY_PAID`, billed, no daily cap). Only the keys that are set are offered; `LIVE_NOTES_GEMINI_KEY` is the default choice. The choice is hidden while the baseline engine runs.
+- One update at a time for the whole bridge, and one last update when the meeting ends. The LLM engine makes at most 10 calls a minute (`NOTES_RPM_LIMIT`); the baseline makes none, so it has no cap.
+- Saved in `sessions/<meeting>/notes.json` (the notes and a log of every update) and `llm_items.json` (the item ids). The interval and key picked in Send bot are in `meta.json`.
 
 **The status line** under Summary (and under Action items on phones):
 
@@ -116,10 +121,12 @@ The summary and action items of a real meeting come from Jithin's live notes: `1
 | Summary update delayed · waiting for the LLM (35 s) | A call has run longer than 20 s (Gemini is slow or retrying a rate limit) |
 | Summary update delayed · trying again in 12 s | The last call failed. The page keeps the last notes; the same lines go out again at the next update. The organizer also sees the error. |
 | Summary update delayed · it runs as soon as the LLM is free | The update is over 15 s late, e.g. the 10-a-minute cap was reached |
-| Live summary is off (organizer only) | No key, or the key was rejected; the reason is shown. The page shows sample data. |
+| Live summary is off (organizer only) | No key, or the key was rejected; the reason is shown. A meeting without saved notes shows sample data. |
 | Final notes · last updated 3:42 PM | The meeting ended |
 
-**For the organizer**, the **Activity** tab starts with **Live notes**: every update with its time, the part of the meeting it covered, the number of lines, **how long it took**, tokens in and out, and the exact text sent; and the median and last latency and the calls this minute.
+**Which engine wrote the notes.** Next to the status line, a chip says **Model: gemini-3.5-flash-lite**, or, in amber, **Fallback: TextRank + rules** while the baseline writes them. A finished meeting shows the engine that wrote its notes, not the one running now.
+
+**For the organizer**, the **Activity** tab starts with **Live notes**: every update with its time, which engine wrote it (a **Gemini** chip, or an amber **Baseline** chip), the part of the meeting it covered, the number of lines, **how long it took**, tokens in and out, and the exact text sent; and the median and last latency and the calls this minute.
 
 **From notes to items** (`1_ingestion/ui/live_notes.py`, once per update, not per page load):
 - **Summary:** the LLM writes prose; each sentence becomes one point. A sentence that says decided, agreed, chose, settled or approved is a **decision**.
@@ -127,7 +134,22 @@ The summary and action items of a real meeting come from Jithin's live notes: `1
 - **Stable ids:** each new point or item is matched to the last update's (best first, by text similarity). A match keeps its id (`llm-s3`, `llm-a2`) and its version goes up if the wording changed; anything else gets a new id. So an item someone edited, approved or deleted stays frozen by the edit log (section 4) whatever the LLM writes next, and approved minutes stay as approved.
 - **Source lines:** the LLM gives none, so the page finds the line each item came from (section 3.2). They follow the transcript when lines merge.
 
-**Failures:** a slow or failing call never blocks the page. Gemini rate limits and server errors are retried inside the call (`llm/providers.py`); after that the call counts as failed, the last notes stay, and the next update resends the same lines. A missing or rejected key turns the notes off (the page falls back to sample data and says why); the rest of the bridge keeps running.
+**Failures:** a slow or failing call never blocks the page. Gemini rate limits and server errors are retried inside the call (`llm/providers.py`); after that the call counts as failed, the last notes stay, and the next update resends the same lines. A missing or rejected key turns the notes off (a meeting without saved notes shows sample data, and the page says why); the rest of the bridge keeps running. Switching to the baseline turns them back on without a key.
+
+#### 3.1.1 The baseline engine and the switch
+
+**What the baseline writes.** Each update re-reads the whole meeting so far:
+- **Summary:** TextRank with the tuned settings (about 240 words).
+- **Action items:** the phrase rules, each item with the lines the rules found it in as its source chips. Every item's owner shows **Owner unclear**, with the rules' guess as a hint ("· guess: Bob"): people assign the owner at review with the normal Edit, and the edit log records it. The export and print say "Owner unclear" too. In the data these are `owner_unclear` and `owner_hint` ([UI_CONTRACT.md](UI_CONTRACT.md#actions_sourcemeeting)).
+
+**Switching, while the bridge runs** (no restart, for every meeting from its next update):
+- `GET /live/api/notes-engine` says which engine runs; `POST /live/api/notes-engine {"engine": "llm" | "baseline", "reason": "…"}` switches it (organizer only). It answers the same status as GET.
+- From a computer, for the cloud: `deploy/scripts/notes_engine.sh baseline "<reason>"` (or `llm`).
+- The last switch is kept in `sessions/.notes_engine` and wins over `LIVE_NOTES_ENGINE` in `.env` (default `llm`).
+- The bridge logs `live notes engine: baseline (…), switched by …, reason: …`; in the cloud that line emails the alert address.
+- **Automatically:** the daily drift check switches to the baseline when it raises an alarm ([MONITORING.md](../MONITORING.md)).
+
+**Known limitation: a switch replaces the notes.** The baseline rebuilds the notes from the whole transcript, so at its first update the LLM's summary and action items are replaced by the baseline's. Switching back, Gemini goes on from the baseline's notes, so the LLM's earlier items don't come back. Items a person edited, approved or deleted are kept (the edit log freezes them, section 4).
 
 ### 3.2 Source chips
 
@@ -256,6 +278,8 @@ Options:
 
 Delete demo meetings any time: `rm -rf 1_ingestion/sessions/demo_*`.
 
+**While the baseline engine runs** (section 3.1.1), a Demo meeting shows the baseline's notes instead of the scripted summary and action items, still labelled "Demo", with the banner "Demo meeting, notes from the baseline engine (the rollback: TextRank + rules). Every action item's owner is unclear: assign it at review." That way a Demo shows what the rollback does. Back on the LLM, Demo meetings show their script again.
+
 ## 6. Keyboard shortcuts
 
 | Keys | Does |
@@ -265,7 +289,7 @@ Delete demo meetings any time: `rm -rf 1_ingestion/sessions/demo_*`.
 | `e` | Edit the selected summary or action item |
 | `⌘`/`Ctrl` + `↵` | Save an edit |
 | `Esc` | Cancel the edit, close dialogs, clear the selection |
-| `⌘`/`Ctrl` + `K` | Command palette: go to a panel, theme, export, print, copy link or code, approve, withdraw, force approve, stop LiveMinutes, add an action item |
+| `⌘`/`Ctrl` + `K` | Command palette: go to a panel, theme, export, print, copy link or code, approve, withdraw, force approve, pause or resume, stop LiveMinutes, add an action item |
 | `?` | Show shortcuts |
 
 Everything is reachable by keyboard: visible focus rings, focus kept inside dialogs and given back, arrow keys in menus and tabs.
@@ -318,13 +342,20 @@ From the repo root (packages: `requirements.txt` section 4):
 
 **Contract test** (`tests/test_contract.py`): checks whatever is in `ui/adapters.py` against [UI_CONTRACT.md](UI_CONTRACT.md), including a meeting with the LLM's live notes. Run it after plugging in real code (see [INTEGRATION.md](INTEGRATION.md)).
 
-**Live notes tests:** `tests/test_llm_ui.py` (items, stable ids, edits and approvals that later LLM runs can't change, status, failures, Demo untouched), `tests/test_notes_split.py` (a task said across two updates), `tests/e2e/test_llm_e2e.py` (the page with a scripted LLM, both themes, phone, axe). With a real Gemini key: `.venv/bin/python 1_ingestion/tests/llm_live_check.py` runs the demo transcript through Gemini and checks the same things for real, with each update's latency.
+**Live notes tests:** `tests/test_notes.py` (the notes job with a fake LLM: first update, only new lines, settling, skips, failures, the rate cap, turned off without a key), `tests/test_llm_ui.py` (items, stable ids, edits and approvals that later LLM runs can't change, status, failures, Demo untouched), `tests/test_notes_split.py` (a task said across two updates), `tests/test_notes_engine.py` (the baseline engine without an LLM, deterministic, a switch mid-meeting, the saved engine), `tests/test_baseline_fallback.py` (baseline items with their lines and "Owner unclear", assigning the owner, export, switching back, Demo under the baseline), `tests/e2e/test_llm_e2e.py` (the page with a scripted LLM, both themes, phone, axe, and a switch to the baseline and back on a running meeting). With a real Gemini key: `.venv/bin/python 1_ingestion/tests/llm_live_check.py` runs the demo transcript through Gemini and checks the same things for real, with each update's latency.
 
 **Approval, Stop and chips:**
 - `tests/test_approval.py`: every approval rule (one by one, all approve, the hold until the meeting ends, auto close after 7 days with a simulated clock, nobody approved, Force approve, withdraw, double click, two at once, meeting wiped, the hook firing once with the right list, locked minutes refusing edits, LLM updates after approval changing nothing).
 - `tests/test_stop.py`: the bot leaves, organizer only, no transcript line or notes update after Stop, editing and approving still work, Demo.
 - `tests/test_source_chips.py`: chips on a transcript where each item's line is known, rewording, the Demo meeting, and the gold evidence lines (section 3.2).
 - `tests/e2e/test_approval_e2e.py`: three participant browsers and the organizer in Demo mode, approving one by one with live counts, everyone → green, Force approve, Stop, chips jumping to their lines; light and dark, desktop and phone, axe.
+
+**Sharing, the cloud and the knowledge base:**
+- `tests/test_share.py`: the link and code in the meeting chat (once per meeting, no public address, Make a new code), yes on behalf of someone else, two LiveMinutes bots in one call, `tunnel.sh`, the gap between bot messages.
+- `tests/test_cloud_features.py`: the End button, the per-meeting Gemini key and update interval, the login proxy's organizer header, the model a finished meeting shows, the log line of a switch to the baseline.
+- `tests/test_knowledge.py`: the knowledge base through the real API (keyword-only): nothing answered before everyone approves, withdrawals, the organizer's close, deletion, Postgres or memory store, the demo meetings.
+- `tests/e2e/test_share_e2e.py`: a real meeting without a public address: the warning, no link posted, then **Make a new code** posts it.
+- `tests/e2e/test_tunnel.py`: two participants through a real Cloudflare quick tunnel (skipped without `cloudflared`).
 
 **Unit and API tests** (`tests/test_ui.py`) cover:
 - access codes (right, wrong, rate limit, expiry, consent withdrawn, new code);
@@ -341,10 +372,11 @@ From the repo root (packages: `requirements.txt` section 4):
 
 - **Names aren't logins.** Anyone with the code can pick any consented name. Real sign-in (e.g. the meeting platform's own identity) is future work.
 - **Ask feedback isn't acted on yet.** Votes and notes are kept and counted by the daily drift check ([MONITORING.md](../MONITORING.md)), but nothing alarms on them.
-- **Live notes:** the LLM writes the summary as prose, so points are its sentences; a sentence it rewrites heavily can get a new id (if someone had edited the old one, both show). Owners must be people who said yes, so a task for someone who never joined is unassigned (with "owner said: …" in the text). Without a key, real meetings show sample data.
+- **Live notes:** the LLM writes the summary as prose, so points are its sentences; a sentence it rewrites heavily can get a new id (if someone had edited the old one, both show). Owners must be people who said yes, so a task for someone who never joined is unassigned (with "owner said: …" in the text). With the notes off (no key and the LLM engine), real meetings without saved notes show sample data.
+- **Switching the notes engine replaces the notes** (section 3.1.1): the LLM's items don't come back after a switch to the baseline and back, except those a person edited, approved or deleted.
 - **Rate limits, codes in memory and presence are per bridge process.** A bridge restart forgets them: the code still works (its hash is on disk), but the share dialog can't show it until the organizer makes a new one.
-- **The organizer view is "whoever can open localhost:8776"** on the organizer's computer. That's the same trust model as the old live view.
+- **The organizer view is "whoever can open localhost:8776"** on the organizer's computer. That's the same trust model as the old live view. In the cloud it is whoever signs in with an allowed Google account (section 2).
 - **Through a quick tunnel, updates come by long poll, not the stream** (Cloudflare doesn't pass Server-Sent Events on quick tunnels). That's about one request per change per viewer: fine for a meeting, but quick tunnels also cap 200 requests in flight, so a large audience needs a named Cloudflare tunnel or a real server.
 - **Demo transcript lines are scripted.** The audio, cutting and Groq parts of the pipeline aren't exercised by Demo mode.
 - **The meeting title is "Untitled meeting"** until someone renames it (the bot doesn't know the calendar title).
-- **The bot still posts its older organizer-only link at join** (existing behavior, covered by an existing test), before the new link-and-code message.
+- **The bot still posts its older organizer-only link at join** (existing behavior, covered by an existing test), before the new link-and-code message. `ORGANIZER_LINK_IN_CHAT=0` turns it off; the cloud does, since there a signed-in organizer who opens the participants' link goes on to their own view.

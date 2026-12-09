@@ -20,15 +20,17 @@ bridge.py  (liveminutes-bridge container)
 
 ## 1.1 Files
 
-All in `1_ingestion/`. The bridge's Python files, in the order audio flows through them (it only needs `aiohttp`):
+All in `1_ingestion/`. The bridge's Python files, in the order audio flows through them. The transcript path needs only `aiohttp`; the live notes and the knowledge base add the packages listed under `Dockerfile` below:
 
 | File | What |
 |---|---|
-| `settings.py` | **Every setting**, one commented line each (ports, Groq model and rate limit, audio cutting, consent timers). See [1.5](#15-configuration) |
+| `settings.py` | **Every setting**, one commented line each (ports, Groq model and rate limit, audio cutting, consent timers, the shared live view, the live notes: update intervals, engine, Gemini keys). See [1.5](#15-configuration) |
 | `bridge.py` | The main program: receives Attendee's audio and webhooks, runs the consent flow, uploads pieces to Groq |
 | `chat.py` | Reading consent replies (`yes`, `no`, `Room 4B yes`) and writing the bot's consent message |
 | `audio.py` | Cutting each audio stream into 2–10 s pieces at pauses |
 | `session.py` | One meeting: who is in it, consent state, Teams speaker labels, the transcript and its files |
+| `notes.py` | The live notes job: sends new transcript lines to the notes engine at each update and keeps the notes ([UI.md section 3.1](UI.md#31-live-notes-from-the-llm)) |
+| `notes_baseline.py` | The baseline notes engine (the rollback): TextRank + the action-item phrase rules, no key |
 | `live_view.py` | JSON endpoints the meeting pages use (Send bot, Bot logs, sessions, long-poll data). The old `home.html` / `live.html` pages were replaced by `ui/` (docs/UI.md). |
 | `ui/` | The participants' shared live view (`/m/<id>`, link + access code), the redesigned organizer pages (`/live`), editing with an append-only edit log, and Demo mode. See [UI.md](UI.md) |
 | `tunnel.sh` | Shares the participant pages through a free Cloudflare quick tunnel and gives its address to the running bridge ([UI.md](UI.md#2-sharing-outside-this-computer)) |
@@ -40,7 +42,7 @@ Everything else:
 | `send_bot.sh` | Sends an Attendee bot to a Meet or Teams link, wired to the bridge (same request as the live view's Send bot tab) |
 | `make_account.sh` | Creates a verified Attendee login + API key and writes the key to the repo's `.env` (no browser sign-up) |
 | `make_certs.sh` | Local TLS certs (Attendee only accepts `wss://`) |
-| `Dockerfile` + `Dockerfile.dockerignore` | Image for the bridge (`liveminutes-bridge`): python:3.12-slim, non-root, `/health` check. Built from the repo root for the shared `requirements.txt`, and installs only its section 1 (ingestion), so torch stays out |
+| `Dockerfile` + `Dockerfile.dockerignore` | Image for the bridge (`liveminutes-bridge`): python:3.12-slim, non-root, `/health` check. Built from the repo root for the shared `requirements.txt`. Installs its section 1 (ingestion) plus pinned summa (TextRank), rank-bm25, nltk, psycopg and pgvector. Copies the parts of `2_summarization/` (as `summarization/`), `3_action_items/` (as `action_items/`) and `4_qa/` (as `qa/`) the live notes and knowledge base need, and adds CPU-only torch, transformers and the bge-small embedding model (`--build-arg KB_EMBEDDINGS=0` leaves them out) |
 | `compose.local.yaml` | Our additions to Attendee's compose: the bridge container, the bot trusting our certs, two Attendee settings |
 | `../.env.example`, `../requirements.txt` | At the repo root, shared by all components: the API key template (see [1.5](#15-configuration)) and Python packages |
 | `tests/test_consent.py` | Offline unit tests for consent replies, vouching and chat formatting (Attendee mocked, no Groq) |
@@ -65,8 +67,8 @@ Everything else:
 - **Groq pacing:** pieces end at a 0.7 s pause or at 10 s (the billing minimum). Pieces with < 0.3 s of speech are skipped. Uploads stay inside both of Groq's free-tier limits: at most 19 per rolling minute (Groq: 20) and 7,000 billed audio-seconds per rolling hour (Groq: 7,200; every upload counts as at least 10 s). The old flat 12/min queued lines for up to 50 s in 3–5 person meetings, which needed up to 16 uploads/min. Backlog is still merged and 429s retried. Groq also allows 2,000 uploads a day; a 30 min meeting uses ~320 (`left_req_day` in `pieces.jsonl` shows what's left).
 - **Context:** each speaker's last 40 words go in as the Whisper `prompt`.
 - **Merging:** back-to-back pieces from the same speaker with ≤ 3 s pause become one transcript line (`MERGE_GAP_MS` in `settings.py`).
-- **Live notes:** every 30 s (`NOTES_INTERVAL_S`) the bridge sends the transcript lines that came in since the last update, plus the notes so far, to the LLM summarizer (`notes.py` → `2_summarization/llm/summarizer.py`; provider, model and key from `.env`: `GEMINI_API_KEY`, `LIVEMINUTES_LLM_PROVIDER=gemini`, `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite`). The meeting page shows them as the **Summary** and **Action items**, with "Updated … ago · next in … s" and a countdown bar; the organizer's **Activity** tab lists every call with its range, lines, time taken, tokens and the exact text sent ([UI.md section 3.1](UI.md#31-live-notes-from-the-llm)). A line transcribed late is sent with the next update. Saved in `sessions/<bot_id>/notes.json`; one last update runs when the meeting ends. No key → the bridge runs as before and the page shows sample data. Demo without a meeting: `python tests/replay_transcript.py sessions/<bot_id>/transcript.txt`, then open http://localhost:8777/live/bot_replayDemo.
-- **Live view:** http://localhost:8776/live has two tabs. **Sessions** lists sessions. **Send bot** takes a Meet or Teams link and a bot name, sends the bot (the same request as `send_bot.sh`), then shows its logs, updating every 2 s: Attendee's own record of the bot (joining, waiting room, fatal errors and why), what the bridge saw (webhooks, people, consent, chat) and every Groq upload, with filters per source. Any session's logs open from its **logs** link. Only the page itself can send bots: the endpoint takes JSON only, from `localhost` (or `LIVE_VIEW_URL`), so another website can't use your Attendee key. `/live/<bot_id>` shows the transcript, who has consented and the bot's activity (state changes, its chat messages, replies, Groq errors). It long-polls: the bridge answers the page the moment a line or event comes in, instead of the page asking once a second. The bot posts this link in the meeting chat after the consent message. It's `localhost`, so it opens only on the computer running the bridge. Finished sessions are read back from `sessions/`.
+- **Live notes:** every 30 s or 120 s (picked per meeting in Send bot; 30 s by default) the bridge sends the transcript lines that came in since the last update, plus the notes so far, to the notes engine (`notes.py`). The default engine is the LLM summarizer (`2_summarization/llm/summarizer.py`; provider, model and key from `.env`: `GEMINI_API_KEY`, `LIVEMINUTES_LLM_PROVIDER=gemini`, `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite`), with the Gemini key (free or paid) also picked in Send bot. The other is the baseline (`notes_baseline.py`: TextRank + phrase rules, no key), switched to at runtime with `POST /live/api/notes-engine` ([UI.md section 3.1.1](UI.md#311-the-baseline-engine-and-the-switch)). The meeting page shows them as the **Summary** and **Action items**, with "Updated … ago · next in … s" and a countdown bar; the organizer's **Activity** tab lists every update with its engine, range, lines, time taken, tokens and the exact text sent ([UI.md section 3.1](UI.md#31-live-notes-from-the-llm)). A line transcribed late is sent with the next update. Saved in `sessions/<bot_id>/notes.json`; one last update runs when the meeting ends. Notes off (no key, LLM engine) → the bridge runs as before, and a meeting without saved notes shows sample data. Demo without a meeting: `python tests/replay_transcript.py sessions/<bot_id>/transcript.txt`, then open http://localhost:8777/live/bot_replayDemo.
+- **Live view:** http://localhost:8776/live lists the meetings, with **Start demo meeting** and **Send bot to a meeting**. The **Send bot** dialog takes a Meet or Teams link, a bot name, the Gemini key and the notes interval, sends the bot (the same request as `send_bot.sh`), then shows its logs: Attendee's own record of the bot (joining, waiting room, fatal errors and why), what the bridge saw (webhooks, people, consent, chat) and every Groq upload. Only the page itself can send bots: the endpoint takes JSON only, from `localhost` (or `LIVE_VIEW_URL`), so another website can't use your Attendee key. Each meeting opens at `/live/<bot_id>`: the meeting page ([UI.md](UI.md)) with the transcript, summary, action items and people, plus the organizer tabs (Edit log, Activity, Bot logs). It updates by Server-Sent Events, or by long poll where those don't get through. The bot posts this organizer link in the meeting chat after the consent message (unless `ORGANIZER_LINK_IN_CHAT=0`). It's `localhost`, so it opens only on the computer running the bridge. Finished sessions are read back from `sessions/`.
 
 ## 1.3 Output (what downstream components read)
 
@@ -158,8 +160,8 @@ Settings live in three files:
 
 | File | What | In git? | Who writes it |
 |---|---|---|---|
-| [`1_ingestion/settings.py`](../1_ingestion/settings.py) | **Everything that isn't a secret:** ports, Groq model and rate limit, audio cutting, transcript merging, consent timers, live view link. One commented line per setting | yes | You, when you want to change a setting. Then `dc up -d --build liveminutes-bridge` (seconds) |
-| `.env` (repo root) | **Secrets only**, for the whole repo; for ingestion, the two API keys. Template: [`.env.example`](../.env.example) | **no** (gitignored) | You: `cp .env.example .env` in the repo root and fill in the keys (or `make_account.sh` creates it and fills in the Attendee key) |
+| [`1_ingestion/settings.py`](../1_ingestion/settings.py) | **Everything that isn't a secret:** ports, Groq model and rate limit, audio cutting, transcript merging, consent timers, live view link, live notes (intervals, rate cap, engine). One commented line per setting | yes | You, when you want to change a setting. Then `dc up -d --build liveminutes-bridge` (seconds) |
+| `.env` (repo root) | **Secrets and per-machine values**, for the whole repo: API keys, the public address, switches (table below). Template: [`.env.example`](../.env.example) | **no** (gitignored) | You: `cp .env.example .env` in the repo root and fill in the keys (or `make_account.sh` creates it and fills in the Attendee key) |
 | `1_ingestion/attendee/.env` | Attendee's own config (Django secret, credentials encryption key) | **no** | Generated once by setup step 3. Don't edit or share it; losing it means recreating the Attendee database |
 
 The defaults are for Docker. Only two values differ when you run `bridge.py` on your own machine, so those two are environment variables: `ATTENDEE_URL` (set it to `http://localhost:8000`) and `BIND_HOST` (the Docker image sets `0.0.0.0`). `send_bot.sh` and the live view's Send bot tab likewise use `ATTENDEE_URL` and `BRIDGE_HOST` (how the bot reaches the bridge; default `liveminutes-bridge`).
@@ -179,6 +181,23 @@ The defaults are for Docker. Only two values differ when you run `bridge.py` on 
 |---|---|---|
 | `ATTENDEE_API_KEY` | **yes** | Attendee API key (above) |
 | `GROQ_API_KEY` | **yes** | Groq key for Whisper (above) |
+| `GEMINI_API_KEY` | for the LLM notes | Gemini key (free tier) for the live notes and the Ask panel's answer LLM. Without it: notes off, unless the baseline engine runs |
+| `GEMINI_API_KEY_PAID` | no | A billed Gemini key, offered as **Paid** in Send bot |
+| `LIVE_NOTES_GEMINI_KEY` | no | The default key choice in Send bot: `free` (default) or `paid` |
+| `LIVEMINUTES_LLM_PROVIDER`, `LIVEMINUTES_LLM_MODEL` | with the LLM | `gemini` and `gemini-3.5-flash-lite` for the bridge |
+| `ANTHROPIC_API_KEY` | no | Only for offline runs with the Anthropic provider (the bridge image has no Anthropic SDK) |
+| `LIVE_NOTES` | no | `0` turns the live notes off (no LLM calls at all) |
+| `LIVE_NOTES_ENGINE` | no | `llm` (default) or `baseline`. A runtime switch (`sessions/.notes_engine`) wins over it |
+| `PUBLIC_BASE_URL` | no | The participants' public address (e.g. a tunnel); `tunnel.sh` can set it while the bridge runs ([UI.md](UI.md#2-sharing-outside-this-computer)) |
+| `VIEW_ACCESS_DAYS` | no | Days the access code works after the meeting ends (default 7) |
+| `UI_SECRET` | no | Signs viewer cookies; empty: a random key in `sessions/.ui_secret` |
+| `ORGANIZER_PROXY_SECRET` | cloud only | Shared with the login proxy, so signed-in organizers reach the organizer pages |
+| `ORGANIZER_LINK_IN_CHAT` | no | `0`: the bot doesn't post the organizer-only link (the cloud sets it) |
+| `LIVEMINUTES_KB` | no | `0` turns the knowledge base off (the Ask panel shows sample answers) |
+| `LIVEMINUTES_KB_DEMO` | no | `0`: don't preload the 20 invented demo meetings into the knowledge base |
+| `LIVEMINUTES_KB_LLM` | no | `0`: Ask answers are extractive only, no answer LLM |
+| `LIVEMINUTES_DB_URL` | cloud only | Postgres + pgvector for the knowledge base; empty: kept in memory |
+| `ATTENDEE_URL`, `BIND_HOST`, `BRIDGE_HOST` | no | Only when the bridge runs outside Docker (above) |
 | `ATTENDEE_WEBHOOK_SECRET` | no | Only for `tools/receiver` |
 
 After changing `.env`, restart the bridge: `dc up -d liveminutes-bridge`.
@@ -243,5 +262,5 @@ docker run --rm -v "$(pwd)/tests:/app/tests:ro" --entrypoint python liveminutes-
 - Teams two-speaker labelling and room/bot vouching are untested live (vouching is covered by `tests/test_consent.py`).
 - A piece Groq rejects (e.g. 403 on VPN) is dropped, not retried.
 - Whisper still produces "Thank you." on noisy Teams audio. A VAD (e.g. Silero) before upload would fix this.
-- Attendee's local mode runs all bots in one worker. Production needs one bot per pod (see [7. Infra](PROJECT.md#7-infra)).
+- Attendee's local mode runs all bots in one worker. The cloud deployment runs bots on separate, autoscaled bot servers (see [7. Infra](PROJECT.md#7-infra) and [deploy/README.md](../deploy/README.md)).
 - Licence: Attendee is Elastic License 2.0. Building on it is fine, but we can't host Attendee itself as a service for others.

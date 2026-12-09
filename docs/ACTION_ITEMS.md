@@ -1,6 +1,6 @@
 # Action items (Feature 2): two baselines and their evaluation
 
-From a meeting transcript, find each action item: the **task**, its **owner** and its **due date**, plus the line(s) it came from. Output is the UI contract's action-item format ([UI_CONTRACT.md](UI_CONTRACT.md) on the `ui-shared-view-and-editing` branch): `text`, `owner`, `due`, `source_line_ids` (plus `id`, `status`, `version`). So the baselines can plug into the meeting page, and any system, including the LLM, is scored by the same code.
+From a meeting transcript, find each action item: the **task**, its **owner** and its **due date**, plus the line(s) it came from. Output is the UI contract's action-item format ([UI_CONTRACT.md](UI_CONTRACT.md)): `text`, `owner`, `due`, `source_line_ids` (plus `id`, `status`, `version`). So the baselines can plug into the meeting page, and any system, including the LLM, is scored by the same code.
 
 Code: [`3_action_items/`](../3_action_items/) (baselines) and [`6_evaluation/action_items/`](../6_evaluation/action_items/) (data, matching, metrics, breakdowns, results). Settings: [`3_action_items/settings.py`](../3_action_items/settings.py). Errors read by hand: [`6_evaluation/action_items/ERRORS.md`](../6_evaluation/action_items/ERRORS.md).
 
@@ -18,7 +18,7 @@ Code: [`3_action_items/`](../3_action_items/) (baselines) and [`6_evaluation/act
 | zeroshot | synthetic test | 20 | 112 | 90 | 40 | 0.44 [0.35, 0.53] | 0.36 [0.27, 0.44] | **0.40 [0.31, 0.47]** | 0.95 [0.88, 1.00] (40) | 0.83 [0.00, 1.00] (6) |
 
 - **Synthetic: the rules are clearly better** (F1 0.66 vs 0.40, intervals apart). The zero-shot classifier finds only about a third of the tasks at the threshold dev chose. When it does, its owners are right more often (0.95 vs 0.88), because the lines it keeps are the explicit ones.
-- **AMI: both are near zero and can't be told apart** (F1 0.08 and 0.09, intervals overlapping). AMI's actions are summary sentences about whole discussions ("The Industrial Designer will prepare the working design"), said indirectly in the meeting, and 3 of the 20 eval meetings have none. Only 5 of 30 gold items are matched by either system, so owner accuracy (n = 5) can't be read. The LLM (Gemini) gets 0.16 here against 0.87 on synthetic. Why, with examples: [section 7](#7-why-ami-scores-are-low).
+- **AMI: both are near zero and can't be told apart** (F1 0.08 and 0.09, intervals overlapping). AMI's actions are summary sentences about whole discussions ("The Industrial Designer will prepare the working design"), said indirectly in the meeting, and 3 of the 20 eval meetings have none. Only 5 of 30 gold items are matched by either system, so owner accuracy (n = 5) can't be read. The LLM (Gemini) gets 0.16 here against 0.87 on synthetic (0.16 is the mean of its 5 per-seed F1 scores; section 7.4's 0.17 pools the 5 seeds' counts first). Why, with examples: [section 7](#7-why-ami-scores-are-low).
 - AMI dev was higher than AMI eval for both (F1 0.21 and 0.23 on dev), so the eval drop isn't from overfitting one baseline. The gold differs a lot between the two sets of meetings.
 - **Due dates**: neither dataset labels them. On the few matched items whose gold text names a time (10 and 6 on synthetic), most due dates agree; too few to read.
 - **Dev numbers** for comparison: rules AMI 0.21 / synthetic 0.66, zero-shot AMI 0.23 / synthetic 0.42 (`report.py --split dev`).
@@ -204,6 +204,8 @@ The rules themselves (trigger lists, exclusions, owner rules) were written by re
    out = {"meetings": {m.id: {"items": my_llm(m.lines, m.names())} for m in meetings}}
    json.dump(out, open("llm_ami_eval.json", "w"))
    ```
+
+**How the LLM rows are made:** [`3_action_items/llm/score_llm.py`](../3_action_items/llm/score_llm.py) does steps 2 and 3 for the LLM without any API calls. The summarizer's test runs (`2_summarization/tuning/results/eval_band/seed<N>/`) already keep each meeting's final action items (`runs/<run_id>.json`, `per_seed_runs.<seed>.action_items`); the script writes them to `results/predictions/<run_id>.json` in the contract format, then scores and logs them with `score.py`, one run per seed and dataset (`--seeds 42 --no-log` for one seed, unlogged). The offline items have no `source_line_ids`, so the synthetic edge-case breakdown shows no LLM predictions.
 
 Tune the LLM's prompt on dev (`--split dev`), not on eval or test.
 

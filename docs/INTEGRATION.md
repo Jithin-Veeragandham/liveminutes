@@ -9,7 +9,8 @@ It assumes no other context. The JSON shapes are also in [UI_CONTRACT.md](UI_CON
 
 **Status:**
 - **Done:** the LLM summary and action items are plugged in (branch `integrate-llm-into-ui`, which merges PR #9 and PR #11).
-  - Jithin's `notes.py` runs every 30 s, as he wrote it. `summary_source` / `actions_source` read its notes through [`ui/live_notes.py`](../1_ingestion/ui/live_notes.py) (stable ids, owners, dates, source lines). `background(bridge)` only keeps a reference to the bridge. Details: [UI.md section 3.1](UI.md#31-live-notes-from-the-llm).
+  - Jithin's `notes.py` runs every 30 s or 120 s (picked per meeting in Send bot), started by `bridge.main()`. `summary_source` / `actions_source` read its notes through [`ui/live_notes.py`](../1_ingestion/ui/live_notes.py) (stable ids, owners, dates, source lines). `background(bridge)` only keeps a reference to the bridge and starts the knowledge base. Details: [UI.md section 3.1](UI.md#31-live-notes-from-the-llm).
+  - **Two notes engines** write the notes `summary_source` / `actions_source` read: `llm` (Gemini, the default) and `baseline` (TextRank + phrase rules, [`notes_baseline.py`](../1_ingestion/notes_baseline.py): no key, deterministic, every action item `owner_unclear`). `POST /live/api/notes-engine {"engine", "reason"}` switches them while the bridge runs ([UI.md section 3.1.1](UI.md#311-the-baseline-engine-and-the-switch)). A switch replaces the notes so far; items people touched stay frozen (section 3).
   - It follows section 3: ids stay stable, edits and approvals are frozen. The contract test includes a meeting with LLM notes.
   - Packages: `requirements.txt` section 4 is the tests, section 5 the Anthropic SDK (offline runs only; the bridge image uses Gemini, which needs no package).
 - **Done:** the knowledge base (Ashmit): `ask_source`, `ask_info`, `minutes_approved`, `minutes_unapproved` and its start-up in `background()` call [`ui/knowledge.py`](../1_ingestion/ui/knowledge.py) → `4_qa/service.py` (sections 2.6 and 4; details: [QA.md 4.6-4.7](QA.md#46-in-the-meeting-app-approved-minutes-only)). It indexes approved minutes only and re-reads the approval in effect on every hook, so hooks finishing out of order can't index a withdrawn or older version. Answers carry a confidence score and citations (optional fields, [UI_CONTRACT.md](UI_CONTRACT.md#ask_sourcequestion-meeting)). `LIVEMINUTES_KB=0` turns it off.
@@ -44,7 +45,10 @@ It assumes no other context. The JSON shapes are also in [UI_CONTRACT.md](UI_CON
    │                                 → adapters.minutes_approved(meeting_id, record) ← ASHMIT (index it)
    │    Ask panel ................. adapters.ask_source(question, meeting)  ← ASHMIT (answer from the index)
    │      answers and 👍 / 👎 ........ ui/askfeedback.py  sessions/<meeting>/ask.jsonl, append only
-   │    adapters.background(bridge): optional loop started with the bridge   ← JITHIN (run the LLM here)
+   │    adapters.background(bridge): started with the bridge: keeps the bridge reference, starts the knowledge base
+   │
+   ├─ notes.LiveNotes.watch: the live notes job, started by bridge.main() (engine llm or baseline)
+   │      → sessions/<meeting>/notes.json, read by summary_source / actions_source via ui/live_notes.py
    │
    ▼
  Browsers: organizer http://localhost:8776/live/<meeting>; participants /m/<meeting> (link + code, via a tunnel)
@@ -95,7 +99,10 @@ Key facts:
 In `background(bridge)` you also have `bridge.sessions`, the meetings running now (`{meeting_id: Session}`). Useful Session fields:
 - `.lines` (grows as people talk);
 - `.version` (goes up on every change);
-- `.recording`;
+- `.recording` (the consent gate; `False` while paused);
+- `.paused_by` (who pressed Pause, or `None`);
+- `.stopped` (the organizer pressed **Stop LiveMinutes**);
+- `.finished` (the end of the meeting was handled, once);
 - `.state` (`"ended"` when the bot left);
 - `.declined`;
 - `.demo`.
@@ -146,6 +153,7 @@ Build `Meeting(bridge, meeting_id)` from these.
 | `owner` | One of `meeting.consented()`, or `""` |
 | `due` | `YYYY-MM-DD`, or `""` |
 | `status` | `"pending"` for new items. `"approved"` and `"done"` are set by people. |
+| `owner_unclear`, `owner_hint` | Optional. `owner_unclear: true` with `owner: ""` shows "Owner unclear" instead of "Unassigned"; `owner_hint` is a guess shown next to it. The baseline engine marks every item this way. |
 
 ### 2.3 `ask_source(question, meeting)` and `ask_info()`
 
@@ -176,6 +184,8 @@ ui.notify(meeting_id)   # every open page of that meeting updates within about a
 ```
 
 ### 2.5 Recommended pattern for the LLM summary and action items (Jithin)
+
+> This is the original pattern, kept for reference. It is now implemented differently: the notes job is `notes.LiveNotes` (started by `bridge.main()`, not `background()`), and [`ui/live_notes.py`](../1_ingestion/ui/live_notes.py) turns its notes into items. The rules it follows are the same.
 
 The LLM runs in `background()`, never inside `summary_source`. Results go into a per-meeting cache that's also kept on disk, so a bridge restart keeps them.
 
@@ -226,6 +236,8 @@ async def background(bridge):
 - **Cache size:** keep `_notes` small, e.g. drop meetings that ended long ago.
 
 ### 2.6 Recommended pattern for the knowledge base (Ashmit)
+
+> This is the original pattern, kept for reference. It is now implemented in [`ui/knowledge.py`](../1_ingestion/ui/knowledge.py) → `4_qa/service.py`: the hooks call `knowledge.sync(meeting_id)`, which re-reads the approval in effect, and `background()` calls `knowledge.start()`.
 
 ```python
 def minutes_approved(meeting_id, record):     # runs in a thread, once when the approval closes
@@ -402,8 +414,9 @@ How the hooks run:
 .venv/bin/python -m pytest 1_ingestion/tests/test_contract.py -v
 ```
 
-[`tests/test_contract.py`](../1_ingestion/tests/test_contract.py) calls **your** adapters on three meetings:
+[`tests/test_contract.py`](../1_ingestion/tests/test_contract.py) calls **your** adapters on four meetings:
 - a live meeting with a real-looking transcript;
+- a meeting with the LLM's live notes (a scripted LLM);
 - one with no transcript yet;
 - a finished Demo meeting.
 
@@ -433,9 +446,9 @@ Or build one integration branch: `git switch -c integration origin/main`, then `
 | `1_ingestion/bridge.py` | 9 lines: `import ui`; `if s.demo: return 200` at the top of `Bridge.attendee()`; `ui.meeting_ended(s)` in `on_bot_state` when the bot ends; the link + code message after "Thanks, everyone agreed" in `evaluate()`; `ui.meeting_deleted(s)` after `s.wipe()` in `decline()`; `ui.setup(app, bridge)` in `main()` | Keep **both** sides. These lines must stay exactly where they are. |
 | `1_ingestion/settings.py` | A block at the end: `PUBLIC_BASE_URL`, `VIEW_ACCESS_DAYS`, `UI_SECRET` | Keep both blocks |
 | `1_ingestion/session.py` | `self.demo = False` | Keep |
-| `requirements.txt` | Section 4 (tests: pytest, Playwright) | Keep. **Packages your code needs inside the bridge go in section 1**: the Docker image installs only section 1 (`1_ingestion/Dockerfile`). Pin them with `==`. |
+| `requirements.txt` | Section 4 (tests: pytest, Playwright) | Keep. **Packages your code needs inside the bridge go in section 1**: the Docker image installs section 1, plus a few pinned packages it names (`1_ingestion/Dockerfile`). Pin them with `==`. |
 | `.env.example` | `PUBLIC_BASE_URL` block at the end | Keep both. Put new keys (e.g. an LLM API key) in `.env.example` with a comment. The bridge container gets the repo's `.env` automatically (`compose.local.yaml`: `env_file`). |
-| `1_ingestion/Dockerfile`, `Dockerfile.dockerignore` | `COPY 1_ingestion/ui ./ui` and `!1_ingestion/ui` | Keep. **The image only contains `1_ingestion/*.py`, `*.html` and `ui/`.** If your code is elsewhere (`2_summarization/`, `4_qa/`), either move the bridge-side part into `1_ingestion/` (simplest), or add a `COPY` line **and** a `!path` line in `Dockerfile.dockerignore`. Then `dc build liveminutes-bridge`. |
+| `1_ingestion/Dockerfile`, `Dockerfile.dockerignore` | `COPY 1_ingestion/ui ./ui` and `!1_ingestion/ui` | Keep. **The image contains `1_ingestion/*.py`, `ui/`, and the needed parts of the other folders under new names:** `2_summarization/` → `summarization/` (the LLM summarizer and TextRank), `3_action_items/` → `action_items/` (the rules), `4_qa/` → `qa/` (the knowledge base), plus CPU-only torch, transformers and the bge-small embedding model. New code elsewhere needs a `COPY` line **and** a `!path` line in `Dockerfile.dockerignore`. Then `dc build liveminutes-bridge`. |
 
 **Don't change** (or the contract, security or edit history breaks):
 - `ui/editlog.py`: the edit log format and the protection rules (section 3);
@@ -448,7 +461,7 @@ Or build one integration branch: `git switch -c integration origin/main`, then `
 **Change:** `ui/adapters.py` (the functions above), your own modules, the `requirements.txt` section 1 and `.env.example` additions, and docs.
 
 **Demo mode must keep working:**
-- **Adapters:** keep the `if meeting.demo:` branch at the top of `summary_source` and `actions_source` (the contract test fails without it).
+- **Adapters:** keep the `if meeting.demo:` branch at the top of `summary_source` and `actions_source` (the contract test fails without it). Only `_baseline_demo(meeting)` runs before it: while the baseline engine runs, a Demo meeting shows the baseline's notes, still labelled "Demo".
 - **`background()`:** skip sessions with `s.demo`.
 - **Knowledge-base hooks:** skip `record["demo"]`.
 - **Demo meetings** have ids starting with `demo_` and need no Attendee, Groq or LLM.
