@@ -15,7 +15,7 @@ starts a deploy, from a computer or from GitHub.
 | **Site** | `https://liveminutes.duckdns.org` (`terraform output url`; without `domain` set, `https://<ip>.sslip.io`) |
 | **Organizer pages** (`/live`, Send bot, Share, End) | Google sign-in, only for the accounts in `allowed_emails` |
 | **Participant pages** (`/m/<meeting>`) | Public; protected by each meeting's access code, as on a laptop. The bot posts only this link in the meeting chat: a signed-in organizer who opens it goes on to their own view (`/live/<meeting>`) |
-| **Cost** | ~$44/month base from the free-trial credit with the nightly sleep (~$68 always on) (main VM ~$28 for 14 h a day, Cloud SQL ~$10, disks ~$2, IP ~$3.6, registry ~$0.5), plus ~$0.07/hour per bot server while one runs (only when 2+ meetings run at once) |
+| **Cost** | ~$68/month base from the free-trial credit, since the nightly sleep is off for now (~$44 with it on: main VM ~$28 for 14 h a day, Cloud SQL ~$10, disks ~$2, IP ~$3.6, registry ~$0.5), plus ~$0.07/hour per bot server while one runs (only when 2+ meetings run at once). The budget alert's `monthly_budget_usd` is 40 (the default), below the always-on base |
 | **Capacity** | 1 meeting on the main VM, plus 2 per bot server, up to 3 bot servers: 7 meetings at once (`max_launchers`, `bots_per_launcher`) |
 
 ## Contents
@@ -29,11 +29,15 @@ deploy/
     scale.tf             Cloud SQL, Artifact Registry, bot servers (instance group + template)
     secrets.tf           Secret Manager (API keys, OAuth client, generated secrets, allowed emails)
     github.tf            Workload Identity Federation: GitHub Actions deploy without any key
-    monitoring.tf        uptime check, alerts (down, memory), notes-error metric, budget
+    schedule.tf          the nightly sleep (off for now: schedule_enabled = false)
+    monitoring.tf        uptime check, alerts (down, memory, notes fell back to the baseline), notes-error metric,
+                         budget
     variables.tf, outputs.tf, terraform.tfvars.example
   vm/                  what runs on the VM
     startup.sh           every boot: data disk, Docker (logs to Cloud Logging), Ops Agent, watchdog, start the app
-    up.sh                one deploy: install code, .env from Secret Manager, first-time Attendee setup, build, start
+    up.sh                one deploy: install code, .env from Secret Manager, first-time Attendee setup, build, start,
+                         the daily drift check (liveminutes-drift service + timer)
+    shutdown.sh          when the VM stops: remove the bot servers, turn the "is down" alert off
     watchdog.sh          every minute: restart the stack if /health fails 3 times in a row
     scaler.py            the bot-server autoscaler (a service on the main VM)
     launcher.sh          a bot server's boot script: Attendee image, settings, bot launcher, heartbeat
@@ -53,12 +57,15 @@ deploy/
     notes_engine.sh      switch the live notes between Gemini and the baselines (rollback)
     status.sh            what runs: commit, engine, health, containers, memory, last deploys
     vm.sh                stop / start the VM
+    wake.sh              start the VM and wait until the site answers
+    common.sh            shared by the scripts (project, zone, SSH to the VM)
     ci_install.sh        test dependencies for GitHub Actions
   tests/               the autoscaler's decisions (pytest)
+monitoring/drift_cusum.py  the drift check the VM runs daily (MONITORING.md)
 .github/workflows/
   deploy.yml           Deploy (manual)
   notes-engine.yml     Notes engine (manual)
-  ops.yml              Ops: status, stop, start (manual)
+  ops.yml              Ops: status, wake, stop, start (manual)
   checks.yml           tests + gate on every push and pull request (deploys nothing)
 ```
 
@@ -157,9 +164,10 @@ workflow**). Both run the same scripts.
 | Deploy with the baseline notes | `deploy/scripts/deploy.sh --engine baseline` | **Deploy**, `engine: baseline` |
 | Roll the code back to an older commit | `deploy/scripts/deploy.sh --ref <commit>` | **Deploy**, `ref: <commit>` |
 | Deploy although the gate fails | `deploy/scripts/deploy.sh --override "<reason>"` | **Deploy**, `override_reason`, then a reviewer approves |
-| Switch live notes to the baselines, no restart | `deploy/scripts/notes_engine.sh baseline` | **Notes engine**, `baseline` |
+| Switch live notes to the baselines, no restart (emails the alert address) | `deploy/scripts/notes_engine.sh baseline ["<reason>"]` | **Notes engine**, `baseline` |
 | Switch live notes back to Gemini | `deploy/scripts/notes_engine.sh llm` | **Notes engine**, `llm` |
 | See what runs | `deploy/scripts/status.sh` | **Ops**, `status` |
+| Start the VM and wait until the site answers | `deploy/scripts/wake.sh` | **Ops**, `wake` |
 | Stop / start the VM (save credit) | `deploy/scripts/vm.sh stop` / `start` | **Ops**, `stop` / `start` |
 | Change an API key | `deploy/scripts/set_secret.sh <name>`, then deploy | — |
 | Add or remove someone who may sign in | edit `allowed_emails` in `terraform.tfvars`, `setup.sh`, then deploy | — |
@@ -171,6 +179,8 @@ workflow**). Both run the same scripts.
   day). That meeting's notes use the key picked.
   It also has **Live notes update every**: **30 seconds** (the default) or **120 seconds** (recommended: what the
   test evals measured, and a quarter of the Gemini calls).
+- **Pause / Resume:** the header button (or the banner, or ⌘K) stops recording; the bot posts "Paused by …" in the
+  chat, and nothing is recorded or transcribed until someone resumes.
 - **End:** on a running meeting's header, the organizer's **End** button makes the bot leave. The meeting then
   ends as usual: last notes update, everything kept.
 
@@ -188,9 +198,14 @@ There are two independent ways back.
    - **Demo meetings** show these baseline notes too, instead of their script, so a Demo shows the rollback.
 
    It needs no API key and no quota, and gives the same output for the same transcript. `notes_engine.sh llm`
-   switches back: Gemini continues from the notes as they are (it reads the rules' guesses as the owners), and
-   Demo meetings show their script again. The choice survives restarts
+   switches back, and Demo meetings show their script again. The choice survives restarts
    (`sessions/.notes_engine`).
+
+   **A switch replaces a running meeting's notes (known limitation).** The baseline rebuilds them from the whole
+   transcript, so at its first update the LLM's summary and action items are replaced by the baseline's. Back on
+   `llm`, Gemini continues from the notes as they are then, the baseline's (it reads the rules' guesses as the
+   owners), so the LLM's earlier action items don't come back. Items a person already edited, approved or deleted
+   are kept: the edit log freezes them (`1_ingestion/ui/editlog.py`).
 
    Test-set scores of what you switch to (from the deploy gate):
 
@@ -203,7 +218,11 @@ There are two independent ways back.
 2. **Code:** `deploy.sh --ref <older commit>` redeploys any earlier commit. `status.sh` and the deploy log show
    what ran when.
 
-There's no automatic fallback: a person chooses the engine, at deploy time (`--engine`) or with the switch.
+**Automatic fallback:** a daily drift check on the VM (`liveminutes-drift.timer`, 11:00 UTC, installed by
+`vm/up.sh`) runs `monitoring/drift_cusum.py prod ... --act`. On an alarm it switches the notes to the baseline
+itself, with the alarm as the reason. Going back to Gemini is always a person's choice. Every switch to the
+baseline (by hand, the Action, `deploy.sh --engine baseline` or the drift check) emails the alert address; switching
+to `llm` doesn't. See [`MONITORING.md`](../MONITORING.md).
 
 ## The deploy gate
 
@@ -239,8 +258,11 @@ These are the release decision rule of `RELEASE_PLAN.md`, section 2.
   - **Where:** Console → **Logging → Logs Explorer**.
   - **Bridge:** `jsonPayload.container.name="/attendee-liveminutes-bridge-1"`.
   - **Bot:** `.../attendee-attendee-worker-local-1`.
-  - **Deploys and notes-engine switches:** `jsonPayload.message:"liveminutes-deploy"`, or syslog with
-    `liveminutes-deploy` in the VM's journal.
+  - **Deploys:** `jsonPayload.message:"liveminutes-deploy"`, or syslog with `liveminutes-deploy` in the VM's
+    journal. Notes-engine switches show there only when made with `notes_engine.sh` (or the Action).
+  - **Every notes-engine switch** (any way, with its reason), in the bridge's output:
+    `live notes engine: <engine> (...), switched by ..., reason: ...`.
+  - **Daily drift check:** `liveminutes-drift` (syslog), or `journalctl -t liveminutes-drift` on the VM.
   - **Watchdog restarts:** `liveminutes-watchdog`.
   - **Autoscaler decisions:** `liveminutes-scaler`.
   - **Bot servers:** resource **VM Instance** `liveminutes-launcher-*`. Their containers' output (the launcher and
@@ -251,6 +273,8 @@ These are the release decision rule of `RELEASE_PLAN.md`, section 2.
 - **Alerts (email to `alert_email`):**
   - `https://<host>/health` failing for 10 minutes (uptime check every 5 min).
   - VM memory over 85% for 5 minutes.
+  - The live notes switched to the baseline ("LiveMinutes notes fell back to the baseline"), with the reason: by
+    hand or by the drift check. At most one email per 5 minutes; the incident closes itself after 30 minutes.
   - Budget at 50% and 100% of `monthly_budget_usd`.
 - **Self-healing:**
   - **Containers:** Docker restarts one that exits.

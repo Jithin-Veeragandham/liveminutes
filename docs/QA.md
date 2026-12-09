@@ -25,9 +25,12 @@ The boost for chunks inside the stage-1 meetings is on **only when the question 
 | `4_qa/knowledge/` | `transcript.py` (reads `[mm:ss] Name: text`), `chunking.py`, `items.py`, `cards.py`, `embed.py`, `store.py` (PgStore, MemoryStore), `indexer.py` |
 | `4_qa/retrieval/bm25/`, `vector/` | BM25, vector, hybrid (flat) retrievers |
 | `4_qa/retrieval/two_stage/` | `query.py` (dates, people, recency), `two_stage.py` |
+| `4_qa/answer/` | `compose_answer.py` (citations, extractive answer), `confidence.py` (confidence score), `llm_answer.py` (the answer LLM, section 4.9) |
+| `4_qa/service.py` | The knowledge base inside the bridge: approval hooks, sync, `ask()` (section 4.6) |
+| `4_qa/demo/` | `build_demo_seed.py` builds `synthetic_demo.json`, the 20 synthetic demo meetings (section 4.6) |
 | `4_qa/index_meeting.py`, `4_qa/ask.py` | CLIs: add a session folder; ask a question |
 | `6_evaluation/qa/` | AMI benchmark (`ami_qa.py`, `run.py`), metrics, dev tuning (`tune.py`), results log |
-| `4_qa/tests/` | 80 tests; `fixtures/scenarios.json` = 7 hand-written meetings + 16 labelled questions |
+| `4_qa/tests/` | 106 tests (`test_llm_answer.py`: the answer LLM with a fake provider); `fixtures/scenarios.json` = 7 hand-written meetings + 16 labelled questions |
 
 ## 4.2 Commands (repo root)
 
@@ -105,7 +108,7 @@ The bridge runs the knowledge base in-process (`1_ingestion/ui/knowledge.py` →
 | Withdrawn after the close, or someone said no (meeting deleted) | `minutes_unapproved` → `sync(meeting)`: removed. A close with nobody's approval fires nothing and stores nothing |
 | Bridge starts | every approved record (`ui.all_approved_minutes()`) is indexed in a thread; hooks that fire meanwhile are queued, then synced |
 
-**Approvals can't overwrite each other.** The hooks run in background threads and can finish out of order. `sync()` never trusts the record a hook passed: under a per-meeting lock it re-reads the approval in effect now (`ui.approved_minutes`) and makes the index match it, keyed by `approved_ms`. So approve-then-withdraw ends removed whatever order the threads run in; a repeated hook does nothing; one meeting's approval never touches another's; a withdrawal that lands while a meeting is being embedded keeps nothing; and `ask()` re-checks every cited meeting before answering. On the app side, each attendee's sign-off is its own line in the edit log, so two people approving at the same moment both count (tested through the real API). Demo meetings and sample data are never indexed. Tests: `4_qa/tests/test_service.py` (13), `1_ingestion/tests/test_knowledge.py` (9).
+**Approvals can't overwrite each other.** The hooks run in background threads and can finish out of order. `sync()` never trusts the record a hook passed: under a per-meeting lock it re-reads the approval in effect now (`ui.approved_minutes`) and makes the index match it, keyed by `approved_ms`. So approve-then-withdraw ends removed whatever order the threads run in; a repeated hook does nothing; one meeting's approval never touches another's; a withdrawal that lands while a meeting is being embedded keeps nothing; and `ask()` re-checks every cited meeting before answering. On the app side, each attendee's sign-off is its own line in the edit log, so two people approving at the same moment both count (tested through the real API). Demo meetings and sample data are never indexed. Tests: `4_qa/tests/test_service.py` (19), `1_ingestion/tests/test_knowledge.py` (13).
 
 **Approved wording leads.** The meeting card's summary is the approved summary (people checked it), and when an approved summary or action item was said in the cited moment, the answer quotes it ("Ask legal about the store listing. Owner: Leo Martins. Due 2026-11-21. (approved minutes, Orbit launch sync (Nov 18)) [1]").
 
@@ -147,11 +150,11 @@ Storyboard B, synthetic test, two-stage team, right moment in the top 3: **Time 
 
 Flow: question → two-stage search over approved meetings → top 5 moments (+ approved items said there) → the answer LLM (`4_qa/answer/llm_answer.py`) writes 1-3 sentences **only from those sources**, citing `[n]`, or says the approved minutes don't say. In the app it uses the live notes' provider and key; without one, or on any error, the extractive answer is shown. The Ask panel says which ("Written by AI from the sources below" / "Quoted from the best matching moment").
 
-Two metrics per question (`6_evaluation/qa/answer_eval.py`): **search** hit@3 / hit@5, and **answer accuracy**, 1 or 0: a second, larger LLM compares the answer with the dataset's known answer (given the meeting's name-to-role list); correct only if it states the key fact without contradicting it; "don't know" = 0. Because a confident answer can still be wrong, **every answer in the sample was also checked by hand** (`results/answer_eval/human_audit_dev.json`); the grader agreed with the hand check on 95%.
+Two metrics per question (`6_evaluation/qa/answer_eval.py`): **search** hit@3 / hit@5, and **answer accuracy**, 1 or 0: a second, larger LLM compares the answer with the dataset's known answer (given the meeting's name-to-role list); correct only if it states the key fact without contradicting it; "don't know" = 0. Because a confident answer can still be wrong, **every answer in the sample was also audited** in a second, LLM-assisted pass, not a human check (`results/answer_eval/human_audit_dev.json`; the file name predates this wording); the grader agreed with the audit on 95% (72 of 76).
 
 Dev sample (40 questions per set, 76 answered; Qwen 3.8 27B answers, GPT-OSS 120B grades, both on Groq; `results/answer_eval/summary_dev_audited.json`):
 
-| | Right moment in top 5 | LLM answer correct (hand-checked) | Correct when hit@5 | Correct when miss | Answered but wrong | Said "not in the minutes" |
+| | Right moment in top 5 | LLM answer correct (audited) | Correct when hit@5 | Correct when miss | Answered but wrong | Said "not in the minutes" |
 |---|---|---|---|---|---|---|
 | Synthetic | 92% | **89%** (34/38) | 97% | 0% (3) | 3% | 8% |
 | AMI | 66% | **39%** (15/38) | 52% | 15% | 29% | 32% |
@@ -162,5 +165,5 @@ The extractive answer (quote the best line) is correct 22% of the time (grader o
 
 - Use the 👍 / 👎 feedback (section 4.6): today it's only kept and counted, with no alarm on the share of 👎.
 - Stronger vector side: a larger embedding model or a cross-encoder / LightGBM reranker (`4_qa/retrieval/reranker/`).
-- Better card summaries (BART or LLM); LLM extraction of decisions/actions (Feature 2).
-- Human-reviewed live-question set (`5_data/synthetic/qa/`).
+- Card summaries outside the app: the app's cards already use the approved summary (section 4.6), but the CLIs and the AMI benchmark still use TextRank (BART or the LLM could replace it there). LLM extraction of decisions/actions (Feature 2).
+- Human-reviewed live-question set (planned; not built yet). The current sets in `5_data/qa/` are generated, not reviewed.

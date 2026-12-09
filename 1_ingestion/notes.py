@@ -104,8 +104,11 @@ class LiveNotes:
         self.set_engine(engine or saved_engine() or settings.NOTES_ENGINE, save=False)
 
     def set_engine(self, engine, save=True):
-        """Switch the engine that writes the notes, for every meeting, from its next update. Running meetings
-        keep their notes: the baseline re-reads the meeting so far; the LLM goes on from the notes so far."""
+        """Switch the engine that writes the notes, for every meeting, from its next update. A switch replaces
+        a running meeting's notes: the baseline rebuilds them from the whole transcript so far (the LLM's summary
+        and action items are gone), and the LLM goes on from the notes as they are (the baseline's), so items it
+        wrote before a switch to the baseline don't come back. Items a person edited, approved or deleted are
+        kept (the edit log freezes them, ui/editlog.py)."""
         if engine not in settings.NOTES_ENGINES:
             raise ValueError(f"engine must be one of {', '.join(settings.NOTES_ENGINES)}")
         if not hasattr(self, "mod"):     # notes turned off or the code is missing

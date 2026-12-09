@@ -9,7 +9,8 @@
 
 Detector: [`monitoring/drift_cusum.py`](monitoring/drift_cusum.py). Its outputs, committed:
 [`monitoring/drift_cusum_test.json`](monitoring/drift_cusum_test.json) (test split) and
-[`monitoring/drift_cusum_prod.json`](monitoring/drift_cusum_prod.json) (the live app's meetings).
+[`monitoring/drift_cusum_prod.json`](monitoring/drift_cusum_prod.json) (the live app's meetings; an example
+snapshot from before `ask_feedback` was added, so it has no `ask_feedback` field).
 
 ### 1. What drifts
 
@@ -71,21 +72,24 @@ fire on normal meeting-to-meeting variation, not an independent false-alarm rate
 returned): 2 meetings with live notes so far, both approved, 0 of 2 and 0 of 5 summary points edited. That's
 under the minimum of 20, so there is no baseline yet and the detector only reports the rates. It also reports
 `ask_feedback`: Ask answers given and 👍 / 👎 votes (each person's latest per answer), summed over meetings, and the
-share of 👎 (`down_share`, `null` until someone votes). No alarm uses it.
+share of 👎 (`down_share`, `null` until someone votes). No alarm uses it. A paused stretch of a meeting (Pause / Resume)
+records nothing, so it adds no lines and no notes updates to judge.
 
 **Why two signals.** In the live app there's no reference summary, so BERTScore can't be computed. The edit rate is
 the only label-like signal there, and it needs volume. The test-split signal catches a change in the model itself
 (e.g. Google updating the model): re-run the test evals for the deployed prompt (the same command as the deploy
-gate's runs) **monthly, and whenever Google announces a model update**, then run the detector on the new scores
-against this reference.
+gate's runs) **monthly, and whenever Google announces a model update**, then compare the new per-meeting BERTScore
+with this reference (μ, and the λ = 5σ drop). That re-run is done by hand: nothing schedules it, and
+`drift_cusum.py test` doesn't score new runs. It always replays the same logged results (band prompt, then v0), so
+it alarms at meeting 62 every time: it shows the detector and the fallback working, not the model's current state.
 
 ### 4. Trigger
 
 > **When** the share of summary points people edit or delete (*signal*) crosses the CUSUM threshold
 > h = 5σ, with δ = 0.5σ above its baseline (*threshold*), accumulated per meeting over the meetings since the last
 > reset, with at least 20 meetings with live notes in the baseline (*window*), **or** the monthly test-split re-run
-> drops past h = 5σ (AMI 0.0466 / synthetic 0.0380 BERTScore), **then**:
-> 1. **automatically**, the live notes fall back to the deterministic baseline (TextRank + rules), with no restart,
+> (by hand) drops past h = 5σ (AMI 0.0466 / synthetic 0.0380 BERTScore), **then**:
+> 1. **automatically** (live-app alarm; for the test re-run, a person runs the same switch), the live notes fall back to the deterministic baseline (TextRank + rules), with no restart,
 >    and an **email** goes to the alert address saying it happened and why. Next, a person:
 > 2. re-runs the test evals to tell where the change is: a model change (scores drop on the fixed test split) or the
 >    meetings (scores hold, edits rise);
@@ -101,15 +105,20 @@ changing the pinned model, or rolling back.
 
 **How the automatic part works:**
 - **Detecting:** `monitoring/drift_cusum.py --act`. On the server a daily timer runs the live-app check
-  (`liveminutes-drift.timer`, 11:00 UTC, installed by `deploy/vm/up.sh`); the test-split re-run is
-  `drift_cusum.py test --act`.
+  (`liveminutes-drift.timer`, 11:00 UTC, installed by `deploy/vm/up.sh`; its output goes to Cloud Logging as
+  `liveminutes-drift`). There's no automated test-split re-run: `drift_cusum.py test --act` replays the fixed
+  logged results and always fires, so it's the demonstration of the fallback (Testing, below), not a check.
 - **Acting:** on an alarm it switches the live notes to the baseline, with the alarm as the reason.
 - **Emailing:** the bridge logs `live notes engine: baseline (...), switched by ..., reason: ...`, and a Cloud
   Monitoring alert on that line (`deploy/terraform/monitoring.tf`, "LiveMinutes notes fell back to the baseline")
-  emails the alert address with the reason. A switch by hand (`notes_engine.sh baseline "<reason>"`, Actions →
-  Notes engine) emails the same way.
-- **Why only the fallback is automatic:** it's safe and reversible in one command, and the baseline passed the same
-  evals. Changing the prompt or model, or going back to Gemini, stays with a person (section 6). An alarm can mean
+  emails the alert address with the reason. A switch by hand emails the same way: `notes_engine.sh baseline
+  "<reason>"`, or Actions → Notes engine (no reason input there: the reason reads `switched by <GitHub user>`).
+  Switching back to Gemini sends no email.
+- **Why only the fallback is automatic:** it's safe (no API calls, no quota, deterministic), one command, and the
+  baseline passed the same evals. It's reversible for new updates, not for the notes already written: the baseline
+  rebuilds each running meeting's notes from its whole transcript, so the LLM's summary and action items there are
+  replaced, and switching back to Gemini doesn't bring them back (Gemini goes on from the baseline's notes). Items a
+  person already edited, approved or deleted are kept (`ui/editlog.py`). Changing the prompt or model, or going back to Gemini, stays with a person (section 6). An alarm can mean
   the model changed or only that the meetings are unusual, and only the test evals tell which.
 
 ### 5. Loop
@@ -135,11 +144,13 @@ Gemini) before it serves. Nothing deploys by itself: deploys are
 run by hand (`deploy/scripts/deploy.sh` or the Deploy action).
 - **Against:** the deploy gate ([`deploy/gate/gate.py`](deploy/gate/gate.py)), which encodes the Week 11 decision
   rule on the logged test runs:
-  - BERTScore per Storyboard B-slice group (Time, People, Intent) must not fall below the TextRank and BART rivals;
-  - the engine must beat the TextRank baseline;
-  - no more than 0.005 regression against the previous release;
-  - a gender gap of at most 0.05;
-  - the logged runs must match the prompt and model being deployed.
+  - ROUGE-1 and BERTScore per Storyboard B-slice group (Time, People, Intent) must not fall below the TextRank
+    tuned and BART tuned rivals;
+  - the engine must beat the TextRank default baseline on ROUGE-1 and BERTScore, AMI and synthetic;
+  - no more than 0.005 regression against the previous release prompt (v0);
+  - an AMI ROUGE-1 gap between gender groups of at most 0.05;
+  - action-item F1 at least the rules and zero-shot baselines', AMI and synthetic;
+  - the logged runs must match the prompt, schema and model being deployed (fingerprint).
 - **Overrides:** a deploy that fails the gate can only go out with an override. The override shows why it failed,
   requires a written reason, and needs an approval in GitHub's `gate-override` environment. Both are logged.
 
@@ -180,7 +191,8 @@ Expected: `1 passed`. It checks:
    reason (the alarm). (Cloud Monitoring sends at most one per 5 minutes.)
 4. Keep talking: within one update (≤ 30 s) the summary is rewritten by the baseline, and the Activity tab's
    Live notes list shows that update as **Baseline**.
-5. Switch back: `deploy/scripts/notes_engine.sh llm`. The chip returns to `Model: …`.
+5. Switch back: `deploy/scripts/notes_engine.sh llm`. The chip returns to `Model: …`. The notes stay the
+   baseline's until Gemini rewrites them: the LLM's earlier action items don't come back (section 4).
 
 The switch applies to every running meeting, so do it when no one else is in one. `deploy/scripts/notes_engine.sh`
 with no argument shows which engine runs now.
@@ -222,6 +234,7 @@ running, since the switch applies to every running meeting). Needs `gcloud` sign
    ```
 
    Expected: `{"engine": "llm", ..., "model": "gemini:gemini-3.5-flash-lite", ...}`; the chip returns to `Model: …`.
+   No email for this one: the alert only watches switches to the baseline.
    The alarm run rewrites `monitoring/drift_cusum_test.json` with the same numbers; `git checkout -- monitoring/drift_cusum_test.json`
    undoes that if git shows it changed.
 
@@ -237,6 +250,7 @@ gcloud compute ssh liveminutes --zone us-central1-a --tunnel-through-iap \
 ```
 
 Expected (Dec 2026): 2 meetings with live notes, edit rate 0. That's under the minimum of 20, so it reports
-`no baseline yet`. The output also has `ask_feedback: {answers, up, down, down_share}`. On the server the daily
+`no baseline yet`. The output also has `ask_feedback: {answers, up, down, down_share}` (the committed
+`drift_cusum_prod.json` predates that field; running this overwrites it). On the server the daily
 timer runs the same check with `--act`; to see its last run:
 `gcloud compute ssh liveminutes --zone us-central1-a --tunnel-through-iap --command "journalctl -t liveminutes-drift -n 20"`.

@@ -27,12 +27,13 @@ overlaps an edge case of that group, or its answer is that kind of fact:
 | People | absent person discussed, task to an absent person, offered then taken by someone else, vague owner | `absence` | 53 |
 | Intent | sarcasm as fact, unagreed decision, off-topic tangent | `unagreed_proposal` | 45 |
 
-144 of the 409 test questions are in at least one group. AMI has no edge-case labels, so its `b_slice` is empty.
+133 of the 409 test questions are in at least one group (the counts above add up to 144 because a question can be in two groups). AMI has no edge-case labels, so its `b_slice` is empty.
 
 ## Row format
 
 ```json
 {"id": "SY0302b.f6", "dataset": "synthetic", "split": "dev", "meeting_id": "SY0302b", "series_id": "SY0302",
+ "stage": "functional design",
  "question": "Did we ever agree to make the timer fully waterproof?",
  "answer": "The industrial designer stated that the timer would be made fully waterproof as if it were settled, but nobody agreed ...",
  "answer_type": "unagreed_proposal", "agreed": false, "refers_to_meeting": null,
@@ -42,7 +43,8 @@ overlaps an edge case of that group, or its answer is that kind of fact:
  "b_slice": ["Intent"], "edge_cases": ["F3_UNAGREED_DECISION"]}
 ```
 
-AMI rows have `section` (abstract / decisions / actions / problems) instead of `answer_type`, and
+`stage` is the synthetic meeting's place in its series (kickoff, functional / conceptual / detailed design).
+AMI rows have `section` (abstract / decisions / actions / problems) instead of `answer_type`, no `stage`, and
 `evidence_dialogue_acts` instead of `evidence_segments`. Times are seconds from the meeting start.
 
 ## How it was made, and what to trust

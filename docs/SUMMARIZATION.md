@@ -5,7 +5,7 @@ Feature 1: summarize a meeting. The short version (quick start, results, where t
 - **Data:** AMI meeting corpus (real meetings + human-written summaries, free, CC BY 4.0)
 - **Baseline:** TextRank. Picks the most important lines from the transcript. No training, CPU, under 1 s per meeting.
 - **Deep model:** BART (`philschmid/bart-large-cnn-samsum`). Writes new sentences. Not trained on AMI. About 45 s per meeting on CPU.
-- **LLM:** rolling notes from a hosted LLM (default: Claude Sonnet 5.5, provider-agnostic). One call per ~30 s of meeting, at most one call every 30 s, each given the notes so far; returns a summary **and action items with owners**. See [2.12](#212-llm-rolling-notes-summary--action-items).
+- **LLM:** rolling notes from a hosted LLM (provider-agnostic). The deployed and released setup is Gemini `gemini-3.5-flash-lite` with the `band` prompt (set in `.env` by `deploy/vm/up.sh`); the model in `settings.py` is only the fallback when `.env` sets none. One call per ~30 s of meeting, at most one call every 30 s, each given the notes so far; returns a summary **and action items with owners**. See [2.12](#212-llm-rolling-notes-summary--action-items).
 - **Score:** ROUGE (word overlap with the human summary). BERTScore (meaning overlap) for BART.
 - **Datasets:** every run scores **both** AMI and the synthetic edge-case meetings in `5_data/synthetic`, one after the other, each logged as its own run. `--dataset ami` or `--dataset synthetic` runs just one.
 - **Modes:** every model runs **recursively** by default (summary so far + next chunk -> new summary, like the live bot); `--mode full` gives it the whole transcript at once.
@@ -68,15 +68,16 @@ FIRST_SEED = 42   # seeds are 42, 43, ..., 61
 
 | File | What it does |
 |---|---|
-| `2_summarization/run.py` | **Start here.** The one command. Seeds at the top. Runs the 7 steps above. |
+| `2_summarization/run.py` | **Start here.** The one command. Seeds at the top. Runs the 7 steps above. `--params` (JSON of tuned settings over `settings.py`), `--results-dir` (log to another folder) and `--tag` (word in the run id) are used by the tuning runs. |
 | `2_summarization/datasets.py` | AMI and synthetic meetings in one shape (lines, reference, groups), their splits and data checks. |
 | `2_summarization/chunks.py` | Cuts a meeting into ~30 s chunks: shared by every model's recursive mode. |
-| `2_summarization/settings.py` | Model settings: TextRank, BART and BERTScore versions. |
+| `2_summarization/settings.py` | Model settings: TextRank, BART, the LLM (provider, fallback model, pacing, length range) and BERTScore versions. |
 | `2_summarization/baselines/textrank.py` | The baseline. Full: one ranking. Recursive: re-ranks kept lines + each new chunk, keeping 1.5x the word budget, trimmed at the end. |
 | `2_summarization/baselines/bart.py` | The deep model. Full: ~60 s windows, then a summary of summaries. Recursive: summary so far + next window -> new summary. |
-| `2_summarization/llm/summarizer.py` | The LLM row: rolling summary + action items, one call per chunk with the notes so far. Also a command for live transcripts. |
-| `2_summarization/llm/providers.py` | Provider-agnostic LLM access (`generate_json`). Today: Anthropic. Add a class here for another provider. |
-| `2_summarization/tests/` | Offline tests for the LLM code (a fake provider, no API calls). |
+| `2_summarization/llm/summarizer.py` | The LLM row: rolling summary + action items, one call per chunk with the notes so far (prompt: `SYSTEM`, the `band` prompt). Also a command for live transcripts. |
+| `2_summarization/llm/providers.py` | Provider-agnostic LLM access (`generate_json`). Three providers: `anthropic`, `gemini`, `groq`. Add a class here for another provider. |
+| `2_summarization/tests/` | Offline tests: the LLM code (`test_llm_summarizer.py`, a fake provider, no API calls) and the evaluation code (`test_evaluation.py`). |
+| `2_summarization/tuning/` | Hyperparameter search for TextRank and BART, the LLM prompt tuning, and every test-split run of the tuned models. See its [README](../2_summarization/tuning/README.md). |
 | `5_data/ami/ami_settings.py` | Where the AMI data lives, and the 3 smoke-test meetings. |
 | `5_data/ami/fetch_data.py` | Downloads AMI and checks it matches the expected hash. |
 | `5_data/ami/split.py` | Decides which meetings go to train / dev / eval. Checks no person is in two splits. |
@@ -90,7 +91,7 @@ FIRST_SEED = 42   # seeds are 42, 43, ..., 61
 | `6_evaluation/summarization/results/results_log.jsonl` | One line per run: scores + everything needed to repeat it. |
 | `6_evaluation/summarization/results/runs/<run_id>.json` | Same, plus every summary the model wrote, per seed and meeting. |
 
-**Environment files are at the repo root:** one `requirements.txt` (section 1 ingestion, section 2 summarization baseline, section 3 BART + BERTScore, section 4 tests, section 5 the Anthropic SDK for the LLM; every summarization package pinned) and `.python-version` (3.12). The ingestion Docker image installs only section 1, so torch (~2 GB) stays out of it.
+**Environment files are at the repo root:** one `requirements.txt` (section 1 ingestion, section 2 summarization baseline, section 3 BART + BERTScore, section 4 tests, section 5 the Anthropic SDK for the LLM, section 6 Q&A; every summarization package pinned) and `.python-version` (3.12). The ingestion Docker image installs only section 1, so torch (~2 GB) stays out of it.
 
 ## 2.5 Libraries we used
 
@@ -100,7 +101,8 @@ FIRST_SEED = 42   # seeds are 42, 43, ..., 61
 | Deep model (BART) | `transformers` + `torch` | 5.20.2 / 2.14.1 |
 | ROUGE-1, ROUGE-2, ROUGE-L | `rouge-score` (Google's package, stemming on) | 0.1.2 |
 | BERTScore | `bert-score` (model: `roberta-large`, pinned) | 0.3.13 |
-| LLM (default provider) | `anthropic` (model `claude-sonnet-5-5`) | 1.17.0 |
+| LLM, deployed | Gemini REST API (model `gemini-3.5-flash-lite`), standard library only | – |
+| LLM, fallback default in `settings.py` | `anthropic` (model `claude-sonnet-5-5`) | 1.17.0 |
 
 All scores are F-measures from 0 to 1: our summary compared with AMI's human summary.
 
@@ -114,7 +116,15 @@ The numbers are in `6_evaluation/summarization/results/results_log.jsonl`. **Tex
 | **eval (20 test meetings)** | **0.238** | **0.027** | **0.129** | 0 | 0.2 s |
 
 - **Compared with the paper:** published TextRank ROUGE-1 on AMI is 35.25 ([Zhu et al. 2020](https://aclanthology.org/2020.findings-emnlp.19/), Table 2); ours is 23.8. Likely reasons, not checked yet: different summary length and a different set of test meetings.
-- **BART:** not run yet.
+- **BART:** first runs (1 seed, untuned) are in the same log: smoke ROUGE-1 0.269, eval 0.299, BERTScore 0.853 / 0.854. Tuned BART is in [`2_summarization/tuning/README.md`](../2_summarization/tuning/README.md).
+
+**After tuning (test split, live mode with notes every 120 s).** Every model on the test split, full vs live, with the groups: [`2_summarization/tuning/README.md`](../2_summarization/tuning/README.md) and `.venv/bin/python 2_summarization/tuning/all_models_table.py`. Headline (ROUGE-1 / BERTScore F1, raw):
+
+| Model, live 120 s | AMI | Synthetic |
+|---|---|---|
+| TextRank tuned (1 seed, deterministic) | 0.312 / 0.818 | 0.417 / 0.839 |
+| Gemini, `v0` prompt (release; mean of 5 seeds) | 0.305 / 0.859 | 0.375 / 0.866 |
+| **Gemini, `band` prompt (deployed; mean of 5 seeds)** | **0.416 / 0.863** | **0.497 / 0.876** |
 
 Each log line has (what the walkthrough checks): the scores (mean, std, per seed), **git commit**, **config + config hash**, **data hash**, split-file hash, meeting list, seeds, Python version, package versions and hardware.
 
@@ -147,7 +157,7 @@ AMI meetings come in groups of 4 (a, b, c, d) by the same 4 people. We split **b
 | Risk | How we prevent it |
 |---|---|
 | Same person in train and test | Split by group. `split.py` checks this every run and stops if it fails. |
-| Tuning on test meetings | The only setting tuned is summary length, taken from **train**. Smoke uses dev, not eval. |
+| Tuning on test meetings | TextRank and BART settings and the LLM prompt were tuned on **dev**; summary length statistics come from **train**. Test is scored once, after tuning. Smoke uses dev, not eval. |
 | Human summary leaking into input | The model only sees the transcript. The human summary is only used for scoring. |
 | Model already saw AMI | TextRank has no training. BART was trained on news + chat, not AMI. |
 | Duplicate meetings | `split.py` stops if a meeting is in two splits. |
@@ -181,20 +191,22 @@ AMI meetings come in groups of 4 (a, b, c, d) by the same 4 people. We split **b
 - **`owner`:** the name as the transcript gives it: a real name in live meetings, or a role such as "Project Manager" on AMI. It's `""` when nobody is clearly responsible, or when the speaker is "Unknown speaker".
 - **`due`:** the deadline as it was said, or `""`.
 
-**Provider-agnostic.** The summarizer only calls `provider.generate_json(system, user, schema, max_tokens)`. `llm/providers.py` has two providers: `AnthropicProvider` (official `anthropic` SDK, needs `ANTHROPIC_API_KEY` or an `ant auth login`) and `GeminiProvider` (Gemini REST API, standard library only, needs `GEMINI_API_KEY`). To use Gemini, put `LIVEMINUTES_LLM_PROVIDER=gemini` and `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite` in `.env`. To use another LLM, add a class with the same method to `PROVIDERS` and set `LIVEMINUTES_LLM_PROVIDER` / `LIVEMINUTES_LLM_MODEL` in `.env`, or change `settings.LLM`.
+**Provider-agnostic.** The summarizer only calls `provider.generate_json(system, user, schema, max_tokens)`. `llm/providers.py` has three providers (`PROVIDERS`): `AnthropicProvider` (official `anthropic` SDK, needs `ANTHROPIC_API_KEY` or an `ant auth login`), `GeminiProvider` (Gemini REST API, standard library only, needs `GEMINI_API_KEY`) and `GroqProvider` (Groq's OpenAI-compatible REST API, standard library only, needs `GROQ_API_KEY`). The deployed site uses Gemini. To use Gemini, put `LIVEMINUTES_LLM_PROVIDER=gemini` and `LIVEMINUTES_LLM_MODEL=gemini-3.5-flash-lite` in `.env`. To use another LLM, add a class with the same method to `PROVIDERS` and set `LIVEMINUTES_LLM_PROVIDER` / `LIVEMINUTES_LLM_MODEL` in `.env`, or change `settings.LLM`.
 
 **Settings (`settings.LLM`):**
 
 | Setting | Value | Why |
 |---|---|---|
-| `model` | `claude-sonnet-5-5` | Fast and strong enough for notes. |
+| `provider`, `model` | `anthropic`, `claude-sonnet-5-5` (fallback only) | Used when `.env` sets no `LIVEMINUTES_LLM_PROVIDER` / `LIVEMINUTES_LLM_MODEL`. The deployed site sets `gemini` / `gemini-3.5-flash-lite`. |
 | `chunk_seconds` | 30 | Notes update every ~30 s of meeting. |
+| `context_lines` | 6 | The last lines of the previous chunk are sent again, so an answer is seen with its question. |
 | `min_seconds_between_calls` | 30 | Real-time pace: never more than one call per 30 s, far under free-tier rate limits. A 30-min recording takes ~30 min to process. `--no-wait` (both commands) turns it off. |
-| `summary_words_lo`, `summary_words_hi` | the train split's 25th–75th percentile of human summary length (AMI 132–191, synthetic 173–221); `LLM_LIVE_SUMMARY_RANGE` = AMI's for live meetings | The prompt asks for a length in this range (never over the top). A plain maximum ("stay under 160 words") gave summaries half the human length. Chosen on dev: [hpo/README.md, "Prompt tuning"](../2_summarization/tuning/README.md#prompt-tuning-gemini-live-mode). |
+| `summary_words_lo`, `summary_words_hi` | the train split's 25th–75th percentile of human summary length (AMI 132–191, synthetic 173–221); `LLM_LIVE_SUMMARY_RANGE` = AMI's for live meetings | The prompt asks for a length in this range (never over the top). A plain maximum ("stay under 160 words") gave summaries half the human length. Chosen on dev: [tuning/README.md, "Prompt tuning"](../2_summarization/tuning/README.md#prompt-tuning-gemini-live-mode). |
 | `effort` | `medium` | How much the model thinks before answering (Sonnet's default is `high`). |
+| `max_tokens` | 16000 | Cap per reply, thinking included; the notes themselves are a few hundred tokens. |
 | `fallbacks` | `default` | If Claude's safety filter declines a request, the API reruns it on a fallback model. `None` turns this off. |
 
-**On AMI** (`run.py --model llm`): ROUGE and BERTScore score the summary, the same as the other models. Action items are saved per meeting in `runs/<run_id>.json` (`per_seed_runs.<seed>.action_items`) but not scored yet: AMI's `<actions>` summaries could be used for that later. The log line also gets `llm_usage` (API calls, input and output tokens, and which model answered).
+**On AMI** (`run.py --model llm`): ROUGE and BERTScore score the summary, the same as the other models. Action items are saved per meeting in `runs/<run_id>.json` (`per_seed_runs.<seed>.action_items`) and scored from there, with no API calls, by `3_action_items/llm/score_llm.py` against the same gold as the action-item baselines: see [ACTION_ITEMS.md, 7.4](ACTION_ITEMS.md#74-precision-recall-and-f1-of-every-system). The log line also gets `llm_usage` (API calls, input and output tokens, and which model answered).
 
 **Seeds.** A hosted LLM can't be seeded, so two runs can give different text. That's why a run uses **1 seed unless you pass `--seeds N`**. Each extra seed repeats every API call, and its spread measures the model's run-to-run variation.
 
@@ -202,7 +214,7 @@ AMI meetings come in groups of 4 (a, b, c, d) by the same 4 people. We split **b
 
 **In the meeting bot.** The bridge runs this same code live: see [INGESTION.md](INGESTION.md), "Live notes". The live page shows the summary and action items as they update.
 
-**Key.** `ANTHROPIC_API_KEY` (Claude) or `GEMINI_API_KEY` (Gemini) goes in the repo's `.env` (see `.env.example`). Without it, both commands stop with a message saying so.
+**Key.** `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY` (whichever provider is set) goes in the repo's `.env` (see `.env.example`). Without it, both commands stop with a message saying so.
 
 **First result (not logged, uncommitted code, 5-minute chunks at the time):** Gemini `gemini-3.5-flash-lite`, smoke split, 1 seed: ROUGE-1 0.378, ROUGE-2 0.098, ROUGE-L 0.206, ROUGE-SU4 0.129 (TextRank: 0.260 / 0.040 / 0.150 / 0.076). About 8 s per meeting.
 
@@ -231,4 +243,4 @@ Recursive BART makes one longer generation per window, so it is slower on CPU th
 
 Each group shows `n` (meetings), `n_series` and the mean of every metric; each breakdown shows the `gap` (best minus worst group) and the `worst` group per metric. **Read small groups with care:** AMI meetings come in series of 4 with the same 4 people, so `n_series` is the real sample size, and groups with one series are flagged "indicative only". On the AMI eval split the `all_female` and `mostly_non_native` groups are the same single series, so those two can't be told apart. Each meeting's groups (and the raw counts: speakers, female speakers, non-native speakers) are in `meeting_groups`, so other groupings can be computed from the log later.
 
-First TextRank numbers (eval split, 1 seed, not logged): AMI full 0.238 / recursive 0.232 ROUGE-1; synthetic full 0.368 / recursive 0.330.
+First TextRank numbers (eval split, ROUGE-1, 20 seeds, logged in `2_summarization/tuning/results/eval/results_log.jsonl`): AMI full 0.238 / recursive 0.232; synthetic full 0.368 / recursive 0.330.

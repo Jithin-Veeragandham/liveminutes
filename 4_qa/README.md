@@ -47,6 +47,12 @@ WHEN SOMEONE ASKS  (ask.py)
 | `service.py` | The knowledge base as the meeting app uses it: indexes approved minutes only (re-reading the approval in effect on every hook), answers with confidence and citations. |
 | `README.md` | This file. |
 
+### `demo/`: the demo meetings
+| File | What it does |
+|---|---|
+| `build_demo_seed.py` | Builds `synthetic_demo.json` from the 20 synthetic test meetings (invented people), as approved-minutes records. |
+| `synthetic_demo.json` | The demo set the bridge preloads ("Demo: synthetic"); `5_data/qa/synthetic/test.jsonl` has 409 questions about these meetings with known answers. |
+
 ### `knowledge/`: turning a meeting into searchable pieces
 | File | What it does |
 |---|---|
@@ -75,8 +81,9 @@ WHEN SOMEONE ASKS  (ask.py)
 | `compose_answer.py` | The answer text (the best matching line, or the approved item said there) and numbered citations: meeting, time, quote, why it was picked, chunk and transcript line ids. |
 | `confidence.py` | Confidence score: chance the cited moments contain the answer, a logistic regression over the search's own signals. |
 | `confidence_weights.json` | Its fitted weights (dev question sets) and calibration on test (`6_evaluation/qa/kb_benchmark.py --fit`). |
+| `llm_answer.py` | The answer LLM: writes 1-3 sentences from the top 5 moments only, citing `[n]`, or says the approved minutes don't say. Any provider in `2_summarization/llm/providers.py`; on any error the extractive answer is kept. |
 
-### `tests/` (93 tests)
+### `tests/` (106 tests)
 | File | What it does |
 |---|---|
 | `conftest.py` | Test setup: import paths, the fake embedder, the real model, the throwaway-Postgres fixture. |
@@ -86,6 +93,7 @@ WHEN SOMEONE ASKS  (ask.py)
 | `test_scenarios.py` | End to end: 16 realistic questions over 7 meetings, the right moment must be in the top 3. |
 | `test_ami_benchmark.py` | The AMI benchmark builder: questions, gold answers, no leakage. |
 | `test_service.py` | Approval-driven updates (out-of-order and concurrent hooks, withdrawals, newer versions, demo/sample skipped), citations traceable to transcript lines, confidence, keyword-only mode. |
+| `test_llm_answer.py` | The answer LLM (fake provider, no key, no cost), its use in the service, and the answer-accuracy metric (`6_evaluation/qa/answer_eval.py`). |
 | `fixtures/scenarios.json` | The 7 test meetings and 16 labelled questions (written by Claude, not human-reviewed yet). |
 
 ### Related files outside this folder
@@ -215,8 +223,8 @@ Settings that matter, all in `qa_settings.py → RETRIEVAL`:
 
 **Postgres tables** (created automatically on first connect):
 ```
-meetings (meeting_id, title, started_at, attendees[], source, card_text, card_vec vector(384))
-chunks   (chunk_id, meeting_id, ord, start_s, end_s, speakers[], text, embed_text, vec vector(384))
+meetings (meeting_id, title, started_at, attendees[], source, card_text, card_vec vector(384), indexed_at)
+chunks   (chunk_id, meeting_id, ord, start_s, end_s, speakers[], text, embed_text, utterance_uids[], vec vector(384))
 items    (item_id, meeting_id, chunk_id, kind, text, speaker, owner, start_s, vec vector(384))
 kb_meta  (key, value)            -- model name + dimension check, version counter
 ```
@@ -226,7 +234,7 @@ SELECT chunk_id, 1 - (vec <=> :question_vec) FROM chunks
 WHERE meeting_id = ANY(:meetings) ORDER BY vec <=> :question_vec LIMIT 50;
 ```
 Re-indexing a meeting replaces all its rows in one transaction, so it's safe to run twice. Postgres 16+
-with pgvector works locally (`brew install postgresql@18 pgvector`) and on AWS RDS.
+with pgvector works locally (`brew install postgresql@18 pgvector`) and on GCP Cloud SQL for PostgreSQL (the deployed app's `knowledge` database).
 
 ---
 
@@ -245,7 +253,9 @@ with pgvector works locally (`brew install postgresql@18 pgvector`) and on AWS R
 | pgvector (Postgres extension) | 0.8.x | Vector columns, `<=>` cosine distance, HNSW index |
 | `pytest` | 9.2.0 | Tests |
 
-There's no LLM, no LangChain and no hosted vector service. Everything runs locally.
+Search runs locally, with no LangChain and no hosted vector service. Two parts are hosted: the answer LLM
+(`answer/llm_answer.py`) calls the live notes' provider (Gemini on the deployed site, or Groq), and in the cloud the
+store is Postgres + pgvector on GCP Cloud SQL.
 
 ---
 
@@ -306,8 +316,8 @@ bot_demo1#0002 :            0  + 1/(60+2) vector = 0.0161
 2. Atlas launch readiness (Nov 10, 2026) at 02:20-03:35     ← keyword false match ("picking")
 3. Atlas pricing sync (Oct 27, 2026) at 02:40-03:45
 ```
-The right moment is #1. The #2 result shows why both searches are used and why a reranker or the answer
-LLM is the next step: BM25 alone was fooled by "pick", and vector alone ranked that chunk last.
+The right moment is #1. The #2 result shows why both searches are used, and why the answer LLM (now built, `answer/llm_answer.py`)
+reads the top moments rather than quoting one: BM25 alone was fooled by "pick", and vector alone ranked that chunk last.
 
 Total search time: about 15–30 ms (the model is already loaded).
 
@@ -350,6 +360,7 @@ the top 3 for **16/16**; plain hybrid finds it for 15/16.
 
 ## 9. Not built yet
 
-- An LLM that rewrites the extractive answer from the same citations (`answer/`).
+The answer LLM is built (`answer/llm_answer.py`; accuracy in docs/QA.md 4.9).
+
 - A stronger meaning search: a bigger embedding model or a reranker (`retrieval/reranker/`).
 - A human-reviewed question set to tune the hand-set weights.

@@ -103,7 +103,7 @@ ACTION_ITEMS_DIR = (HERE.parent / "3_action_items" if (HERE.parent / "3_action_i
 # Which engine writes the live notes:
 #   llm       the LLM summarizer (Gemini): the release system
 #   baseline  TextRank (tuned) for the summary + the phrase rules for action items: deterministic, no API calls,
-#             no key, no quota. The rollback: switch to it with deploy/gcp/notes_engine.sh baseline (or the
+#             no key, no quota. The rollback: switch to it with deploy/scripts/notes_engine.sh baseline (or the
 #             "Notes engine" GitHub Action, or POST /live/api/notes-engine) while the bridge runs, no restart.
 # The last switch is kept in sessions/.notes_engine and wins over this default.
 NOTES_ENGINE = os.environ.get("LIVE_NOTES_ENGINE", "llm")

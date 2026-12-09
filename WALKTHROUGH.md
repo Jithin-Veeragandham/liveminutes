@@ -22,7 +22,7 @@ git push origin walkthrough-v1
 - [x] Data version recorded: `5_data/ami/MANIFEST.json` (source, retrieval date, hashes)
 - [x] Split definition committed: `5_data/ami/ami_scenario_split.json` (AMI's official split)
 - [x] Baseline result logged with commit hash, config and data hash: `6_evaluation/summarization/results/results_log.jsonl`
-- [x] Smoke test runs in under 5 minutes, no GPU, no credentials (about 25 s)
+- [x] Smoke test runs in under 5 minutes, no GPU, no credentials (30 to 40 s the first time, mostly the data download; about 5 s after)
 - [x] No secrets, credentials or restricted data in the repo or its history
 - [x] Dataset licence in the repo: `5_data/ami/LICENSE_AMI.txt`
 - [ ] A teammate who didn't write the pipeline has cloned fresh and run the README command
