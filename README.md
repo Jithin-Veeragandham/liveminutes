@@ -2,7 +2,7 @@
 
 CS6170 AI Capstone, Northeastern. LiveMinutes is a meeting bot that writes the minutes live: a summary and the action items. This README goes from a fresh clone to the smoke tests and the unit tests (sections 4 and 5), the meeting bot on your own computer (section 7), the action items (section 8), and the final demo on the deployed app with the final numbers ([section 9](#9-final-demo-the-deployed-app)). Details are in [`docs/`](docs/): [SUMMARIZATION.md](docs/SUMMARIZATION.md), [ACTION_ITEMS.md](docs/ACTION_ITEMS.md), [INGESTION.md](docs/INGESTION.md) (the meeting bot) and [PROJECT.md](docs/PROJECT.md) (the pipeline, layout and conventions).
 
-**Week 11 release:** [RELEASE_PLAN.md](RELEASE_PLAN.md) has the release candidate, the fallback, and how to reproduce each reported number. How to roll back the deployed app: [deploy/README.md, Rollback](deploy/README.md#rollback).
+**Release:** [RELEASE_PLAN.md](RELEASE_PLAN.md) has the final model, the release stages, the promotion gate, the fallback, and how to reproduce each reported number. How to roll back the deployed app: [deploy/README.md, Rollback](deploy/README.md#rollback).
 **Final demo (Week 13):** [section 9](#9-final-demo-the-deployed-app): the deployed app, sign-in, sending the bot, the live notes, approving the minutes, the rollback, and the numbers on the slides.
 
 ## 1. What LiveMinutes is
@@ -154,7 +154,7 @@ From the repo root, after the quick start. Times measured on the macOS machine a
 | Baseline, smoke (3 meetings of each dataset × 20 seeds) | `.venv/bin/python 2_summarization/run.py --model textrank --split smoke` | about 5 s |
 | **Baseline, eval (20 test meetings of each dataset × 20 seeds)** | `.venv/bin/python 2_summarization/run.py --model textrank --split eval` | about 3 min (not re-timed on the macOS machine) |
 | Baseline, dev (20 meetings of each dataset × 20 seeds) | `.venv/bin/python 2_summarization/run.py --model textrank --split dev` | about 3 min (not re-timed on the macOS machine) |
-| Optional: BART + BERTScore | `.venv/bin/python 2_summarization/run.py --model bart --split smoke --seeds 3 --bertscore` | about 8 min the first time: a one-time download of about 4.5 GB of models, then about 30 s per meeting per seed on CPU |
+| Optional: BART + BERTScore | `.venv/bin/python 2_summarization/run.py --model bart --split smoke --seeds 3 --bertscore` | about 8 min the first time: a one-time download of about 3 GB of models (BART 1.6 GB, RoBERTa-large for BERTScore 1.4 GB), then about 30 s per meeting per seed on CPU |
 
 Useful flags: `--dataset ami` / `--dataset synthetic` (one dataset; default both), `--mode full` (whole transcript at once; default recursive), `--seeds 5` (5 seeds), `--seed 7` (exactly one seed), `--no-log`. Checks on their own: `.venv/bin/python 5_data/ami/fetch_data.py --verify` (data) and `.venv/bin/python 5_data/ami/split.py --check` (split). More in [docs/SUMMARIZATION.md](docs/SUMMARIZATION.md).
 
@@ -162,10 +162,10 @@ Useful flags: `--dataset ami` / `--dataset synthetic` (one dataset; default both
 
 | What | Command | Result |
 |---|---|---|
-| Summarization | `.venv/bin/python -m pytest 2_summarization/tests` | 25 passed, 2 s |
+| Summarization | `.venv/bin/python -m pytest 2_summarization/tests` | 27 passed, 2 s |
 | Action items | `.venv/bin/python -m pytest 3_action_items 6_evaluation/action_items` | 164 passed, 6 s |
 | Meeting bot and meeting page (API, UI contract, live notes, rollback switch) | `.venv/bin/python -m pytest 1_ingestion/tests` | 210 passed, 50 s (the browser tests are left out by default) |
-| Q&A | `.venv/bin/python -m pytest 4_qa/tests` | 97 passed, 9 skipped (those need a Postgres test database, [docs/QA.md](docs/QA.md)), 5 s |
+| Q&A | `.venv/bin/python -m pytest 4_qa/tests` | 101 passed, 9 skipped (those need a Postgres test database, [docs/QA.md](docs/QA.md)), 5 s |
 | Deploy autoscaler | `.venv/bin/python -m pytest deploy/tests` | 8 passed, under 1 s |
 | Browser tests (Demo, two participants, approving the minutes, force approve, switching to the baseline and back, export, print, accessibility) | once: `.venv/bin/python -m playwright install chromium`, then `.venv/bin/python -m pytest 1_ingestion/tests -m e2e` | 23 passed, 6 min |
 

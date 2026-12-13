@@ -1,5 +1,7 @@
-# Python packages for every component, one shared file (see README "Conventions"). Python 3.12 (.python-version).
-# The ingestion Docker image (1_ingestion/Dockerfile) installs ONLY section 1 below, so torch stays out of it.
+# Python packages for every component, one shared file (see docs/PROJECT.md, "Conventions"). Python 3.12 (.python-version).
+# The bridge Docker image (1_ingestion/Dockerfile) installs section 1, a few pinned packages from sections 2 and 6
+# (summa, numpy, scipy, nltk, rank-bm25, psycopg, pgvector), and the CPU build of torch + transformers for the
+# knowledge base (KB_EMBEDDINGS=1, the default). deploy/scripts/ci_install.sh installs the same list without torch, plus pytest.
 
 # ---- 1. Ingestion (bridge) ----
 aiohttp>=3.9

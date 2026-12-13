@@ -29,7 +29,7 @@ deploy/
     scale.tf             Cloud SQL, Artifact Registry, bot servers (instance group + template)
     secrets.tf           Secret Manager (API keys, OAuth client, generated secrets, allowed emails)
     github.tf            Workload Identity Federation: GitHub Actions deploy without any key
-    schedule.tf          the nightly sleep (off for now: schedule_enabled = false)
+    schedule.tf          the nightly sleep (on by default; the deployed site sets schedule_enabled = false for now)
     monitoring.tf        uptime check, alerts (down, memory, notes fell back to the baseline), notes-error metric,
                          budget
     variables.tf, outputs.tf, terraform.tfvars.example
@@ -93,8 +93,9 @@ monitoring/drift_cusum.py  the drift check the VM runs daily (MONITORING.md)
 - **Bot warm-up:** after each deploy or boot (main VM, `vm/up.sh`) and when a bot server starts (`vm/launcher.sh`),
   Chrome and the bots' code are loaded once, so the first meeting doesn't wait on the disk (Chrome: ~28 s cold, ~2 s warm).
 - **Main VM** (`e2-standard-2`: 2 vCPUs, 8 GB; e2-medium was too slow for Teams in Chrome), Debian 12, in `us-central1-a`.
-- **Nightly sleep** ([`terraform/schedule.tf`](terraform/schedule.tf)), **off for now** (`schedule_enabled = false` in
-  `terraform.tfvars`; remove that line and `terraform apply` to turn it on): the VM stops at midnight and starts at 10 am
+- **Nightly sleep** ([`terraform/schedule.tf`](terraform/schedule.tf)). **On by default** (`schedule_enabled` defaults to
+  `true` in `variables.tf`, and `terraform.tfvars.example` doesn't set it). **The deployed site has it off for now**: its
+  `terraform.tfvars` sets `schedule_enabled = false`; remove that line and `terraform apply` to turn it on. When on, the VM stops at midnight and starts at 10 am
   US Eastern (`sleep_cron`, `wake_cron`, `schedule_enabled` in `variables.tf`). On the way down,
   [`vm/shutdown.sh`](vm/shutdown.sh) removes the bot servers and turns the "is down" alert off (startup turns it back
   on). Wake it outside those hours: `deploy/scripts/wake.sh` (waits until the site answers), or Actions → Ops → wake.
@@ -239,7 +240,7 @@ All checks must pass; thresholds are in `gate.json`.
 | **fairness** | AMI ROUGE-1 gap between gender groups ≤ 0.05 | — |
 | **action items** | F1 ≥ rules and zero-shot, AMI and synthetic | Rules F1 above the floors |
 
-These are the release decision rule of `RELEASE_PLAN.md`, section 2.
+These are the release decision rule of `RELEASE_PLAN.md`, section 2, as checks; `RELEASE_PLAN.md` section 0 lists them as the promotion gate.
 
 - **When it fails:** the output (and the GitHub job summary) lists every failed check with its numbers, for
   example `B slice Time ROUGE-1 vs BART tuned: 0.341 >= BART tuned 0.355` ❌.
