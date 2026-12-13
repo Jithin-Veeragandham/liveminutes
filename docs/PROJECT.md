@@ -38,7 +38,7 @@ A meeting flows top to bottom. Each step reads what the step above it writes.
 | [2. Summarization](SUMMARIZATION.md) | Transcript | Running summary | TextRank and BART baselines; Gemini rolling notes (the live engine) |
 | [3. Action items](ACTION_ITEMS.md) | Transcript | Tasks with owner and due date | Phrase rules, zero-shot classifier, LLM (Gemini) |
 | [4. Q&A](QA.md) | Approved minutes of past meetings | Answers with citations | Two-stage hybrid retrieval (BM25 + embeddings), Postgres + pgvector, answer LLM |
-| [5. Data](#5-data) | | Test meetings | AMI Meeting Corpus + synthetic meetings (LLM-written, human-reviewed [TO CONFIRM with Jithin: review method and record]) |
+| [5. Data](#5-data) | | Test meetings | AMI Meeting Corpus + synthetic meetings (LLM-written; reviewed by one person with an AI assisted first pass, [REVIEW_NOTES.md](../5_data/synthetic/review/REVIEW_NOTES.md)) |
 | [6. Evaluation](#6-evaluation) | Outputs of 2–4 | Scores | ROUGE / BERTScore (2), P/R/F1 + owner/due accuracy with an LLM judge (3), retrieval metrics + answer accuracy (4) |
 | [7. Infra](#7-infra) | | Deployment | Google Cloud ([deploy/](../deploy/README.md)) |
 
@@ -117,11 +117,11 @@ Folder: [5_data/](../5_data/).
 | `raw/` | AMI Meeting Corpus downloads (transcripts, summaries, annotations) | No |
 | `synthetic/` | The synthetic meeting generator (`src/`, `prompts/`, `schema/`, `scenarios/`; its own README) | Yes |
 | `synthetic/data/raw/` | 100 LLM-generated edge-case meetings (AMI is too clean), one JSON each with transcript, summary, gold `action_items` and `qa_facts` | Yes |
-| `synthetic/data/reviewed/`, `synthetic/data/splits/` | Reviewed releases, made by `python -m synthetic review-apply` (none yet: the folder holds only `.gitkeep`); the fixed train/dev/test split (`synthetic_splits.json`) | Yes |
+| `synthetic/data/reviewed/`, `synthetic/data/splits/` | Reviewed releases, made by `python -m synthetic review-apply` (none: the review edited nothing, so the folder holds only `.gitkeep`); the fixed train/dev/test split (`synthetic_splits.json`) | Yes |
 | `qa/` | Question sets for Feature 3: `questions/`, `ami/` and `synthetic/` splits, built by `build_qa.py` | Yes |
 
 Rules:
-- Every synthetic meeting records its generator model and prompt (`provenance`). The review forms (`synthetic/review/forms/`) have fields for each reviewer's name, decision and comment; they are not filled in [TO CONFIRM with Jithin: review method and record].
+- Every synthetic meeting records its generator model and prompt (`provenance`). The review forms (`synthetic/review/forms/`) have fields for each reviewer's name, decision and comment. Reviewed Dec 13, 2026 by one person, Aatmaj Amol Salunke, with an AI assisted first pass (Claude): the meeting, summary abstract, action items and edge case tags (what the scores use) were all accepted and nothing was edited, so scores use `data/raw/`; transcripts, the other summary sections and Q&A facts were not reviewed, and with one reviewer there is no agreement score ([REVIEW_NOTES.md](../5_data/synthetic/review/REVIEW_NOTES.md)).
 - Keep fixed train/dev/test splits by meeting ID, so nothing leaks between tuning and evaluation. (No model is trained: the reranker is a placeholder.)
 - Real recorded meetings (from `1_ingestion/sessions/`) never go in here without everyone's consent.
 

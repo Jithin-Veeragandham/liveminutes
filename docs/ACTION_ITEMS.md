@@ -102,7 +102,7 @@ On CPU the zero-shot scoring is about twice as slow (26 vs 54 lines per second m
 
 Line ids follow the UI contract: `"t" + start in ms` (+1 ms if two lines start in the same millisecond). AMI line starts count from the start of the recording; synthetic ones from the start of the meeting.
 
-**Not checked by a person:** the synthetic data has no human-reviewed release yet (`data/reviewed/` is empty), so its gold is the generator's own labels.
+**Checked by one person:** the synthetic gold is the generator's own labels. One reviewer accepted every action item on Dec 13, 2026, after an AI assisted first pass, and edited none, so `data/reviewed/` stays empty and the scores use `data/raw/` ([REVIEW_NOTES.md](../5_data/synthetic/review/REVIEW_NOTES.md)).
 
 ## 2. The baselines
 

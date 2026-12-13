@@ -83,7 +83,7 @@ WHEN SOMEONE ASKS  (ask.py)
 | `confidence_weights.json` | Its fitted weights (dev question sets) and calibration on test (`6_evaluation/qa/kb_benchmark.py --fit`). |
 | `llm_answer.py` | The answer LLM: writes 1-3 sentences from the top 5 moments only, citing `[n]`, or says the approved minutes don't say. Any provider in `2_summarization/llm/providers.py`; on any error the extractive answer is kept. |
 
-### `tests/` (106 tests)
+### `tests/` (110 tests)
 | File | What it does |
 |---|---|
 | `conftest.py` | Test setup: import paths, the fake embedder, the real model, the throwaway-Postgres fixture. |
@@ -93,7 +93,7 @@ WHEN SOMEONE ASKS  (ask.py)
 | `test_scenarios.py` | End to end: 16 realistic questions over 7 meetings, the right moment must be in the top 3. |
 | `test_ami_benchmark.py` | The AMI benchmark builder: questions, gold answers, no leakage. |
 | `test_service.py` | Approval-driven updates (out-of-order and concurrent hooks, withdrawals, newer versions, demo/sample skipped), citations traceable to transcript lines, confidence, keyword-only mode. |
-| `test_llm_answer.py` | The answer LLM (fake provider, no key, no cost), its use in the service, and the answer-accuracy metric (`6_evaluation/qa/answer_eval.py`). |
+| `test_llm_answer.py` | The answer LLM (fake provider, no key, no cost), its use in the service (an answer with `answerable: false` shows no citations), the answer-accuracy metric (`6_evaluation/qa/answer_eval.py`) and the off topic probe's scoring (`6_evaluation/qa/off_topic_probe.py`). |
 | `fixtures/scenarios.json` | The 7 test meetings and 16 labelled questions (written by Claude, not human-reviewed yet). |
 
 ### Related files outside this folder
@@ -349,7 +349,7 @@ LIVEMINUTES_TEST_DB_URL=postgresql://... .venv/bin/python -m pytest 4_qa/tests  
 
 | Where we search | BM25 | Vector | Hybrid | Two-stage |
 |---|---|---|---|---|
-| The team's own meetings (real use) | 76% | 62% | **79%** | **78%** |
+| The team's own meetings (the intended use; the app doesn't limit Ask to them yet) | 76% | 62% | **79%** | **78%** |
 | 20 meetings from 5 teams | **56%** | 38% | 49% | 48% |
 | All 138 meetings | **36%** | 19% | 31% | 30% |
 

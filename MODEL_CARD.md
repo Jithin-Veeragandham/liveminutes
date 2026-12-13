@@ -11,10 +11,11 @@ The knowledge base (Ask) has its own section at the end, **for Ashmit to fill**.
 - **What it is.** One LLM call writes the **live summary and the action items together**, every 120 seconds of a meeting.
   - Model: **`gemini-3.5-flash-lite`** (Google, through its API). Pretrained only; we did no training or fine-tuning.
   - Each call gets the newest 120 s of transcript, 6 lines of earlier context, and the minutes so far. The reply is forced JSON: summary points, and action items with task, owner and due date (`2_summarization/llm/summarizer.py`).
+  - **Update interval: only 120 s was scored.** The app also offers 30 s (picked per meeting in Send bot, and the app's default, `1_ingestion/settings.py`); 30 s is unscored. **120 s is recommended.**
   - Prompt: the `band` prompt, the only prompt in the pipeline since Dec 2026 ([RELEASE_PLAN.md, section 6](RELEASE_PLAN.md#6-update-after-week-11-gemini-prompt-tuned-2026-12-03)).
 - **Fallback.** The **baseline engine**: TextRank writes the summary and phrase rules write the action items (each item shows “Owner unclear”). It makes no API calls. A team member with write access switches to it by hand (GitHub Actions, “Notes engine”), and the drift monitor can switch to it automatically ([deploy/README.md](deploy/README.md), [MONITORING.md](MONITORING.md)).
 - **Scoring judge (not part of the product).** `gemini-3.6-flash` (version 3.6-flash-07-2026, prompt sha `9afa2b753c7e`) decides whether a predicted action item matches a gold one.
-- **Version.** Generation at commit `1aee9b0`; scoring at `d31c962`, with no uncommitted changes. The demo build is the `week13-demo` tag.
+- **Version.** Action items generated at commit `1aee9b0` (`eval_band_rerun/`) and scored at `d31c962`; summary scores from the runs at `2f1b6bc` (`eval_band/`); all with no uncommitted changes. The demo build is the `week13-demo` tag.
 - **Runs.** Gemini is sent no seed, so the 5 “seeds” (42 to 46) are 5 reruns of the same setup. The seed only sets `pythonhashseed` and the results folder.
 - **Who built it.** The LiveMinutes team (Aatmaj Amol Salunke, Ashmit Gupta, Jithin Veeragandham) for the originator, Ashmit Gupta ([docs/course/SPECIFICATION.md](docs/course/SPECIFICATION.md)).
 
@@ -132,13 +133,23 @@ Logged in every AMI run record (`breakdowns.speakers`), but **too small to read*
 - **Time:** 83.4 s per AMI meeting and 23.4 s per synthetic meeting, in paced live mode (at least 5 s between calls).
 - Prices: `gemini-3.5-flash-lite` $0.30 / $2.50 and `gemini-3.6-flash` $0.75 / $3.75 per 1M tokens in / out, Standard tier, Google’s pricing page on 2026-12-07 ([docs/ACTION_ITEMS.md](docs/ACTION_ITEMS.md)).
 
-### 7.6 Three failure cases
+### 7.6 Failure cases
+
+Three for the action items, then three for the summary.
+
+**Action items**
 
 1. **SY0110a (synthetic test, People and Time): the absent Marta’s task given to Priya.** Priya, the project manager, says: “I’ll ask her to talk to cafe owners at the fair, see if they’d join a deposit system…”, then “I’ll do it, I’m writing up the minutes anyway, so I’ll send them to her with the task.” Gold: the cafe-owner task belongs to **Marta** (absent), and sending her the minutes and task belongs to Priya. Gemini (run 44) wrote “Ask Marta to talk to cafe owners…” with owner **Priya**. Across 5 runs the Marta task was right once, wrong once, and missed 3 times; Priya’s relay task was missed in all 5. **Cause:** a task for an absent person said as the speaker’s own first-person action. The rules and zero-shot made the same mistake. **Implication:** tasks for absent people are where owner errors and misses concentrate, and the “assigned in their absence, pending” marking from the proposal is not built.
 2. **SY0304a (synthetic test, People and Intent): Priya and Tom swapped.** Priya (marketing) offers a survey; Tom (UI) says he’ll sketch screen layouts. In runs 42 and 46 Gemini gave the survey to Tom and the sketches to Priya; runs 44 and 45 were right, and run 43 used role names (counted right). This one meeting is **4 of Gemini’s 7 wrong owners** on synthetic test. **Cause:** Gemini saw only role labels on the task lines; names were tied to roles once, about 4.5 minutes earlier. **Implication:** the synthetic wrong-owner rate partly measures role-to-name mapping. It may overstate errors for live meetings with named speakers and understate them for rooms or phone lines with generic labels.
 3. **TS3007d (AMI eval): “I’m going to finish my end report” missed.** The project manager says it in the last 14 seconds of a 46-minute meeting, over another speaker’s question. Runs 42 to 45 listed **no action items at all**; run 46 listed 3, none a match. Missed in 5 of 5 runs; the rules baseline found it. **Cause:** Gemini seems to read it as ongoing work or wrap-up talk, and it is conservative on AMI (19.2 items per run against 81 to 91 for the baselines; in 60 of its 122 AMI misses it listed no items for that meeting at all). **Implication:** the notes are not a complete task list.
 
 Details, with the transcript lines: [docs/ACTION_ITEMS.md](docs/ACTION_ITEMS.md) and [6_evaluation/action_items/ami_missed_examples.md](6_evaluation/action_items/ami_missed_examples.md).
+
+**Summary** (synthetic test, live 120 s; ROUGE-1 is the mean of the 5 runs, with their range; the summaries are in `2_summarization/tuning/results/eval_band/seed<N>/runs/`)
+
+4. **SY0209d, absent owner and reassigned task (People and Time; ROUGE-1 0.452, 0.401 to 0.479).** Gold: the toy safety check was first given to Priya, then reassigned to Ben, who was absent. In runs 42 and 45 the summary reassigns the toy safety check to Ben without saying he was absent and drops the first assignment. Run 43 notes his absence but still drops the first assignment, run 46 leaves the check out, and only run 44 has both. **Implication:** the summary can't be trusted to say a task went to someone who wasn't there (as in action item case 1).
+5. **SY0110b, plan change with interleaved topics (Time; ROUGE-1 0.413, 0.336 to 0.482, the lowest synthetic score).** Every run gives the final plan (polypropylene, counter returns, a week in Café Lindner's dishwasher), but drops the rejected options and their reasons: no run gives the prices of stainless steel (3.80 euros) or silicone (2.60 euros), and only run 46 says why silicone was dropped (hard to clean, the rim doesn't hold a lid). **Implication:** the summary keeps what was decided but not why the alternatives lost.
+6. **SY0209a, task offered by one person and claimed by another (People; ROUGE-1 0.553, 0.517 to 0.595).** Gold: Priya and Ben both offer to look into drop tests, and Ben gets it. Run 42 writes “the project manager assigned team members to investigate market costs, drop test standards, user preferences, and functional usability”; runs 43 and 45 also list the tasks with no owner, while runs 44 and 46 name Ben. The reference abstract names no owners either (“The project manager then assigned the preparation tasks”), so **the owner is lost despite a high ROUGE**. **Implication:** ROUGE can't see owners; the action items carry them.
 
 ### 7.7 Against the specification’s targets (Section 4)
 
@@ -160,7 +171,7 @@ From [docs/course/SPECIFICATION.md](docs/course/SPECIFICATION.md), Section 4. Th
 - **People most exposed:** someone named as a task owner in a meeting they did not attend. They can’t correct the item before it is approved, and the “assigned in their absence, pending” marking is not built (case 1).
 - **Overtrust:** the notes look polished and approval takes one click, so wrong items can be approved without a check.
 - **Fairness:** the groups needed to check native vs non-native speakers are too small (section 7.4).
-- **Data:** the synthetic meetings were written by `claude-opus-5-5` on 2026-10-31; their planned human review is [TO CONFIRM] in [docs/course/DATASHEET.md](docs/course/DATASHEET.md).
+- **Data:** the synthetic meetings were written by `claude-opus-5-5` on 2026-10-31. Reviewed Dec 13, 2026 by one person, Aatmaj Amol Salunke, with an AI assisted first pass (Claude): the meeting, summary abstract, action items and edge case tags (what the scores use) were all accepted and nothing was edited, so scores use `data/raw/`; transcripts, the other summary sections and Q&A facts were not reviewed, and with one reviewer there is no agreement score ([REVIEW_NOTES.md](5_data/synthetic/review/REVIEW_NOTES.md)).
 
 ## 9. Caveats and recommendations
 

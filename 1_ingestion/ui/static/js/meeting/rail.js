@@ -47,7 +47,7 @@ export function askView(ctx) {
       else thread.appendChild(h("div", { class: "bubble bubble--a" }, h("div", { text: m.answer }),
         m.answered_by ? h("div", { class: "fine answer-how", text: m.answered_by === "extractive"
           ? "Quoted from the best matching moment in approved minutes"
-          : m.answerable === false ? "The approved minutes don't answer this; closest sources below"
+          : m.answerable === false ? "The approved minutes don't answer this"
           : "Written by AI from the sources below, approved minutes only" }) : null,
         confidenceView(m.confidence),
         m.source_meetings.length ? h("div", { class: "sources", attrs: { "aria-label": "From these meetings" } }, m.source_meetings.map(sourceCard)) : null,
