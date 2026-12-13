@@ -12,6 +12,8 @@ Every run scores BOTH datasets by default (AMI, then the synthetic meetings), ea
     python 2_summarization/run.py --model textrank --split smoke --seed 7    # one seed: 7
     python 2_summarization/run.py --model bart --split smoke --seeds 3       # deep model (BART packages are in requirements.txt)
     python 2_summarization/run.py --model llm --split smoke                  # LLM rolling notes (needs ANTHROPIC_API_KEY; 1 seed by default)
+    LIVEMINUTES_LLM_CACHE_ONLY=1 python 2_summarization/run.py --model llm ... --results-dir <folder>
+                                       # replay every LLM call from <folder>/llm_cache.jsonl: no API call, no key
 
 Modes (--mode, default settings.MODE = recursive): "recursive" feeds the meeting in chunks and updates a summary
 so far after each, the way the live bot does; "full" gives the model the whole transcript at once.
@@ -126,12 +128,30 @@ def make_model(model_name, dataset, mode, no_wait=False, params=None):
         cfg["summary_words_hi"] = cfg["summary_words_hi"] or stats["p75"]
         if mode == "full":
             cfg["chunk_seconds"] = 10 ** 9   # one chunk: the whole transcript in one call
-        if no_wait:
+        if no_wait or CACHE_ONLY:
             cfg["min_seconds_between_calls"] = 0
-        return LLMSummarizer(cfg, speaker_names=ami.ROLE_NAMES), cfg
+        provider = CacheOnlyProvider(cfg["provider"], cfg["model"]) if CACHE_ONLY else None
+        return LLMSummarizer(cfg, speaker_names=ami.ROLE_NAMES, provider=provider), cfg
     from baselines.bart import BartSummarizer
     cfg = dict(settings.BART, mode=mode, **params)
     return BartSummarizer(cfg), cfg
+
+
+# LIVEMINUTES_LLM_CACHE_ONLY=1: every LLM call must come from the results folder's llm_cache.jsonl. No API is called
+# and no key is needed; a call that isn't in the file stops the run. This is how a fresh clone replays the committed
+# Gemini smoke run (6_evaluation/smoke_table.py).
+CACHE_ONLY = os.environ.get("LIVEMINUTES_LLM_CACHE_ONLY") == "1"
+
+
+class CacheOnlyProvider:
+    """Stands in for the API in a cache-only run: same name and model (so the cache keys match), never calls."""
+    def __init__(self, name, model):
+        self.name, self.model = name, model
+        self.usage = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "served_by": []}
+
+    def generate_json(self, system, user, schema, max_tokens):
+        raise SystemExit("LIVEMINUTES_LLM_CACHE_ONLY=1, but this LLM call is not in the results folder's "
+                         "llm_cache.jsonl. Run without it (with an API key) to make the call.")
 
 
 # Save every LLM call to a file as soon as it returns (results dir / llm_cache.jsonl), keyed by everything that

@@ -159,9 +159,10 @@ def sync(meeting_id):
     return kb.sync(meeting_id)
 
 
-def ask(question, meeting=None):
+def ask(question, meeting=None, scope=None):
+    """scope: the meeting ids the answer may come from, or None for all (see routes.ask_scope)."""
     lines = meeting.lines()[-CONTEXT_LINES:] if meeting is not None and getattr(meeting, "live", False) else []
-    out = _kb.ask(question, context_lines=lines)
+    out = _kb.ask(question, context_lines=lines, meeting_ids=scope)
     sources = [{"id": c["meeting_id"], "title": c["title"], "date": c["date"], "snippet": c["quote"],
                 "space": c.get("space", ""), "demo": c.get("demo", False),
                 "n": c["n"], "at": c["at"], "span": c["span"], "speaker": c["speaker"], "why": c["why"],

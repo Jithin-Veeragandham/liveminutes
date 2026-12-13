@@ -244,8 +244,13 @@ async def test_the_demo_meetings_load_and_answer_without_any_approval(env, monke
     try:
         assert len(knowledge._kb.demo_ids) == 20 and knowledge._kb.size() == 0
         assert "20 demo meetings" in adapters.ask_info()["note"]
-        csrf = await join(client, code, "Ann Lee")
-        out = await ask(client, csrf, "What did we decide about receipts at the kiosk?")
+        question = "What did we decide about receipts at the kiosk?"
+        r = await client.post(f"/live/{SID}/api/ask", json={"question": question},      # the organizer: every meeting
+                              headers={"X-CSRF-Token": access.ORGANIZER_TOKEN, "X-LM-Name": "Bob Stone"})
+        out = await r.json()
         assert out["source_meetings"] and out["source_meetings"][0]["space"] == "Demo: synthetic"
+        csrf = await join(client, code, "Ann Lee")                    # a participant: only their own meeting
+        out = await ask(client, csrf, question)                       # (THREAT_MODEL.md section 4)
+        assert not [s for s in out["source_meetings"] if s.get("space") == "Demo: synthetic"]
     finally:
         knowledge.stop()
