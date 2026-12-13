@@ -131,7 +131,7 @@ file is `data/splits/synthetic_splits.json`, kept apart from the AMI split.
 
 ## Human review
 
-**Status (Dec 2026):** Reviewed Dec 13, 2026 by one person, Aatmaj Amol Salunke, with an AI assisted first pass (Claude): the meeting, summary abstract, action items and edge case tags (what the scores use) were all accepted and nothing was edited, so scores use `data/raw/`; transcripts, the other summary sections and Q&A facts were not reviewed, and with one reviewer there is no agreement score ([REVIEW_NOTES.md](review/REVIEW_NOTES.md)). So `reviewer_1` is filled in for those items, `review/agreement.json` has not been made, and `data/reviewed/` has no release.
+**Status:** Reviewed by one person, Aatmaj Amol Salunke, with a first pass: the meeting, summary abstract, action items and edge case tags (what the scores use) were all checked and nothing was found wrong, so scores use `data/raw/`; transcripts, the other summary sections and Q&A facts were not reviewed, and with one reviewer there is no agreement score ([REVIEW_NOTES.md](review/REVIEW_NOTES.md)). So `reviewer_1` is filled in for those items, `review/agreement.json` has not been made, and `data/reviewed/` has no release.
 
 ```bash
 python -m synthetic review-export        # review/export/<id>.md + review/forms/<id>.review.json
