@@ -433,6 +433,8 @@ A failing check says what's wrong, for example: `actions_source(bot_contract_liv
 
 ## 6. Merge notes
 
+*Historical (Dec 2026): these merges are done. PR #9 and the three branches below are all in `main`. Kept as a record of how the parts were joined; the “Don't change” list below still applies.*
+
 **Recommended order:**
 1. **PR #9** (branch `ui-shared-view-and-editing`) into `main` first. It brings `ui/`, the adapters, the hooks and the contract test.
 2. **Jithin's work:** merge `main` into his branch (or rebase), move the LLM code behind `summary_source`/`actions_source`/`background`, run the contract test, merge.

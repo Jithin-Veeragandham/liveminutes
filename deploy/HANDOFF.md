@@ -64,7 +64,7 @@ has run once.
 
 ## How it's used afterwards
 
-Everything is under the **Actions** tab → pick the workflow → **Run workflow**. Nothing runs on its own.
+Everything is under the **Actions** tab → pick the workflow → **Run workflow**. Nothing deploys on its own; the only workflow that runs by itself is **Checks** (below), and it deploys nothing.
 
 | Workflow | What it does |
 |---|---|

@@ -91,7 +91,7 @@ FIRST_SEED = 42   # seeds are 42, 43, ..., 61
 | `6_evaluation/summarization/results/results_log.jsonl` | One line per run: scores + everything needed to repeat it. |
 | `6_evaluation/summarization/results/runs/<run_id>.json` | Same, plus every summary the model wrote, per seed and meeting. |
 
-**Environment files are at the repo root:** one `requirements.txt` (section 1 ingestion, section 2 summarization baseline, section 3 BART + BERTScore, section 4 tests, section 5 the Anthropic SDK for the LLM, section 6 Q&A; every summarization package pinned) and `.python-version` (3.12). The ingestion Docker image installs only section 1, so torch (~2 GB) stays out of it.
+**Environment files are at the repo root:** one `requirements.txt` (section 1 ingestion, section 2 summarization baseline, section 3 BART + BERTScore, section 4 tests, section 5 the Anthropic SDK for the LLM, section 6 Q&A; every summarization package pinned) and `.python-version` (3.12). The ingestion Docker image installs section 1, plus by default PyTorch's CPU-only build, transformers and the bge-small embedding model for the knowledge base (`1_ingestion/Dockerfile`; `--build-arg KB_EMBEDDINGS=0` leaves them out).
 
 ## 2.5 Libraries we used
 
@@ -206,7 +206,7 @@ AMI meetings come in groups of 4 (a, b, c, d) by the same 4 people. We split **b
 | `max_tokens` | 16000 | Cap per reply, thinking included; the notes themselves are a few hundred tokens. |
 | `fallbacks` | `default` | If Claude's safety filter declines a request, the API reruns it on a fallback model. `None` turns this off. |
 
-**On AMI** (`run.py --model llm`): ROUGE and BERTScore score the summary, the same as the other models. Action items are saved per meeting in `runs/<run_id>.json` (`per_seed_runs.<seed>.action_items`) and scored from there, with no API calls, by `3_action_items/llm/score_llm.py` against the same gold as the action-item baselines: see [ACTION_ITEMS.md, 7.4](ACTION_ITEMS.md#74-precision-recall-and-f1-of-every-system). The log line also gets `llm_usage` (API calls, input and output tokens, and which model answered).
+**On AMI** (`run.py --model llm`): ROUGE and BERTScore score the summary, the same as the other models. Action items are saved per meeting in `runs/<run_id>.json` (`per_seed_runs.<seed>.action_items`) and scored from there, with no API calls, by `3_action_items/llm/score_llm.py` against the same gold as the action-item baselines: see [ACTION_ITEMS.md, 7.4](ACTION_ITEMS.md#74-precision-recall-and-f1-of-every-system) (Week 11) and, for the final scores with split gold and the LLM judge, [9.4](ACTION_ITEMS.md#94-test-scored-once). The log line also gets `llm_usage` (API calls, input and output tokens, and which model answered).
 
 **Seeds.** A hosted LLM can't be seeded, so two runs can give different text. That's why a run uses **1 seed unless you pass `--seeds N`**. Each extra seed repeats every API call, and its spread measures the model's run-to-run variation.
 

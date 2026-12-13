@@ -54,7 +54,7 @@
 
 - **AMI's tasks are said indirectly and summarized coarsely.** A system that reads the whole closing part of the meeting ("so for next time: the industrial designer, the components concept; the user interface designer, ...") and writes one item per role would fit AMI's gold much better than line-by-line rules or classification. That's what the LLM should do.
 - **Dropped and reassigned tasks need the whole meeting.** "Let's leave that one for now" without the task's words, or a reassignment several minutes later, needs memory of all open tasks.
-- **Matching:** the 0.70 cosine threshold gives some lucky matches and misses some paraphrases (0.69). Reading the matched pairs in `results/runs/<run_id>.json` is the way to check a surprising number.
+- **Matching:** the 0.70 cosine threshold gives some lucky matches and misses some paraphrases (0.69). Reading the matched pairs in `results/runs/<run_id>.json` is the way to check a surprising number. *(Update, Dec 2026: this is a dev record from before Week 11. Matching has since moved to an LLM judge, with the cosine step kept as a first pass: [docs/ACTION_ITEMS.md, 9.2](../../docs/ACTION_ITEMS.md#92-change-2-matching-by-an-llm-judge).)*
 
 ## Not changed after seeing eval / test (reported only)
 

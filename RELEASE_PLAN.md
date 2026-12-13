@@ -162,3 +162,16 @@ All models, test split, 5 seeds for Gemini (ROUGE-1 / BERTScore; `2_summarizatio
 .venv/bin/python 2_summarization/run.py --model llm --split eval --mode recursive --params 2_summarization/tuning/configs/llm_live_120s.json --tag band --seed N --bertscore --results-dir 2_summarization/tuning/results/eval_band/seedN
 ```
 
+
+## 7. Update after Week 11: action items scored again (2026-12-07 and 08)
+
+The action-item numbers in sections 2 and 5 are the Week 11 ones. After Week 11, three changes were made to how action items are scored, and the final numbers come from a new 5-seed run. Details and every number: [docs/ACTION_ITEMS.md, section 9](docs/ACTION_ITEMS.md#9-changes-after-week-11).
+
+- **What changed:** one gold item per task (“split gold”), and matching by an LLM judge (`gemini-3.6-flash`) instead of cosine similarity. A third change, a new Gemini prompt for tasks, was tried on dev and not kept.
+- **Final runs:** Gemini with the release (`band`) prompt, live 120 s, 5 seeds (42–46), in `2_summarization/tuning/results/eval_band_rerun/seed<N>/` (run at `1aee9b0`, scored at `d31c962`).
+- **Final action-item F1 (test, 5 seeds pooled):** 0.26 [0.09, 0.40] on AMI and 0.86 [0.82, 0.91] on synthetic; wrong owner on the People slice 2.3% [0.0%, 5.7%]. These are the numbers in the [README, section 9](README.md#9-final-demo-the-deployed-app).
+- **Reproduce** (no API calls; reads the saved runs and the judge’s saved answers):
+  ```
+  .venv/bin/python 3_action_items/llm/score_llm.py --runs-dir 2_summarization/tuning/results/eval_band_rerun --no-log
+  .venv/bin/python 6_evaluation/action_items/owner_slice.py --report
+  ```

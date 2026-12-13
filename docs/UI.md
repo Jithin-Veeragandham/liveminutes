@@ -352,7 +352,7 @@ From the repo root (packages: `requirements.txt` section 4):
 
 **Sharing, the cloud and the knowledge base:**
 - `tests/test_share.py`: the link and code in the meeting chat (once per meeting, no public address, Make a new code), yes on behalf of someone else, two LiveMinutes bots in one call, `tunnel.sh`, the gap between bot messages.
-- `tests/test_cloud_features.py`: the End button, the per-meeting Gemini key and update interval, the login proxy's organizer header, the model a finished meeting shows, the log line of a switch to the baseline.
+- `tests/test_cloud_features.py`: the Stop LiveMinutes button, the per-meeting Gemini key and update interval, the login proxy's organizer header, the model a finished meeting shows, the log line of a switch to the baseline.
 - `tests/test_knowledge.py`: the knowledge base through the real API (keyword-only): nothing answered before everyone approves, withdrawals, the organizer's close, deletion, Postgres or memory store, the demo meetings.
 - `tests/e2e/test_share_e2e.py`: a real meeting without a public address: the warning, no link posted, then **Make a new code** posts it.
 - `tests/e2e/test_tunnel.py`: two participants through a real Cloudflare quick tunnel (skipped without `cloudflared`).

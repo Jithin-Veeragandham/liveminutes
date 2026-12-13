@@ -359,7 +359,7 @@ Rerun on 2026-12-06 at commit `b6717c4` (no uncommitted changes; the same number
 - **Owner unclear share:** the share of matched items whose gold owner is unclear or none. These items are kept out of the wrong owner rate.
 - **No confidence score:** none of the systems gives one, so every matched item counts.
 - **Intervals:** brackets are 95% bootstrap intervals over meetings (B = 2000). For Gemini, counts are the mean per run, the rates are the mean ± SD over its 5 seeds, and the interval pools the seeds per meeting, as in 7.4.
-- **Log:** [`results/owner_slice/results_log.jsonl`](../6_evaluation/action_items/results/owner_slice/results_log.jsonl), runs `20261206T215729Z_*`, commit `c63527f`, no uncommitted changes. Every matched item is in `results/owner_slice/runs/`. `owner_slice.py --report` prints this table again.
+- **Log:** [`results/owner_slice/results_log.jsonl`](../6_evaluation/action_items/results/owner_slice/results_log.jsonl), runs `20261206T215729Z_*`, commit `c63527f`, no uncommitted changes. Every matched item is in `results/owner_slice/runs/`. This is the Week 11 table, kept as the record of that decision. `owner_slice.py --report` now prints the table after the Week 11 changes (split gold and the LLM judge), the one in [9.4](#94-test-scored-once).
 
 | System | Part | Matched items | Gold names an owner | Wrong owner (no owner given) | Wrong owner rate [95% CI] | Gold owner unclear or none | Owner unclear share [95% CI] |
 |---|---|---|---|---|---|---|---|

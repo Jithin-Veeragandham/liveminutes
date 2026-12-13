@@ -13,7 +13,7 @@ starts a deploy, from a computer or from GitHub.
 | | |
 |---|---|
 | **Site** | `https://liveminutes.duckdns.org` (`terraform output url`; without `domain` set, `https://<ip>.sslip.io`) |
-| **Organizer pages** (`/live`, Send bot, Share, End) | Google sign-in, only for the accounts in `allowed_emails` |
+| **Organizer pages** (`/live`, Send bot, Share, Stop LiveMinutes) | Google sign-in, only for the accounts in `allowed_emails` |
 | **Participant pages** (`/m/<meeting>`) | Public; protected by each meeting's access code, as on a laptop. The bot posts only this link in the meeting chat: a signed-in organizer who opens it goes on to their own view (`/live/<meeting>`) |
 | **Cost** | ~$68/month base from the free-trial credit, since the nightly sleep is off for now (~$44 with it on: main VM ~$28 for 14 h a day, Cloud SQL ~$10, disks ~$2, IP ~$3.6, registry ~$0.5), plus ~$0.07/hour per bot server while one runs (only when 2+ meetings run at once). The budget alert's `monthly_budget_usd` is 40 (the default), below the always-on base |
 | **Capacity** | 1 meeting on the main VM, plus 2 per bot server, up to 3 bot servers: 7 meetings at once (`max_launchers`, `bots_per_launcher`) |
@@ -181,7 +181,7 @@ workflow**). Both run the same scripts.
   test evals measured, and a quarter of the Gemini calls).
 - **Pause / Resume:** the header button (or the banner, or ⌘K) stops recording; the bot posts "Paused by …" in the
   chat, and nothing is recorded or transcribed until someone resumes.
-- **End:** on a running meeting's header, the organizer's **End** button makes the bot leave. The meeting then
+- **Stop LiveMinutes:** on a running meeting's header, the organizer's **Stop LiveMinutes** button makes the bot leave. The meeting then
   ends as usual: last notes update, everything kept.
 
 ## Rollback
