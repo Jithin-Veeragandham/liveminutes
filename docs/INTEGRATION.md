@@ -168,6 +168,7 @@ Build `Meeting(bridge, meeting_id)` from these.
 
 - `source_meetings[].id` is a meeting id; `date` is `YYYY-MM-DD`; `snippet` is optional.
 - `meeting` is the meeting the question was asked from (you may ignore it).
+- `scope` (optional third argument): the meeting ids the answer may come from. The route passes `{meeting.sid}` for a participant and `None` (every meeting) for the organizer, so a participant only gets answers from their own meeting ([THREAT_MODEL.md section 4](../THREAT_MODEL.md#4-tested-defense)).
 - Answer **only from approved minutes** (section 4). Before citing a meeting, check that `ui.approved_minutes(meeting_id)` is still not `None`: someone may have said no since, which deletes the meeting.
 
 `ask_info()` returns `{"sample": false, "note": "", "suggestions": ["What did we decide about …?", …]}`. While `sample` is `true`, the Ask panel shows "Preview · sample data".

@@ -204,19 +204,27 @@ class KnowledgeBase:
         return done
 
     # ---------- reads
-    def ask(self, question, context_lines=None, now=None, k=5):
-        """-> {"answer", "confidence", "citations", "debug"}. context_lines: the live meeting's latest lines."""
+    def ask(self, question, context_lines=None, now=None, k=5, meeting_ids=None):
+        """-> {"answer", "confidence", "citations", "debug"}. context_lines: the live meeting's latest lines.
+        meeting_ids: answer only from these meetings (a participant's own meeting), or None for every meeting.
+        Retrieval searches only these, and anything else is dropped again before the answer is written, so no
+        other meeting's text reaches the answer LLM (THREAT_MODEL.md, threat #7)."""
+        scope = None if meeting_ids is None else set(meeting_ids)
         with self._lock:
             context = [f"[{mmss(l['start'])}] {l['speaker']}: {l['text']}" for l in (context_lines or [])]
             results = self.retriever.retrieve(question, k=k * 2, now=now or datetime.now().astimezone(),
-                                              context=context or None)
+                                              context=context or None, meeting_ids=scope)
             debug = self.retriever.last_debug
-            results = [r for r in results                       # still approved? (demo meetings need no approval)
-                       if r["meeting_id"] in self.demo_ids or self.lookup(r["meeting_id"]) is not None][:k]
+            results = [r for r in results
+                       if (scope is None or r["meeting_id"] in scope)                   # in the asker's scope?
+                       and (r["meeting_id"] in self.demo_ids or self.lookup(r["meeting_id"]) is not None)][:k]  # still approved? (demo meetings need no approval)
             for r in results:
                 r["line_ids"] = list(self.store.chunk(r["chunk_id"]).utterance_uids)
             conf = self.confidence.score(question, results)
             meta, items = dict(self.meta), dict(self.items)
+            if scope is not None:
+                meta = {mid: v for mid, v in meta.items() if mid in scope}
+                items = {mid: v for mid, v in items.items() if mid in scope}
         llm = None
         if self.answerer and results:        # outside the lock: an LLM call takes seconds
             try:

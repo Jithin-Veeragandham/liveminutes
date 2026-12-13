@@ -7,8 +7,9 @@ Check your code against the contract:  .venv/bin/python -m pytest 1_ingestion/te
       SYNC and FAST (well under 50 ms): called every time a meeting page is built, which is on page load and
       on every live update for every viewer (several times a second in a busy meeting). Never call an LLM
       here: run it in background() and return your cached result.
-  ask_source(question, meeting)    -> {"question", "answer", "source_meetings": [...], "sample": bool}
+  ask_source(question, meeting, scope=None) -> {"question", "answer", "source_meetings": [...], "sample": bool}
       Called once per question. Sync (runs in a thread) or async; may be slow (an LLM call is fine).
+      scope: the meeting ids to answer from ({this meeting} for a participant), None = every meeting.
   ask_info()                       -> {"sample": bool, "note": str, "suggestions": [str]}: the Ask panel's label
   minutes_approved(meeting_id, record) / minutes_unapproved(meeting_id)
       Hooks for the knowledge base: index ONLY approved minutes. Called in the background (sync ones in a
@@ -134,13 +135,15 @@ def _sample_answer(question):
             "sample": True, "note": SAMPLE_ASK_NOTE}
 
 
-def ask_source(question, meeting=None):
+def ask_source(question, meeting=None, scope=None):
     """An answer about past meetings, from the knowledge base of approved minutes (ui/knowledge.py):
     {"question", "answer", "source_meetings": [{"id", "title", "date", "snippet", "at", "why", ...}],
-     "confidence": {"score", "label", "explanation"}, "sample": false}. Sample answers until it is ready."""
+     "confidence": {"score", "label", "explanation"}, "sample": false}. Sample answers until it is ready.
+    scope: the meeting ids the asker may get answers from (a participant: their own meeting), or None for every
+    approved meeting (the organizer). Set by the route (routes.ask_scope)."""
     if not knowledge.ready():
         return _sample_answer(question)
-    return knowledge.ask(question, meeting)
+    return knowledge.ask(question, meeting, scope=scope)
 
 
 def ask_info():

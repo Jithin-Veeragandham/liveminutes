@@ -794,7 +794,7 @@ async def test_a_slow_or_async_ask_source_does_not_block_the_bridge(env, monkeyp
     _, client, _, code = env
     csrf = await join(client, code, "Ann Lee")
 
-    def slow(question, meeting):  # e.g. an LLM call
+    def slow(question, meeting, scope=None):  # e.g. an LLM call
         time.sleep(0.8)
         return {"question": question, "answer": "slow", "source_meetings": [], "sample": False}
     monkeypatch.setattr(adapters, "ask_source", slow)
@@ -805,7 +805,7 @@ async def test_a_slow_or_async_ask_source_does_not_block_the_bridge(env, monkeyp
     assert time.monotonic() - t0 < 0.4                                   # the page still answers meanwhile
     assert (await (await asking).json())["answer"] == "slow"
 
-    async def fast(question, meeting):
+    async def fast(question, meeting, scope=None):
         return {"question": question, "answer": "async", "source_meetings": [], "sample": False}
     monkeypatch.setattr(adapters, "ask_source", fast)
     r = await client.post(f"/m/{SID}/api/ask", json={"question": "hi"}, headers={"X-CSRF-Token": csrf})
@@ -819,7 +819,7 @@ async def test_answers_are_kept_and_people_can_vote_on_them(env, monkeypatch):
     csrf = await join(client, code, "Ann Lee")
     hdr = {"X-CSRF-Token": csrf}
 
-    def answer(question, meeting):
+    def answer(question, meeting, scope=None):
         return {"question": question, "answer": "We chose oak.", "sample": False,
                 "source_meetings": [{"id": "bot_other", "title": "Design review"}],
                 "confidence": {"score": 0.81, "label": "high", "explanation": ""}, "answered_by": "extractive"}

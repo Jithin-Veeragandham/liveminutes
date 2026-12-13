@@ -188,6 +188,27 @@ class Viewer:
         return {"role": self.role, "name": self.name, "can_edit": self.can_edit, "csrf": self.csrf()}
 
 
+# Which meetings Ask may answer from (THREAT_MODEL.md, threat #7; specification AC5). Anyone with the link and code
+# is a participant, guests included, and a name is not a login, so a participant gets answers from this meeting's
+# approved minutes only. The organizer keeps every approved meeting (and the demo set).
+PARTICIPANT_ASK_NOTE = ("Answers come only from this meeting's approved minutes, once everyone has approved them. "
+                        "Other meetings are not searched.")
+
+
+def ask_scope(m, v):
+    """None = every approved meeting (the organizer); else the set of meeting ids this viewer may ask about."""
+    return None if v.role == "organizer" else {m.sid}
+
+
+def ask_info_for(v):
+    """The Ask panel's note and suggested questions for this viewer. The suggestions are about the demo meetings,
+    which a participant can't search, so a participant gets none."""
+    info = adapters.ask_info()
+    if v.role == "organizer" or info.get("sample"):
+        return info
+    return {**info, "note": PARTICIPANT_ASK_NOTE, "suggestions": []}
+
+
 # ================= pages =================
 
 def page(template, title, entry, config, body_class=""):
@@ -302,7 +323,7 @@ def setup(app, bridge):
             "presence": hub.presence(m.sid),
             "me": v.info(),
             "log": {"changes": len({e["change"] for e in log.entries}), "people": log.people()},
-            "ask": adapters.ask_info(),
+            "ask": ask_info_for(v),
         }
         if v.role == "organizer":
             activity = m.activity()
@@ -647,10 +668,12 @@ def setup(app, bridge):
         question = " ".join(str((await body_of(request, 4000)).get("question", "")).split())[:300]
         if not question:
             raise fail(400, "invalid", "Type a question.")
+        scope = ask_scope(m, v)
         if asyncio.iscoroutinefunction(adapters.ask_source):
-            answer = await adapters.ask_source(question, m)
+            answer = await adapters.ask_source(question, m, scope=scope)
         else:  # a sync ask_source (an LLM call, say) runs in a thread, so the bridge keeps serving meanwhile
-            answer = await asyncio.get_running_loop().run_in_executor(None, adapters.ask_source, question, m)
+            answer = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: adapters.ask_source(question, m, scope=scope))
         if isinstance(answer, dict) and m.exists:   # kept with the meeting, so the answer can get feedback
             answer = {**answer, "answer_id": askfeedback.record_answer(m.sid, v.name or "", v.role, question, answer)}
         return web.json_response(answer)
