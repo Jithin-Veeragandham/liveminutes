@@ -21,7 +21,7 @@ same downstream code reads both.
   data/reviewed/   human-reviewed releases (v1/, v2/, ...), each immutable. None made: the review edited nothing (only .gitkeep)
   data/splits/     synthetic_splits.json (separate from the AMI split)
   review/          export/*.md (readable transcripts), forms/*.review.json, REVIEW_NOTES.md, first_pass_check.py +
-                   first_pass_flags.json (the AI assisted first pass), agreement.json (not made: one reviewer)
+                   first_pass_flags.json, agreement.json (not made: one reviewer)
   samples/         committed dry run: samples/cache + samples/raw
   tests/           byte-identical rebuild test + unit tests
 ```
