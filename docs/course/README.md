@@ -14,5 +14,5 @@ The documents we handed in for the course, plus the files built from them for th
 Related files elsewhere in the repo:
 
 - [MODEL_CARD.md](../../MODEL_CARD.md): the final model, its results, and how they compare with the specification’s targets.
-- [THREAT_MODEL.md](../../THREAT_MODEL.md): threats, the two most likely, and the tested defense.
+- [THREAT_MODEL.md](../../THREAT_MODEL.md): threats, the two most likely, and the defense against #7, still to decide with the team.
 - [docs/storyboards/built/](../storyboards/built/): screenshots of the built action-item storyboards.

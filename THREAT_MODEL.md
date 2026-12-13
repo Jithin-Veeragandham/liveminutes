@@ -4,7 +4,7 @@ How LiveMinutes can be attacked or misused, grouped by the categories of Paperno
 
 LiveMinutes trains no model. Its closest thing to training data is the **knowledge base of approved meetings**: Ask answers from it, and each live update builds on the minutes so far. So attacks that plant false records there are listed as training-time (poisoning) attacks.
 
-Line numbers are for main at `e12dd7f` (Dec 8, 2026). This is from a read-only review of the code; only the defense in the last section was tested.
+Line numbers are for main at `e12dd7f` (Dec 8, 2026). This is from a read-only review of the code. No defense against #7 is in place yet: which one to build and test is still to decide (section 4).
 
 ---
 
@@ -37,7 +37,7 @@ Line numbers are for main at `e12dd7f` (Dec 8, 2026). This is from a read-only r
 
 | # | Attacker | How | Current protection | Harm |
 |---|---|---|---|---|
-| 7 | **Cross-meeting disclosure via Ask** (“a malicious knowledge-base question”) by any code holder, guests included | `/m/<id>/api/ask` → `retrieve(...)` with **no meeting filter** (`4_qa/service.py:210`). Extractive answers quote lines word for word | Only checks the meeting is still approved | Other teams’ transcripts readable; membership inference (was this topic discussed anywhere?); copies stay in `ask.jsonl` after the source meeting is deleted |
+| 7 | **Cross-meeting disclosure via Ask** (“a malicious knowledge-base question”) by any code holder, guests included | `/m/<id>/api/ask` → `retrieve(...)` with **no meeting filter** (`4_qa/service.py:210`). Extractive answers quote lines word for word | **No defense in place yet** (section 4). Ask only checks the meeting is still approved | Other teams’ transcripts readable; membership inference (was this topic discussed anywhere?); copies stay in `ask.jsonl` after the source meeting is deleted |
 | 6 | **Consent bypass** | Anyone present can vouch “<name> yes” for anyone (`bridge.py:226-230`); Teams mixed audio skips the per-person check (`bridge.py:403-404`) | Vouches are announced; any “no” wipes everything | Recording someone who never agreed |
 | 9 | **Code guessing or leaking** | 6 characters from 31 symbols, PBKDF2; rate limit keyed on a client-sent `Cf-Connecting-Ip` header (`access.py:243-244`) | The organizer can rotate the code | Guessing isn’t feasible; a leaked chat line gives full access. (Also availability: anyone can lock out code entry for an hour) |
 | 10 | **Route authorization** | Port 8776 inside the network trusts the Host header (`access.py:239`); `/webhook` has no signature check (`bridge.py:140-147`) | Only 80 and 443 are open to the internet | Lateral movement inside the network; a forged chat “yes” (also integrity) |
@@ -53,11 +53,11 @@ Line numbers are for main at `e12dd7f` (Dec 8, 2026). This is from a read-only r
 
 ## 3. The two most likely in a real deployment
 
-1. **#7, cross-meeting disclosure through Ask** (confidentiality). It needs no bad intent: any guest gets a code in chat, and an ordinary question can quote another team’s transcript. It also breaks the specification’s **AC5** (“none come from a meeting the user did not attend”, [docs/course/SPECIFICATION.md](docs/course/SPECIFICATION.md)).
+1. **#7, cross-meeting disclosure through Ask** (confidentiality). It needs no bad intent: any guest gets a code in chat, and an ordinary question can quote another team’s transcript. It also breaks the specification’s **AC5** (“none come from a meeting the user did not attend”, [docs/course/SPECIFICATION.md](docs/course/SPECIFICATION.md)). No defense is in place yet (section 4).
 2. **#3 and #4, impersonation leading to forged approvals and knowledge-base poisoning** (integrity). One dropdown, no skill, no trace.
 
 #1, spoken prompt injection, is the one people will try in a demo. Its harm is limited by review and by the lack of tools, and its lasting damage goes through #4.
 
 ## 4. Tested defense
 
-> **[TO FILL from PR B]** The defense against #7: limit Ask so a participant only gets answers from their own meeting, and organizers keep all meetings. Before and after leak rates, and the test file paths, go here.
+> **[TO DECIDE with the team]** Which defense to build and test against #7. We tried limiting a participant to their own meeting, but a meeting only enters the knowledge base after approval, so participants could ask almost nothing. Options: (a) only meetings the asker's name attended, plus the demo meetings; (b) Ask for the organizer only; (c) keep Ask open and report the risk.
