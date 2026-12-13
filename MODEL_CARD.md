@@ -160,7 +160,7 @@ From [docs/course/SPECIFICATION.md](docs/course/SPECIFICATION.md), Section 4. Th
 - **People most exposed:** someone named as a task owner in a meeting they did not attend. They can’t correct the item before it is approved, and the “assigned in their absence, pending” marking is not built (case 1).
 - **Overtrust:** the notes look polished and approval takes one click, so wrong items can be approved without a check.
 - **Fairness:** the groups needed to check native vs non-native speakers are too small (section 7.4).
-- **Data:** the synthetic meetings were written by `claude-opus-5-5` on 2026-10-31; their planned human review is [TO CONFIRM] in [docs/course/DATASHEET.md](docs/course/DATASHEET.md).
+- **Data:** the synthetic meetings were written by `claude-opus-5-5` on 2026-10-31. Reviewed Dec 13, 2026 by one person, Aatmaj Amol Salunke, with an AI assisted first pass (Claude): the meeting, summary abstract, action items and edge case tags (what the scores use) were all accepted and nothing was edited, so scores use `data/raw/`; transcripts, the other summary sections and Q&A facts were not reviewed, and with one reviewer there is no agreement score ([REVIEW_NOTES.md](5_data/synthetic/review/REVIEW_NOTES.md)).
 
 ## 9. Caveats and recommendations
 
