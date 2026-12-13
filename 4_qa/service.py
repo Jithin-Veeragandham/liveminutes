@@ -227,9 +227,11 @@ class KnowledgeBase:
         out = compose(question, results, meta, items, conf, top=5 if llm else 3, answer=llm["answer"] if llm else "")
         out["answered_by"] = "extractive"
         if llm:
+            # Not answerable (off topic, or the minutes don't say): no citations, so nothing looks like it came
+            # from a meeting. Otherwise the sources it cited, or the first 3 if it cited none.
             cited = [c for c in out["citations"] if c["n"] in llm["sources"]]
-            out.update(answer=llm["answer"], citations=cited or out["citations"][:3], answered_by=self.answerer.version,
-                       answerable=llm["answerable"])
+            out.update(answer=llm["answer"], answered_by=self.answerer.version, answerable=llm["answerable"],
+                       citations=(cited or out["citations"][:3]) if llm["answerable"] else [])
         for c in out["citations"]:
             c["demo"] = c["meeting_id"] in self.demo_ids   # demo meetings have no page in the app to open
         out["debug"] = {"candidates": debug.get("candidates"), "meetings": debug.get("meetings"),

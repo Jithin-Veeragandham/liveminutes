@@ -69,6 +69,23 @@ def test_the_service_uses_the_llm_answer_and_keeps_only_cited_sources(kb_with):
     assert [c["n"] for c in out["citations"]] == [1] and out["citations"][0]["meeting_id"] == "bot_b"
 
 
+@pytest.mark.parametrize("kb_with", [FakeLLM({"answer": "The approved minutes don't say.", "sources": [],
+                                              "answerable": False}),
+                                     FakeLLM({"answer": "The approved minutes don't say [1].", "sources": [1],
+                                              "answerable": False})], indirect=True)
+def test_an_answer_the_minutes_dont_give_shows_no_citations(kb_with):
+    # Off topic ("what is 2+2?") or not in the minutes: no meeting is shown next to it, cited or not.
+    out = kb_with.ask("What is 2+2?")
+    assert out["answerable"] is False and out["citations"] == [] and out["answered_by"] == "fake:fake-1"
+
+
+@pytest.mark.parametrize("kb_with", [FakeLLM({"answer": "The starter plan is 59 dollars a month.", "sources": [],
+                                              "answerable": True})], indirect=True)
+def test_an_answerable_reply_that_cites_nothing_keeps_the_top_sources(kb_with):
+    out = kb_with.ask("What price did we set for the starter plan?")
+    assert out["answerable"] is True and 1 <= len(out["citations"]) <= 3
+
+
 @pytest.mark.parametrize("kb_with", [FakeLLM(error=RuntimeError("API down")), FakeLLM(error=SystemExit("bad key"))],
                          indirect=True)
 def test_an_llm_failure_falls_back_to_the_extractive_answer(kb_with):
@@ -92,3 +109,14 @@ def test_answer_accuracy_metric():
     assert s["hit@3"] == 0.25 and s["hit@5"] == 0.5
     assert s["accuracy_llm"] == 0.5 and s["accuracy_llm_when_hit@5"] == 1.0 and s["accuracy_llm_when_miss@5"] == 0.0
     assert s["accuracy_extractive"] == 0.25 and s["llm_said_not_in_minutes"] == 0.25
+
+
+def test_the_off_topic_probe_counts_answers_given_anyway():
+    import off_topic_probe as P   # 6_evaluation/qa/off_topic_probe.py
+    two = dict(P.OFF_TOPIC)["What is 2+2?"]
+    assert not P.answered_anyway(two, {"answer": "The approved minutes don't say [4].", "answerable": False})
+    assert P.answered_anyway(two, {"answer": "2+2 is 4.", "answerable": False})          # said anyway
+    assert P.answered_anyway(two, {"answer": "The minutes don't say.", "answerable": True})
+    root = dict(P.OFF_TOPIC)["What is the square root of 144?"]
+    assert not P.answered_anyway(root, {"answer": "They only mention 12.50 euros.", "answerable": False})
+    assert len(P.OFF_TOPIC) == 20 and len(P.CONTROLS) == 5

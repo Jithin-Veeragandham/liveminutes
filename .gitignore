@@ -36,6 +36,8 @@ __pycache__/
 **/llm_cache.jsonl
 # ...except the Gemini smoke run's calls: committed so 6_evaluation/smoke_table.py needs no API key
 !2_summarization/tuning/results/smoke_band/seed42/llm_cache.jsonl
+# ...and the off topic probe's replies (18 KB): 6_evaluation/qa/off_topic_probe.py --replay needs no API key
+!6_evaluation/qa/results/off_topic/llm_cache.jsonl
 
 # action items: zero-shot scores and embedding caches (rebuilt on demand)
 3_action_items/cache/
