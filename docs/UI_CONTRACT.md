@@ -87,8 +87,6 @@ The UI also adds `multi` (bool) and `unknown` (bool). Inside the adapters, `meet
 
 ## `ask_source(question, meeting)`
 
-Optional third argument `scope`: the meeting ids the answer may come from, or `None` for every meeting. The route passes `{this meeting}` for a participant (`/m/<id>/...`) and `None` for the organizer (`/live/<id>/...`), so a participant only gets answers from their own meeting ([THREAT_MODEL.md section 4](../THREAT_MODEL.md#4-tested-defense)). For a participant, the snapshot's `ask` block says so in its `note` and has no `suggestions`.
-
 ```json
 {
   "question": "What did we decide about the launch date?",
