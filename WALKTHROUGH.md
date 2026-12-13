@@ -27,4 +27,4 @@ git push origin walkthrough-v1
 - [x] Smoke test runs in under 5 minutes, no GPU, no credentials (30 to 40 s the first time, mostly the data download; about 5 s after)
 - [x] No secrets, credentials or restricted data in the repo or its history
 - [x] Dataset licence in the repo: `5_data/ami/LICENSE_AMI.txt`
-- [ ] A teammate who didn't write the pipeline has cloned fresh and run the README command
+- [x] A teammate who didn't write the pipeline has cloned fresh and run the README command: Aatmaj Amol Salunke cloned fresh on Dec 13, 2026 at commit `3724949` and ran the README command: 18 s (first run, with the 23 MB data download; 5 s the second time), output matched the README.
