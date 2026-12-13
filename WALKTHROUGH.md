@@ -1,5 +1,7 @@
 # Week 8 walkthrough: fixes
 
+*Status (Dec 2026): this template was never filled in after the Week 8 meeting, and the `walkthrough-v1` tag below was never created. Later tags: `week11-release` and `week13-demo`. Kept as the Week 8 checklist.*
+
 Fill this in **within 24 hours after the meeting** with the instructor. Commit each agreed fix on its own, then add a row with that commit's hash (`git log --oneline -1`). When every fix is in, tag the final commit and send the repo link + tag:
 
 ```bash

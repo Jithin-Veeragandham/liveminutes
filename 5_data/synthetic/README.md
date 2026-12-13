@@ -18,9 +18,9 @@ same downstream code reads both.
   src/synthetic/   plan, prompts, llm, cache, assemble, validate, pipeline, splits, review, ami, CLI
   cache/           raw LLM requests + responses (COMMITTED; source of truth for rebuilds)
   data/raw/        dataset built from cache (meetings/, index.json, plan.json, validation_report.json, manifest.json)
-  data/reviewed/   human-reviewed releases (v1/, v2/, ...), each immutable
+  data/reviewed/   human-reviewed releases (v1/, v2/, ...), each immutable. None made yet (only .gitkeep)
   data/splits/     synthetic_splits.json (separate from the AMI split)
-  review/          export/*.md (readable transcripts), forms/*.review.json, agreement.json
+  review/          export/*.md (readable transcripts), forms/*.review.json, agreement.json (not made yet)
   samples/         committed dry run: samples/cache + samples/raw
   tests/           byte-identical rebuild test + unit tests
 ```
@@ -129,6 +129,8 @@ each series covers all of its feature's scenarios, every split also contains eve
 file is `data/splits/synthetic_splits.json`, kept apart from the AMI split.
 
 ## Human review
+
+**Status (Dec 2026):** the forms in `review/forms/` are exported but their reviewer fields are not filled in, `review/agreement.json` has not been made, and `data/reviewed/` has no release, so every score uses `data/raw/`. [TO CONFIRM with Jithin: review method and record]
 
 ```bash
 python -m synthetic review-export        # review/export/<id>.md + review/forms/<id>.review.json

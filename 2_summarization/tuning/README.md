@@ -50,6 +50,8 @@ mean of the two datasets, so each counts equally.
 | `*.log` | Console output of the scripts. Gitignored |
 | `eval/results_log.jsonl`, `eval/runs/` | Test-split runs of `run.py` (default and tuned TextRank and BART, the Week 11 LLM runs): the same record as the main results log, with seeds, hashes and groups |
 | `eval_band/seed<N>/` | The LLM's live-mode test runs with the current prompt, one folder per seed |
+| `eval_band_rerun/seed<N>/` | The final rerun of the same setup (Dec 2026, commit `1aee9b0`): its action items are the final action-item scores ([docs/ACTION_ITEMS.md, 9.4](../../docs/ACTION_ITEMS.md#94-test-scored-once)) |
+| `dev_actions/band/`, `dev_actions/rolelist/` | Dev runs comparing the release prompt with a prompt that hands out tasks as a list (not kept; [docs/ACTION_ITEMS.md, 9.3](../../docs/ACTION_ITEMS.md#93-change-3-geminis-prompt-tasks-handed-out-as-a-list-not-kept)) |
 | `prompt_dev/<variant>/` | Dev results of the prompt comparison (`small_ami.json`, `small_synthetic.json`) |
 | `gemini_seed_spread.md` | Spread of the Week 11 LLM runs across seeds 42–46 |
 | `**/llm_cache.jsonl` | Every LLM call (prompt and reply), for resuming and replaying. Gitignored |
