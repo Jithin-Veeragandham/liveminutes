@@ -396,3 +396,33 @@ From a computer with `gcloud` signed in: `deploy/scripts/notes_engine.sh baselin
 - **Wrong owner:** run `.venv/bin/python 6_evaluation/action_items/owner_slice.py --report`.
 - **AMI:** why its scores are low, with examples of the tasks Gemini missed: [ami_missed_examples.md](6_evaluation/action_items/ami_missed_examples.md).
 
+**The same table on the smoke subset, in one command** (no API key or `.env` needed; nothing is logged):
+
+```bash
+.venv/bin/python 6_evaluation/smoke_table.py
+```
+
+- **What it runs** ([`6_evaluation/smoke_table.py`](6_evaluation/smoke_table.py)), all on dev meetings, live mode (120 s pieces), seed 42:
+  - **Summaries** (3 AMI + 3 synthetic smoke meetings): Gemini, TextRank and BART, ROUGE-1 and BERTScore.
+  - **Action items** (2 AMI + 1 synthetic smoke meetings, the LLM judge): Gemini, rules and zero-shot, and Gemini's wrong-owner rate on the People slice. Gemini's items come from the same calls as its summaries.
+  - **Knowledge base** (the 3 AMI smoke meetings; that benchmark is AMI only): every retriever.
+- **No key:** Gemini is replayed from its committed calls ([`2_summarization/tuning/results/smoke_band/seed42/llm_cache.jsonl`](2_summarization/tuning/results/smoke_band/seed42/llm_cache.jsonl), made once with the paid key: 41 calls, about 5 cents). A call missing from that file stops the run instead of calling the API. The judge's verdicts come from its committed cache.
+- **Time:** about 2.5 min on the macOS machine once the models are downloaded; BART is most of it. The first run also downloads AMI (23 MB) and the models (BART, RoBERTa-large for BERTScore, the zero-shot classifier and bge-small: several GB, section 5).
+- **Expected output** (checked from a fresh clone with no API keys; every number must match):
+
+| | AMI smoke | Synthetic smoke |
+|---|---|---|
+| Meetings: summaries / action items / knowledge base | 3 / 2 / 3 | 3 / 1 / n/a |
+| Summary, Gemini (seed 42): ROUGE-1 / BERTScore | 0.375 / 0.865 | 0.515 / 0.883 |
+| Summary, TextRank (baseline) | 0.262 / 0.811 | 0.310 / 0.823 |
+| Summary, BART | 0.298 / 0.858 | 0.311 / 0.862 |
+| Action items, Gemini (seed 42): precision / recall / F1 | 0.29 / 0.40 / 0.33 [0.00, 0.40] | 1.00 / 0.83 / 0.91 [0.91, 0.91] |
+| Action items, rules | 0.29 / 0.40 / 0.33 [0.00, 0.40] | 0.75 / 0.50 / 0.60 [0.60, 0.60] |
+| Action items, zero-shot | 0.13 / 0.40 / 0.20 [0.00, 0.22] | 0.20 / 0.17 / 0.18 [0.18, 0.18] |
+| Wrong owner on the Storyboard B People slice, Gemini (seed 42) | n/a | 0.0% (0 of 5; SY0201a) |
+| Knowledge base, BM25: hit@1 / hit@5 / MRR (40 questions) | 0.475 / 0.775 / 0.607 | n/a |
+| Knowledge base, vector | 0.375 / 0.550 / 0.487 | n/a |
+| Knowledge base, hybrid | 0.425 / 0.875 / 0.592 | n/a |
+| Knowledge base, two-stage (the app's) | 0.425 / 0.875 / 0.592 | n/a |
+
+These are 1 to 3 meetings and one seed: a check that a clone runs and gets the same numbers, not results. The brackets are bootstrap intervals over those 1 to 3 meetings, kept only for the layout. The results are the test-split table above.
