@@ -2,7 +2,7 @@
 
 Sections follow Mitchell et al. (2019), “Model Cards for Model Reporting”. Every number here comes from a logged run in this repo; the source is named next to it. Nothing was re-run for this card.
 
-The knowledge base (Ask) has its own section at the end, **for Ashmit to fill**.
+The knowledge base (Ask) has its own section at the end (section 10).
 
 ---
 
@@ -187,13 +187,79 @@ From [docs/course/SPECIFICATION.md](docs/course/SPECIFICATION.md), Section 4. Th
 
 ---
 
-## 10. Knowledge base (Ask): FOR ASHMIT TO FILL
+## 10. Knowledge base (Ask)
 
-> **[TO FILL by Ashmit]** This section is left empty on purpose. Suggested contents, in the same layout as above:
->
-> - Model details: retrievers (BM25, vector, hybrid, two-stage), embedder, answer model, version.
-> - Intended use and out of scope.
-> - Metrics: hit@1/5/10, MRR, nDCG@10, meeting@1; how answers are checked.
-> - Evaluation data: `5_data/qa/` (AMI and synthetic), splits, n.
-> - Results with n and intervals, by group where possible.
-> - Failure cases, ethical considerations (including who can see which meetings: see [THREAT_MODEL.md](THREAT_MODEL.md)), caveats.
+Ask answers a typed question from the approved minutes of earlier meetings. Full reference: [docs/QA.md](docs/QA.md). Every number below comes from a file in `6_evaluation/qa/results/`; intervals are 95% Wilson intervals over questions, computed from the counts in those files.
+
+### 10.1 Model details
+
+- **What it is.** Search, then an LLM answer. Nothing was trained except a small logistic regression for the confidence score.
+  - **Index:** approved transcripts are cut into ~60 s chunks (at most 220 words) and stored in Postgres + pgvector (`4_qa/knowledge/`). A meeting is removed if its approval is withdrawn.
+  - **Search (deployed):** the two-stage retriever (`4_qa/retrieval/two_stage/`). It reads dates, people and "last time" from the question (no LLM), then runs BM25 (Lucene IDF) plus vector search with `BAAI/bge-small-en-v1.5` (revision `5c38ec7c`), merged by reciprocal rank fusion (k = 60). Settings: `4_qa/qa_settings.py`.
+  - **Answer:** an LLM writes 1 to 3 sentences from the top 5 moments only, citing them, or says the approved minutes don't say (`4_qa/answer/llm_answer.py`). In the app it uses the live notes' model (`gemini-3.5-flash-lite`); without a key, or on an error, the best line is quoted instead.
+  - **Confidence score:** a logistic regression on search features (word overlap, BM25 score, agreement between keyword and meaning search), fitted on dev and checked on 741 test questions: AUROC 0.72, calibration error (ECE) 0.04 (`4_qa/answer/confidence.py`, [docs/QA.md 4.7](docs/QA.md#47-confidence-score-and-citations)).
+- **Baseline:** BM25 alone over the same chunks, first logged 19 Nov 2026 at `234cc44`.
+- **Not built:** the LightGBM reranker and the Neo4j graph from the Week 7 card.
+- **Who built it:** Ashmit Gupta; the off-topic defense (section 10.6) by Aatmaj Amol Salunke.
+
+### 10.2 Intended use
+
+- **Use it for:** finding what earlier approved meetings said, with the source line shown so the user can check it.
+- **Out of scope:** treating an answer as the record without opening the cited line; questions about meetings that were never approved; any use where the asker must not see other teams' meetings (section 10.6); general questions not about meetings.
+
+### 10.3 Metrics and decision rule
+
+- **Hit rate@5:** the right moment is among the 5 the LLM reads. Chosen because in Storyboard B the evidence never reaches the top results, so a wrong answer still looks sourced. hit@1, hit@10 and MRR are logged too.
+- **Answer accuracy:** 1 or 0, judged by `gpt-oss-120b` (Groq) against the dataset's known answer; "don't know" counts as 0.
+- **Decision rule** (experiment card, F3, as submitted): "(1) Keep rows with hit rate@k of at least 75%. (2) Pick the highest answer correctness on the slice. (3) Vector or graph wins only if it beats BM25 and the reranker on the slice. (4) Rows within one seed standard deviation are tied, and a tie goes to the cheaper, more inspectable row."
+- **How it was applied:** as written, it picks no row, because no retriever reaches 75% on AMI. After seeing results we changed it (disclosed in the final report, Section 7): keep retrievers at 75% or more on synthetic team questions, then pick the best AMI hit rate, ties going to the one with date and people filters. That picks two-stage.
+
+### 10.4 Evaluation data
+
+- **Questions** (`5_data/qa/`): AMI dev/eval 347/332, built from AMI's links between summary sentences and transcript lines; synthetic dev/test 413/409, from the synthetic meetings' gold facts, tagged with the Storyboard B groups. Generated, not reviewed by a person.
+- **Splits:** the same whole-series splits as sections 5 and 6. Settings were tuned on dev; test was run once, plus once more after the people-filter fix found on dev (both runs kept).
+- **Scope:** each question is asked over the team's own meetings up to that day ("team"), and over every meeting of the split ("all teams", the card's cross-team slice).
+- **Input:** manual transcripts, not speech recognition output.
+
+### 10.5 Results
+
+Search, test splits, hit@5 [95% CI] (`results/kb_benchmark/test_20261206T013149Z.json`, all questions):
+
+| Retriever | AMI team (332) | AMI all teams (332) | Synthetic team (409) | Synthetic all (409) | Search time |
+|---|---|---|---|---|---|
+| BM25 (baseline) | 0.690 [0.64, 0.74] | 0.319 | 0.905 [0.87, 0.93] | 0.785 | 0.4 ms |
+| Hybrid | 0.726 [0.68, 0.77] | 0.349 | 0.944 | 0.751 | ~13 ms |
+| **Two-stage (deployed)** | **0.726 [0.68, 0.77]** | **0.349 [0.30, 0.40]** | **0.936 [0.91, 0.96]** | **0.746 [0.70, 0.79]** | ~13 ms |
+| Two-stage, keywords only | 0.690 | 0.319 | 0.897 | 0.770 | 0.4 ms |
+
+By group, synthetic test, two-stage, team, right moment in the top 3: Time 0.93 [0.82, 0.98] (n = 46), People 0.85 [0.73, 0.92] (53), Intent 0.98 [0.88, 1.00] (45), "last time" questions 0.66 [0.52, 0.78] (47), absences 0.70 [0.40, 0.89] (10, too small). AMI decisions are the weakest AMI section: 0.46 [0.36, 0.57] (78).
+
+Answers, **dev sample only** (38 answered questions per dataset; `qwen3.8-27b` on Groq; `results/answer_eval/summary_dev_audited.json`):
+
+| | Right moment in top 5 | Answer correct | Answered but wrong | Said "not in the minutes" |
+|---|---|---|---|---|
+| Synthetic | 35/38 | **0.89 [0.76, 0.96]** (34/38) | 1/38 | 3/38 |
+| AMI | 25/38 | **0.39 [0.26, 0.55]** (15/38) | 11/38 | 12/38 |
+
+Quoting the best line instead of an LLM answer is correct for 17 of 76 (0.22 [0.14, 0.33]). Answer accuracy on the full test sets was **not measured**: Groq's limit of 200,000 tokens a day stopped the test runs after a few questions. The "correct" column is from a second, LLM-assisted audit of every answer, not a human check; it agreed with the judge on 72 of 76.
+
+### 10.6 Failure cases
+
+1. **Plan changed (Time).** "What finish will the birch veneer front panel have?" The final decision ranked 9th, so the answer gave the earlier proposal. In the chunk-size test (AMI eval, [docs/QA.md 4.5](docs/QA.md#45-chunk-size-ablation-are-2--or-4-minute-chunks-better)), also returning each match's neighbouring chunks raised hit@5 from 0.79 to 0.84, at 3 times the reading; it is not deployed.
+2. **Absent person (People).** "Who is emailing Tom the decisions and his tasks?" Tom never speaks, so only other people's words point to the moment, which ranked 6th. The answer said the minutes don't say, which can hide a real task for an absent colleague.
+3. **Confident wrong answer (AMI).** "When will we evaluate the product?" The right moment ranked 1st, but the LLM picked a nearby schedule remark. A high confidence score can sit on a wrong answer, because it scores the sources, not the answer.
+
+### 10.7 Ethical considerations
+
+- **Cross-team disclosure (THREAT_MODEL.md #7).** Ask searches every approved meeting, and anyone with a meeting code can ask, so a guest can read another team's lines. There is no access control yet; limiting answers to the asker's meetings needs a real sign-in. This also breaks the specification's AC5.
+- **Off-topic questions (#13), tested defense.** With the release prompt, 0 of 20 off-topic questions were answered from the model's own knowledge, against 1 of 20 with a plain prompt; such answers show no citations.
+- **Errors become sources.** An approved mistake in the minutes is served back later as a cited fact.
+- **Absent people** are the most exposed again: a question about them is the most likely to miss (failure case 2).
+- **Overtrust:** every answer is labelled "Written by AI from the sources below" and shows the quoted line, one click from the transcript.
+
+### 10.8 Caveats and recommendations
+
+- AMI questions are summary sentences, not real questions, and never name dates or people, so the filters are tested only on synthetic data.
+- The answer model in the evaluation (`qwen3.8-27b`) is not the app's (`gemini-3.5-flash-lite`); the app's answers were not scored.
+- One answer run (the card planned three seeds); the question sets were generated and not checked by a person; questions cluster in 5 series per dataset, so the intervals are optimistic.
+- **Recommendation:** read the cited line before acting on an answer, and keep Ask to trusted users until it is limited to each person's own meetings.
